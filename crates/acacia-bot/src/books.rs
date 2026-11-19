@@ -1,7 +1,7 @@
 //! Writing and signing a held book and quill with `BookEdit`. The client edits the book in its hand
 //! and names it by hotbar slot (PowerNukkitX accepts only 0-8). Appending a page needs no AddPage:
 //! a ReplacePage past the end creates it (PocketMine: "the client will create pages on its own").
-//! Sources and the captured vanilla sequence: docs/research/survival-signs-beds.md §4.
+//! Sources and the captured vanilla sequence: docs/research/survival-signs-beds.md §4. Java: `books/java.rs`.
 
 use acacia_client::proto::nbt::{List, Nbt, Value};
 use acacia_client::proto::packets::{
@@ -83,6 +83,10 @@ impl Bot {
             time += self.human.between(CLICK);
         }
         self.pause(time).await?;
+        #[cfg(feature = "java")]
+        if self.java_save_book(slot, &edits, false) {
+            return Ok(());
+        }
         let old = self.state.inventory.main[usize::from(slot)].clone();
         let new = edits.iter().fold(old.clone(), |book, edit| edited_book(&book, edit));
         self.send_bedrock(&legacy::rewrite_slot(None, &SlotChange { slot, old: &old, new: &new }));
@@ -98,6 +102,10 @@ impl Bot {
     /// the book an empty `pages` list, then the held item. A book with pages gets only the ClickAir
     /// (not captured).
     fn open_book(&mut self, slot: u8) {
+        if self.backend.bedrock().is_none() {
+            self.use_item();
+            return;
+        }
         let book = self.state.inventory.main[usize::from(slot)].clone();
         if has_pages(&book) {
             self.use_item();
@@ -129,6 +137,10 @@ impl Bot {
     pub fn sign_typed_book(&mut self, title: &str) -> Result<(), ActionError> {
         let slot = self.held_book()?;
         check_title(title)?;
+        #[cfg(feature = "java")]
+        if self.java_sign_book(slot, title) {
+            return Ok(());
+        }
         let xuid = self.backend.require("books")?.client.xuid().to_owned();
         let written = self.state.items.id(WRITTEN_BOOK).ok_or_else(|| ActionError::NotPossible("no written book in the item registry".into()))?;
         let old = self.state.inventory.main[usize::from(slot)].clone();
@@ -143,6 +155,10 @@ impl Bot {
     /// Sends a page edit and applies it to the held book, as the client does: BDS echoes no page
     /// edits, and it rejects the next click made holding an item that differs from its copy.
     fn send_page_edit(&mut self, slot: u8, edit: &PageEdit) {
+        #[cfg(feature = "java")]
+        if self.java_save_book(slot, std::slice::from_ref(edit), true) {
+            return;
+        }
         self.send_bedrock(&page_packet(slot, edit));
         let book = &mut self.state.inventory.main[usize::from(slot)];
         *book = edited_book(book, edit);
@@ -222,7 +238,17 @@ pub(crate) fn edited_book(book: &ItemStack, edit: &PageEdit) -> ItemStack {
         Some(Value::List(list)) => list.items.clone(),
         _ => Vec::new(),
     };
-    let page = |text: &str| Value::Compound(vec![("photoname".into(), Value::String("".into())), ("text".into(), Value::String(text.into()))]);
+    apply_edit(&mut pages, edit, page_value);
+    with_pages(book, pages)
+}
+
+/// One `{photoname, text}` entry of a book's `pages`.
+pub(crate) fn page_value(text: &str) -> Value {
+    Value::Compound(vec![("photoname".into(), Value::String("".into())), ("text".into(), Value::String(text.into()))])
+}
+
+/// `edit` on a page list, with `page` making a page from its text; an edit naming a page that isn't there does nothing.
+pub(crate) fn apply_edit<T>(pages: &mut Vec<T>, edit: &PageEdit, page: impl Fn(&str) -> T) {
     match *edit {
         PageEdit::Replace { page: i, ref text } => {
             let i = usize::from(i);
@@ -236,7 +262,6 @@ pub(crate) fn edited_book(book: &ItemStack, edit: &PageEdit) -> ItemStack {
         PageEdit::Swap { a, b } if usize::from(a.max(b)) < pages.len() => pages.swap(usize::from(a), usize::from(b)),
         _ => {}
     }
-    with_pages(book, pages)
 }
 
 /// The written book `book` becomes when signed: its NBT plus the signature, keys in byte order.
@@ -258,5 +283,7 @@ pub(crate) fn sign_packet(slot: u8, title: &str, author: &str, xuid: &str) -> Bo
     BookEdit { inventory_slot: i32::from(slot), r#type: BookEditType::Sign, content: BookEditContent::Sign(content) }
 }
 
+#[cfg(feature = "java")]
+mod java;
 #[cfg(test)]
 mod tests;

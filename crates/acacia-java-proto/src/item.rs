@@ -1,5 +1,6 @@
 //! Item stacks (`ItemStack.OPTIONAL_STREAM_CODEC`) and their `DataComponentPatch`.
 
+mod books;
 mod codecs;
 pub mod components;
 mod composites;
@@ -21,6 +22,7 @@ pub const CUSTOM_NAME: i32 = 6;
 pub const ENCHANTMENTS: i32 = 13;
 pub const MAP_ID: i32 = 48;
 pub const POTION_CONTENTS: i32 = 53;
+pub const WRITABLE_BOOK_CONTENT: i32 = 56;
 
 /// A non-empty stack. On the wire an empty one is a count of 0, so slots read as `Option<ItemStack>`.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -54,6 +56,8 @@ pub struct Components {
     /// A plain `potion_contents`' potion id; without it every potion's hash misses. Custom colours, effects or
     /// names aren't kept, so such a potion still misses.
     pub potion: Option<i32>,
+    /// A book and quill's pages.
+    pub book_pages: Option<Vec<String>>,
     /// Component type ids the patch removes from the item's defaults.
     pub removed: Vec<i32>,
     /// A component was read past without being kept: writing this patch back would lose it.
@@ -167,6 +171,9 @@ impl Components {
         if let Some(id) = self.potion {
             put(POTION_CONTENTS, &|out| potions::write_plain(id, out));
         }
+        if let Some(pages) = &self.book_pages {
+            put(WRITABLE_BOOK_CONTENT, &|out| books::write_pages(pages, out));
+        }
         added
     }
 }
@@ -210,6 +217,11 @@ fn read_component(id: i32, input: &mut &[u8], depth: u32, components: &mut Compo
         POTION_CONTENTS => {
             components.potion = potions::read_plain(input)?;
             components.unread |= components.potion.is_none();
+        }
+        WRITABLE_BOOK_CONTENT => {
+            let (pages, filtered) = books::read_pages(input)?;
+            components.book_pages = Some(pages);
+            components.unread |= filtered;
         }
         _ => {
             components::skip(id, input, depth)?;

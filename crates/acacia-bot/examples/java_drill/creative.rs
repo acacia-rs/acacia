@@ -1,26 +1,14 @@
 //! `destroy`: ten dirt in the first hotbar slot. In survival `destroy_item` is refused; in creative it deletes three,
-//! then the other seven, each read back from the server's copy of the slot with `tellraw`. Then the own inventory
-//! opens and closes.
+//! then the other seven, each read back from the server's copy of the slot. Then the own inventory opens and closes.
 
 use acacia_bot::items::SlotRef;
-use acacia_bot::BotEvent;
 
-use crate::drills::{check, start, Outcome};
+use crate::drills::{check, server_nbt, start, Outcome};
 use crate::Drill;
 
 pub const NAMES: &[&str] = &["destroy"];
 
-/// The server's count in hotbar slot 0 after `label`, e.g. "destroy-3 7"; just the label when the slot is empty.
-async fn server_count(d: &mut Drill, label: &str) -> Result<String, String> {
-    d.bot.command(&format!(r#"tellraw @s ["{label} ",{{"nbt":"Inventory[{{Slot:0b}}].count","entity":"@s"}}]"#));
-    d.ticks(20).await?;
-    let events = d.events.lock().unwrap();
-    let said = events.iter().rev().find_map(|e| match e {
-        BotEvent::Chat(m) if m.message.starts_with(label) => Some(m.message.trim().to_owned()),
-        _ => None,
-    });
-    Ok(said.unwrap_or_default())
-}
+const SLOT_0_COUNT: &str = "Inventory[{Slot:0b}].count";
 
 pub async fn run(d: &mut Drill, x: i32) -> Outcome {
     let base = start(d, x, &["give @s dirt 10"]).await?;
@@ -28,9 +16,9 @@ pub async fn run(d: &mut Drill, x: i32) -> Outcome {
     d.bot.command("gamemode creative @s");
     d.ticks(10).await?;
     let some = d.bot.destroy_item(SlotRef::Main(0), 3).await;
-    let after_some = server_count(d, "destroy-3").await?;
+    let after_some = server_nbt(d, "destroy-3", SLOT_0_COUNT).await?;
     let rest = d.bot.destroy_item(SlotRef::Main(0), 7).await;
-    let after_rest = server_count(d, "destroy-all").await?;
+    let after_rest = server_nbt(d, "destroy-all", SLOT_0_COUNT).await?;
     d.bot.open_inventory();
     d.ticks(2).await?;
     let closed = d.bot.close_container().await;

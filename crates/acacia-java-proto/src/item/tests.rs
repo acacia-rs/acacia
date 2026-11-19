@@ -253,6 +253,7 @@ fn decoded_components_round_trip() {
         enchantments: vec![(1, 2), (300, 1)],
         map_id: Some(7),
         potion: Some(3),
+        book_pages: Some(vec!["page".into()]),
         removed: vec![12, 18],
         unread: false,
     };

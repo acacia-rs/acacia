@@ -4,7 +4,7 @@
 use crc::{CRC_32_ISCSI, Crc};
 
 use crate::item::potions::potion_name;
-use crate::item::{CUSTOM_NAME, DAMAGE, ENCHANTMENTS, ItemStack, MAP_ID, MAX_DAMAGE, MAX_STACK_SIZE, POTION_CONTENTS, UNBREAKABLE};
+use crate::item::{CUSTOM_NAME, DAMAGE, ENCHANTMENTS, ItemStack, MAP_ID, MAX_DAMAGE, MAX_STACK_SIZE, POTION_CONTENTS, UNBREAKABLE, WRITABLE_BOOK_CONTENT};
 use crate::nbt;
 use crate::wire::read_len;
 use crate::{Error, VarInt, Wire, write_varint};
@@ -13,6 +13,8 @@ const CRC32C: Crc<u32> = Crc::<u32>::new(&CRC_32_ISCSI);
 /// `HashOps` tags.
 const TAG_MAP_START: u8 = 2;
 const TAG_MAP_END: u8 = 3;
+const TAG_LIST_START: u8 = 4;
+const TAG_LIST_END: u8 = 5;
 const TAG_INT: u8 = 8;
 const TAG_STRING: u8 = 12;
 
@@ -64,6 +66,22 @@ fn hash_map(mut entries: Vec<(i32, i32)>) -> i32 {
     digest.finalize() as i32
 }
 
+/// `HashOps.createList`: the elements' hashes in order.
+fn hash_list(items: impl Iterator<Item = i32>) -> i32 {
+    let mut digest = CRC32C.digest();
+    digest.update(&[TAG_LIST_START]);
+    items.for_each(|h| digest.update(&h.to_le_bytes()));
+    digest.update(&[TAG_LIST_END]);
+    digest.finalize() as i32
+}
+
+/// `WritableBookContent.CODEC`: `Filterable.codec` encodes with its full record, `{raw}`; no pages leaves out the field.
+fn hash_book_pages(pages: &[String]) -> i32 {
+    let page = |text: &String| hash_map(vec![(hash_string("raw"), hash_string(text))]);
+    let field = (!pages.is_empty()).then(|| (hash_string("pages"), hash_list(pages.iter().map(page))));
+    hash_map(field.into_iter().collect())
+}
+
 /// `HashedStack.ActualItem`; `None` on the wire is the empty stack.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HashedStack {
@@ -96,6 +114,9 @@ impl HashedStack {
         // `PotionContents.CODEC` encodes with its full record codec: a plain one is `{potion: <name>}`.
         if let Some(potion) = c.potion.and_then(potion_name) {
             added.push((POTION_CONTENTS, hash_map(vec![(hash_string("potion"), hash_string(&potion))])));
+        }
+        if let Some(pages) = &c.book_pages {
+            added.push((WRITABLE_BOOK_CONTENT, hash_book_pages(pages)));
         }
         HashedStack { item: stack.item, count: stack.count, added, removed: c.removed.clone() }
     }

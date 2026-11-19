@@ -39,7 +39,11 @@ pub(crate) fn stack(java: Option<&JavaStack>, enchantments: &[String]) -> ItemSt
     };
     let named = |&(id, level): &(i32, i32)| Some((bedrock_id(enchantments.get(usize::try_from(id).ok()?)?)?, i16::try_from(level).ok()?));
     let ench: Vec<_> = s.components.enchantments.iter().filter_map(named).collect();
-    if ench.is_empty() { stack } else { with_enchant_list(&stack, &ench) }
+    let stack = if ench.is_empty() { stack } else { with_enchant_list(&stack, &ench) };
+    match &s.components.book_pages {
+        Some(pages) => crate::books::with_pages(&stack, pages.iter().map(|p| crate::books::page_value(p)).collect()),
+        None => stack,
+    }
 }
 
 /// Copies every slot, the cursor and the crafting grids; the selected slot is the bot's own and is left alone.

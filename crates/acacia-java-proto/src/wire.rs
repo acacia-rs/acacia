@@ -99,7 +99,7 @@ macro_rules! optional {
     )*};
 }
 pub(crate) use optional;
-optional!(VarInt, Vec<u8>);
+optional!(VarInt, Vec<u8>, String);
 
 macro_rules! big_endian {
     ($($t:ty),*) => {$(

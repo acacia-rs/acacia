@@ -5,6 +5,7 @@ mod arg_types;
 mod arg_values;
 mod bed;
 mod biomes;
+mod books;
 mod brigadier;
 mod chat;
 mod chat_key;

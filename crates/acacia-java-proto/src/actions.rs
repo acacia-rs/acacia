@@ -154,6 +154,8 @@ packet!(SetCarriedItem { slot: i16 });
 packet!(Attack { entity: VarInt });
 packet!(Interact { entity: VarInt, hand: Hand, location: LpVec3, secondary: bool });
 packet!(BlockChangedAck { sequence: VarInt });
+// The whole book: `slot` an `Inventory` index (hotbar or 40, the offhand); a title signs it.
+packet!(EditBook { slot: VarInt, pages: Vec<String>, title: Option<String> });
 // `SignTextSlot` goes as a varint id, FRONT 1 and BACK 0: the same byte as a bool.
 packet!(OpenSignEditor { pos: BlockPos, front: bool });
 
@@ -203,6 +205,7 @@ mod tests {
         round_trip(Interact { entity: VarInt(9), hand: Hand::Off, location: LpVec3([0.0; 3]), secondary: true });
         let lines = ["a".into(), String::new(), "ü".into(), "d".into()];
         round_trip(SignUpdate { pos: BlockPos([4, 70, -9]), lines, front: true });
+        round_trip(EditBook { slot: VarInt(3), pages: vec!["p1".into(), String::new()], title: Some("t".into()) });
     }
 
     #[test]
