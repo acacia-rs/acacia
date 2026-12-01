@@ -135,13 +135,13 @@ jobs:
         working-directory: packages/acacia-bot
       - run: npm run build:native -- --release --target ${{ matrix.target }} ${{ matrix.cross }}
         working-directory: packages/acacia-bot
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bindings-${{ matrix.target }}
           path: packages/acacia-bot/native/*.node
           if-no-files-found: error
       # The generated loader is target-independent; the publish job ships this copy.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: matrix.target == 'x86_64-unknown-linux-gnu'
         with:
           name: loader
