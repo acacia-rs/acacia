@@ -172,12 +172,12 @@ jobs:
       - run: npm install -g npm@11
       - run: npm ci
         working-directory: packages
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: bindings-*
           path: packages/acacia-bot/artifacts
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: loader
           path: packages/acacia-bot/native
