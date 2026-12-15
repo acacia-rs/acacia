@@ -1,48 +1,10 @@
-//! Play packets of the connection itself and of the client's workstation data: disconnect, plugin payloads, the
-//! respawn request, swing animation and recipe sets. Layouts were checked with `javap -p -c` on the 26.3 classes
-//! (`ClientboundDisconnectPacket`, `ServerboundClientCommandPacket`, `ClientboundSwingAnimationPacket`,
-//! `ClientboundUpdateRecipesPacket`, `CustomPacketPayload`). Movement, input and ability bodies are in
-//! [`crate::packets`].
+//! Play packets of the client's session and workstation data: the respawn request, swing animation and recipe sets.
+//! Layouts were checked with `javap -p -c` on the 26.3 classes (`ServerboundClientCommandPacket`,
+//! `ClientboundSwingAnimationPacket`, `ClientboundUpdateRecipesPacket`). Disconnect and custom payload bodies are
+//! [`crate::server::config`]'s (same layout in play); movement, input and ability bodies are in [`crate::packets`].
 
 use crate::actions::Hand;
-use crate::text::Component;
 use crate::{Error, VarInt, Wire, read_varint, write_varint};
-
-/// `ClientboundDisconnectPacket`: the reason as a text component.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Disconnect {
-    pub reason: Component,
-}
-
-impl Wire for Disconnect {
-    fn read(input: &mut &[u8]) -> Result<Self, Error> {
-        Component::read(input).map(|reason| Self { reason })
-    }
-
-    fn write(&self, out: &mut Vec<u8>) {
-        self.reason.write(out);
-    }
-}
-
-/// A `CustomPacketPayload` in either direction: the channel identifier, then the payload's own bytes (the rest of the
-/// frame, whatever codec the channel has).
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct CustomPayload {
-    pub channel: String,
-    pub data: Vec<u8>,
-}
-
-impl Wire for CustomPayload {
-    fn read(input: &mut &[u8]) -> Result<Self, Error> {
-        let channel = String::read(input)?;
-        Ok(Self { channel, data: std::mem::take(input).to_vec() })
-    }
-
-    fn write(&self, out: &mut Vec<u8>) {
-        self.channel.write(out);
-        out.extend_from_slice(&self.data);
-    }
-}
 
 /// `ServerboundClientCommandPacket.Action`, by ordinal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -178,13 +140,9 @@ mod tests {
             stonecutter: vec![StonecutterOption { input: vec![VarInt(6)], result: VarInt(700) }],
         };
         assert_eq!(UpdateRecipes::read(&mut &bytes(&recipes)[..]), Ok(recipes));
-        let payload = CustomPayload { channel: "acacia_bridge:form".into(), data: vec![1, 2, 3] };
-        assert_eq!(CustomPayload::read(&mut &bytes(&payload)[..]), Ok(payload));
         let swing = SwingAnimation { entity: VarInt(300), hand: Hand::Main, kind: VarInt(1), duration: VarInt(6) };
         assert_eq!(bytes(&swing), [0xAC, 0x02, 0, 1, 6]);
         assert_eq!(bytes(&ClientCommand { action: ClientAction::RequestStats }), [1]);
-        let disconnect = Disconnect { reason: "bye".into() };
-        assert_eq!(Disconnect::read(&mut &bytes(&disconnect)[..]), Ok(disconnect));
     }
 
     #[test]
