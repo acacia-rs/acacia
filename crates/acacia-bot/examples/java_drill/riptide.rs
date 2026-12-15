@@ -23,7 +23,8 @@ fn course(name: &str, x: i32) -> (Vec<String>, Option<String>) {
             ];
             if name == "riptide_armor_stand" {
                 // A column of floating stands across the launch: armour stands are living, so the spin bounces off.
-                for dy in [1, 3, 5] {
+                // From the surface up, so the first spin tick hits them at any water-bob height (a later hit meets the wall).
+                for dy in [0, 2, 4] {
                     pool.push(format!("summon armor_stand {}.5 {} 0.5 {{NoGravity:1b,Invulnerable:1b}}", x + 2, surface + dy));
                 }
             }
