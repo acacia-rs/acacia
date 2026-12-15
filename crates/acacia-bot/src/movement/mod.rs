@@ -12,13 +12,23 @@ mod keys;
 mod lifecycle;
 mod packets;
 mod rewind;
+mod riptide;
 mod rotation_noise;
+#[cfg(feature = "java")]
+mod java_sim;
+mod sim;
 #[cfg(test)]
 mod tests;
 
-pub use controls::Controls;
+#[cfg(feature = "java")]
+pub use java_sim::{JAVA, JavaSim, JavaView};
+#[cfg(feature = "java")]
+pub(crate) use java_sim::keys as java_keys;
+
+pub use controls::{Controls, Key};
 pub(crate) use controls::{attach_actions, VehicleCorrection};
-pub use fork::Rollout;
+pub use fork::{BEDROCK, Rollout};
+pub use sim::{Body, Envelope, Live, Motion, Sim, SimWorld, StepIn, Traits};
 pub use idle::Idle;
 
 use acacia_client::proto::packets::{PlayerAuthInput, PlayerAuthInputBlockActionItem, PlayerAuthInputInputMode, PlayerAuthInputInteractionModel};
@@ -152,6 +162,11 @@ impl Movement {
         self.physics.as_ref().is_some_and(|p| p.on_ground)
     }
 
+    /// Simulated velocity, blocks per tick.
+    pub fn velocity(&self) -> Option<Vec3> {
+        self.physics.as_ref().map(|p| p.vel)
+    }
+
     pub fn eye_position(&self) -> Option<Vec3> {
         self.physics.as_ref().map(PlayerState::eye_position)
     }
@@ -207,7 +222,7 @@ impl Movement {
         let input = self.keys.advance(&c, st, world, self.using_item, self.recorded_want_down.unwrap_or(c.sneak));
         let jump = input.jump;
         let (was_sprinting, was_sneaking, was_swimming, was_gliding) = (st.sprinting, st.sneaking, st.swimming, st.gliding);
-        let was_flying = st.flight.flying;
+        let (was_flying, was_crawling) = (st.flight.flying, st.crawling);
         let knockback = st.knockback;
         st.equipment.elytra = self.elytra;
         let mut out = physics::tick(st, &input, world);
@@ -230,6 +245,7 @@ impl Movement {
             sneak: (st.sneaking && !was_sneaking, !st.sneaking && was_sneaking),
             jump: (jump && !self.prev_jump, !jump && self.prev_jump),
             swim: (st.swimming && !was_swimming, !st.swimming && was_swimming),
+            crawl: (st.crawling && !was_crawling, !st.crawling && was_crawling),
             glide: (st.gliding && !was_gliding, !st.gliding && was_gliding),
             fly: (st.flight.flying && !was_flying, !st.flight.flying && was_flying),
             sneaking: st.sneaking,

@@ -8,9 +8,14 @@ use super::{Effects, ItemStack, Metadata};
 
 mod apply;
 mod equipment;
+#[cfg(feature = "java")]
+mod java;
+#[cfg(feature = "java")]
+pub(crate) use java::bedrock_kind;
 mod moves;
 mod properties;
 mod solids;
+mod stamps;
 
 pub use equipment::Equipment;
 pub use properties::{Property, Values as PropertyValues};
@@ -41,6 +46,8 @@ pub struct Entity {
     pub motion: Vec3f,
     /// [`Entities::now`] when the position last changed (spawn included).
     pub moved_at: u64,
+    /// [`Entities::listed_version`] when a field the snapshot list carries last changed.
+    pub(crate) listed_at: u64,
     pub on_ground: bool,
     /// Players only; the key into [`super::PlayerList`] and [`super::Skins`].
     pub uuid: Option<Uuid>,
@@ -54,6 +61,8 @@ pub struct Entity {
     pub equipment: Option<Box<Equipment>>,
     /// The stack of a dropped item ([`ITEM_KIND`]).
     pub item: Option<ItemStack>,
+    /// A shulker's lid as BDS steps it toward the metadata's peek (see `solids.rs`); `None` until first stepped.
+    pub(crate) peek: Option<f32>,
 }
 
 impl Entity {
@@ -70,6 +79,7 @@ impl Entity {
             motion: velocity.clone(),
             velocity,
             moved_at: 0,
+            listed_at: 0,
             on_ground: false,
             uuid: None,
             metadata: Metadata::default(),
@@ -78,6 +88,7 @@ impl Entity {
             effects: Effects::default(),
             equipment: None,
             item: None,
+            peek: None,
         }
     }
 
@@ -114,9 +125,26 @@ pub struct Entities {
     now: u64,
     /// Lean tracking ([`super::Trackers::hazards`]): only what hazard avoidance reads is kept.
     pub(crate) lean: bool,
+    /// Moves on every entity packet applied (a cheap over-approximation of "something changed").
+    version: u64,
+    stamps: stamps::Stamps,
+    /// Spawns and removals since the event source last took them (full tracking only).
+    pub(crate) changes: Vec<EntityChange>,
+}
+
+/// One spawn or removal, for the entity events.
+#[derive(Debug)]
+pub(crate) enum EntityChange {
+    Spawned(u64),
+    Gone(Box<Entity>),
 }
 
 impl Entities {
+    /// Moves whenever an entity packet was applied (snapshots follow [`Entities::listed_version`]).
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+
     pub fn get(&self, runtime_id: u64) -> Option<&Entity> {
         self.by_runtime.get(&runtime_id).map(|e| &**e)
     }
@@ -128,15 +156,20 @@ impl Entities {
 
     pub(crate) fn advance(&mut self) {
         self.now += 1;
+        for e in self.by_runtime.values_mut().filter(|e| e.kind == solids::SHULKER) {
+            e.step_peek();
+        }
     }
 
     /// Moves a tracked entity the bot itself simulates (a vehicle it drives, which the server does not
     /// send moves for).
     pub(crate) fn set_pose(&mut self, runtime_id: u64, feet: [f32; 3], yaw: f32, pitch: f32) {
         if let Some(e) = self.by_runtime.get_mut(&runtime_id) {
+            self.version += 1;
             let [x, y, z] = feet;
             e.position = Vec3f { x, y, z };
             (e.yaw, e.pitch) = (yaw, pitch);
+            self.stamps.touch(e);
         }
     }
 

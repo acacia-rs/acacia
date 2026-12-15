@@ -23,6 +23,8 @@ mod entity_sim;
 mod evade_sim;
 mod hazards;
 mod hops;
+#[cfg(feature = "java")]
+mod java_sim;
 mod drive;
 mod leap;
 mod leaps;
@@ -37,6 +39,7 @@ mod partials;
 mod surfaces;
 mod macro_start;
 mod momentum_chains;
+mod neutral_kinds;
 mod perf;
 mod pilot_sim;
 mod pipeline_sim;

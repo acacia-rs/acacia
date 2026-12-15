@@ -77,14 +77,20 @@ impl Bot {
     /// Casts or reels in, which vanilla sends identically: the use swing, `UseItem` ClickAir and
     /// `StartUsingItem` on the next input.
     fn use_rod(&mut self) {
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            self.java_use_item();
+            self.java_swing();
+            return;
+        }
         self.use_item_like_vanilla();
-        self.queued_flags.push(InputData::StartUsingItem);
+        self.queue_flag(InputData::StartUsingItem);
     }
 
     /// A right-click in the air with a rod or rocket as the capture shows it: `Animate` "useitem", then ClickAir.
     pub(crate) fn use_item_like_vanilla(&mut self) {
         self.swing_from(Some(SwingSource::UseItem));
-        self.client.send(&wire::click_air(self.hand()));
+        self.send_bedrock(&wire::click_air(self.hand()));
     }
 
     async fn cast(&mut self) -> Result<(), ActionError> {
@@ -131,7 +137,7 @@ mod tests {
 
     #[test]
     fn rod_and_rocket_clicks_match_the_capture() {
-        let hand = wire::Hand { slot: 1, item: wire::to_wire(&stack(395, 1)), eye: [-0.42, 72.62, 3.44] };
+        let hand = wire::Hand::main(1, wire::to_wire(&stack(395, 1)), [-0.42, 72.62, 3.44]);
         let TransactionTransactionData::ItemUse(u) = wire::click_air(hand).transaction.transaction_data else { panic!() };
         assert_eq!((u.trigger_type, u.client_prediction), (TriggerType::UnknownValue, TransactionUseItemClientPrediction::Failure));
         assert_eq!((u.face, u.hotbar_slot, u.click_pos.x), (255, 1, 0.0));

@@ -14,6 +14,7 @@ use super::kit::Kit;
 use super::macros::MacroStats;
 use super::profile::MovementProfile;
 use super::PathNode;
+use crate::movement::Envelope;
 
 #[derive(Debug, Clone)]
 pub struct SearchOpts {
@@ -83,8 +84,8 @@ impl Default for SearchOpts {
 impl SearchOpts {
     /// The heuristic's speed: macro moves sprint-jump, and change height on the way; a boat may cross water
     /// faster still (design decision 7).
-    pub(crate) fn speed(&self) -> Speed {
-        let mut s = self.on_foot();
+    pub(crate) fn speed(&self, env: &'static Envelope) -> Speed {
+        let mut s = self.on_foot(env);
         if self.plans_boats() {
             s.per_block = s.per_block.min(HEURISTIC_FLOOR);
         }
@@ -93,16 +94,16 @@ impl SearchOpts {
 
     /// Paces a partial path's end goes on at, [on foot, afloat]: the pick ranks ends by ticks left at these, not by
     /// the admissible [`speed`](Self::speed), or an end on foot would look as quick as one already afloat.
-    pub(crate) fn partial_paces(&self) -> [Speed; 2] {
-        let foot = self.on_foot();
+    pub(crate) fn partial_paces(&self, env: &'static Envelope) -> [Speed; 2] {
+        let foot = self.on_foot(env);
         [foot, Speed { per_block: boat_ticks_per_block(self.profile), startup: 0.0, ..foot }]
     }
 
-    fn on_foot(&self) -> Speed {
+    fn on_foot(&self, env: &'static Envelope) -> Speed {
         if self.macros {
-            Speed { per_block: costs::macro_ticks_per_block(self.profile), startup: costs::MACRO_STARTUP, overlap: true }
+            Speed { per_block: costs::macro_ticks_per_block(env, self.profile), startup: costs::MACRO_STARTUP, overlap: true, env }
         } else {
-            Speed::CLASSIC
+            Speed::classic(env)
         }
     }
 

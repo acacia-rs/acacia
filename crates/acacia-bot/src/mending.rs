@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use acacia_physics::BlockPos;
+use acacia_world::neutral::Item;
 
-use crate::elytra::ELYTRA;
 use crate::items::SlotRef;
 use crate::pathfind::{Goal, GotoOpts};
 use crate::survival::Destination;
@@ -37,15 +37,13 @@ fn mendable(stack: &crate::state::ItemStack) -> bool {
 impl Bot {
     /// Damaged Mending elytras carried, worn or not.
     pub fn elytras_to_mend(&self) -> usize {
-        let id = self.state.items.id(ELYTRA);
-        let spares = self.state.inventory.main.iter().filter(|s| !s.is_empty() && Some(s.network_id) == id && mendable(s)).count();
+        let spares = self.state.inventory.main.iter().filter(|s| self.is_elytra(s) && mendable(s)).count();
         usize::from(self.worn_elytra().is_some_and(mendable)) + spares
     }
 
     fn spare_to_mend(&self) -> Option<usize> {
-        let id = self.state.items.id(ELYTRA)?;
         let main = &self.state.inventory.main;
-        (0..main.len()).find(|&i| !main[i].is_empty() && main[i].network_id == id && mendable(&main[i]))
+        (0..main.len()).find(|&i| self.is_elytra(&main[i]) && mendable(&main[i]))
     }
 
     /// Walks to `station` and mends every carried Mending elytra as far as its XP goes, the worn one first; the last
@@ -80,7 +78,7 @@ impl Bot {
         while damage(self) > 0 {
             let before = damage(self);
             let lower = move |bot: &Bot, _: &_| (damage(bot) < before).then_some(());
-            if self.find_item(XP_BOTTLE).is_none() {
+            if self.find_item(Item::ExperienceBottle).is_none() {
                 if self.wait_until(FARM_STALL, lower).await.is_err() {
                     return Ok(false);
                 }
@@ -100,7 +98,7 @@ impl Bot {
     }
 
     async fn throw_bottle_down(&mut self) -> Result<(), ActionError> {
-        let slot = self.find_item(XP_BOTTLE).ok_or_else(|| ActionError::NotPossible("no bottle o' enchanting".into()))?;
+        let slot = self.find_item(Item::ExperienceBottle).ok_or_else(|| ActionError::NotPossible("no bottle o' enchanting".into()))?;
         self.equip(slot, Destination::Hand).await?;
         let eye = self.eye_position();
         self.look_at([eye[0], eye[1] - 2.0, eye[2] + 0.01]).await?;

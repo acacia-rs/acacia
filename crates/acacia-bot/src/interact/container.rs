@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use acacia_client::proto::packets::{ContainerClose, Interact, InteractActionId};
-use acacia_client::proto::types::{WindowID, WindowType};
+use acacia_client::proto::types::{BlockCoordinates, WindowID, WindowType};
 use acacia_client::proto::RawPacket;
 use acacia_physics::BlockPos;
 
@@ -25,11 +25,23 @@ impl Bot {
         let opened = self.wait_until(CONTAINER_TIMEOUT, |bot, _| bot.open_container().cloned()).await?;
         // Contents follow ContainerOpen in a separate InventoryContent; slot actions need them.
         let filled = |bot: &Bot, _: &RawPacket| bot.open_container().filter(|c| !c.slots.is_empty()).cloned();
-        match self.wait_until(CONTENTS_TIMEOUT, filled).await {
-            Ok(container) => Ok(container),
-            Err(ActionError::Timeout) => Ok(self.open_container().cloned().unwrap_or(opened)),
-            Err(e) => Err(e),
+        let container = match self.wait_until(CONTENTS_TIMEOUT, filled).await {
+            Ok(container) => container,
+            Err(ActionError::Timeout) => self.open_container().cloned().unwrap_or(opened),
+            Err(e) => return Err(e),
+        };
+        Ok(self.place_java_window(container, pos))
+    }
+
+    /// Java's `OpenScreen` does not say which block opened: it is the one just clicked.
+    fn place_java_window(&mut self, mut container: Container, pos: BlockPos) -> Container {
+        if container.position.is_none() && self.backend.bedrock().is_none() {
+            container.position = Some(BlockCoordinates { x: pos[0], y: pos[1], z: pos[2] });
+            if let Some(open) = self.state.containers.open.as_mut() {
+                open.position = container.position.clone();
+            }
         }
+        container
     }
 
     /// Closes the open container (`ContainerClose`, not server-initiated) and returns once the
@@ -37,6 +49,10 @@ impl Bot {
     /// echo (see interact/closing.rs). `ActionError::Timeout` if the server answered nothing.
     pub async fn close_container(&mut self) -> Result<(), ActionError> {
         self.container_settled().await?;
+        #[cfg(feature = "java")]
+        if let Some(closed) = self.java_close_screen(false) {
+            return closed;
+        }
         let Some(open) = self.state.containers.open.as_ref() else {
             return Err(ActionError::NotPossible("no container is open".into()));
         };
@@ -48,12 +64,31 @@ impl Bot {
     /// Opens the player's own inventory screen (`Interact` OpenInventory). The server answers with
     /// a `ContainerOpen` for window 0, which shows up in `state().containers`.
     pub fn open_inventory(&mut self) {
-        self.client.send(&Interact {
+        // Java's own inventory screen is the client's: nothing goes out, and item moves leave it open.
+        #[cfg(feature = "java")]
+        if let crate::bot::Backend::Java(java) = &mut self.backend {
+            java.inventory_held = true;
+            return;
+        }
+        self.send_bedrock(&Interact {
             action_id: InteractActionId::OpenInventory,
             target_entity_id: self.runtime_id(),
             has_position: false,
             position: None,
         });
+    }
+
+    /// Java's close of the open screen, sent with the next tick; there's no echo to wait for. `any`: close even
+    /// with no screen known open. None off Java.
+    #[cfg(feature = "java")]
+    pub(crate) fn java_close_screen(&mut self, any: bool) -> Option<Result<(), ActionError>> {
+        let crate::bot::Backend::Java(java) = &mut self.backend else { return None };
+        if !any && self.state.containers.open.is_none() && !java.inventory_held {
+            return Some(Err(ActionError::NotPossible("no container is open".into())));
+        }
+        java.inventory_held = false;
+        self.state.containers.open = None;
+        Some(java.client.close_screen().map_err(|_| ActionError::Disconnected))
     }
 
     /// The open container, unless it is the player's own inventory.

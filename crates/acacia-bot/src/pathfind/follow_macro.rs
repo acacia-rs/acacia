@@ -1,19 +1,19 @@
 //! Executing a macro move live: the follower hands the move's controller the live body every tick and
 //! checks it against the prediction made when the move started.
 
-use acacia_physics::{BlockPos, Vec3, WorldView};
+use acacia_physics::{BlockPos, Vec3};
 
 use super::PathNode;
 use super::control::{Controller, Phase};
 use super::lookahead::Ahead;
 use super::mac::Macro;
 use super::node::Entry;
-use super::retry::{live_hazard, retry_yaws};
-use super::rollout::{self, Body, Spend};
+use super::retry::retry_yaws;
+use super::rollout::{self, Body, Kept, Spend};
 use super::shortcut::ShortcutCtl;
 use super::solve::Solver;
 use crate::cadence::splitmix;
-use crate::movement::{Controls, Rollout};
+use crate::movement::{Controls, Sim, SimWorld, StepIn};
 
 /// Prediction horizon; controllers fail long before it.
 pub(super) const MAX_TICKS: u32 = 120;
@@ -70,15 +70,15 @@ impl MacroRunner {
     }
 
     /// Runs a shortcut the follower found, predicted as `predicted` (ending as `end`), ending on path index `last`.
-    pub fn begin(&mut self, ctl: ShortcutCtl, (predicted, end): (Vec<Body>, Rollout), last: usize) {
+    pub fn begin<S: Sim>(&mut self, ctl: ShortcutCtl, (predicted, end): (Vec<Body>, S), last: usize) {
         let report = MacroReport { predicted: predicted.len() - 1, executed: 0, max_error: 0.0, repredicted: 0, resolved: false };
         let tolerance = ctl.aim.profile.tolerance();
-        self.exec = Some(Exec { ctl: Macro::Shortcut(ctl), predicted, end, t: 0, tolerance, want: None, last, report });
+        self.exec = Some(Exec { ctl: Macro::Shortcut(ctl), predicted, end: Kept::new(end), t: 0, tolerance, want: None, last, report });
     }
 
     /// Runs the move under way, else starts the macro move of `path[index]` if due, setting `c` for the tick
     /// after `live`. Budget left over checks the next move from where this one ends ([`Ahead`]).
-    pub fn tick(&mut self, path: &[PathNode], index: usize, live: Option<&Rollout>, w: &dyn WorldView, c: &mut Controls, spend: &mut Spend) -> MacroStep {
+    pub fn tick<S: StepIn<W>, W: SimWorld + ?Sized>(&mut self, path: &[PathNode], index: usize, live: Option<&S>, w: &W, c: &mut Controls, spend: &mut Spend) -> MacroStep {
         let Some(live) = live else { return MacroStep::Idle };
         let exec = match &mut self.exec {
             Some(e) => e,
@@ -86,7 +86,7 @@ impl MacroRunner {
                 let Some(planned) = path[index].mac.filter(|_| self.done != Some(index)) else { return MacroStep::Idle };
                 // Planned from standing on the node before: a classic jump onto it still in the air (an Ascend counts as
                 // reached mid-air) lands first, steered classically.
-                if !live.st.on_ground {
+                if !live.body().on_ground {
                     return MacroStep::Idle;
                 }
                 let checked = self.ahead.take().and_then(|a| a.found_for(index));
@@ -103,12 +103,12 @@ impl MacroRunner {
         match exec.tick(live, w, c, spend) {
             Phase::Going => {
                 let next = exec.last + 1;
-                if let Some(mac) = path.get(next).and_then(|n| n.mac) {
-                    let ahead = self.ahead.get_or_insert_with(|| Ahead::new(next, mac, &exec.end));
-                    if !ahead.starts(next, &exec.end) {
-                        *ahead = Ahead::new(next, mac, &exec.end);
+                if let (Some(mac), Some(end)) = (path.get(next).and_then(|n| n.mac), exec.end.get::<S>()) {
+                    let ahead = self.ahead.get_or_insert_with(|| Ahead::new(next, mac, end));
+                    if !ahead.starts(next, end) {
+                        *ahead = Ahead::new(next, mac, end);
                     }
-                    ahead.step(want(&path[next]), w, *c, spend);
+                    ahead.step::<S, W>(want(&path[next]), w, *c, spend);
                 }
                 MacroStep::Going
             }
@@ -132,13 +132,13 @@ fn want(n: &PathNode) -> Option<Vec3> {
 }
 
 /// A predicted run of a macro move: the controller as it starts, its bodies and the state it ends in.
-pub(super) type Predicted = (Macro, Vec<Body>, Rollout);
+pub(super) type Predicted<S> = (Macro, Vec<Body>, S);
 
 struct Exec {
     ctl: Macro,
     predicted: Vec<Body>,
     /// Where the prediction ends: the next move's start.
-    end: Rollout,
+    end: Kept,
     /// Index into `predicted` of the body expected now.
     t: usize,
     tolerance: f32,
@@ -161,27 +161,27 @@ pub(super) fn arrival_off(p: &[Body], want: Option<Vec3>) -> f32 {
 impl Exec {
     /// Predicts `ctl` from the live state; solves it again if it does not finish from there, or arrives
     /// too far from the planned velocity `want`.
-    fn start(ctl: Macro, want: Option<Vec3>, last: usize, live: &Rollout, c: Controls, w: &dyn WorldView, spend: &mut Spend) -> Option<Self> {
+    fn start<S: StepIn<W>, W: SimWorld + ?Sized>(ctl: Macro, want: Option<Vec3>, last: usize, live: &S, c: Controls, w: &W, spend: &mut Spend) -> Option<Self> {
         let planned = predict(ctl, live, c, w, spend).filter(|p| arrival_off(&p.1, want) <= ARRIVAL_SLOP);
         let ((ctl, predicted, end), resolved) = match planned {
             Some(p) => (p, false),
             None => (resolve(&ctl, want, live, c, w, spend).or_else(|| predict(ctl, live, c, w, spend))?, true),
         };
         let report = MacroReport { predicted: predicted.len() - 1, executed: 0, max_error: 0.0, repredicted: 0, resolved };
-        Some(Self { ctl, predicted, end, t: 0, tolerance: ctl.profile().tolerance(), want, last, report })
+        Some(Self { ctl, predicted, end: Kept::new(end), t: 0, tolerance: ctl.profile().tolerance(), want, last, report })
     }
 
     /// Steps the controller on the live body, predicting again from it when it left the tolerance.
     /// `Failed` when nothing from the live body finishes the move.
-    fn tick(&mut self, live: &Rollout, w: &dyn WorldView, c: &mut Controls, spend: &mut Spend) -> Phase {
-        let b = Body::of(&live.st);
+    fn tick<S: StepIn<W>, W: SimWorld + ?Sized>(&mut self, live: &S, w: &W, c: &mut Controls, spend: &mut Spend) -> Phase {
+        let b = live.body();
         let err = self.predicted.get(self.t).map_or(f32::INFINITY, |p| p.error(&b));
         if err > self.tolerance {
             let expected = self.predicted.get(self.t).copied();
             let again = predict(self.ctl, live, *c, w, spend).or_else(|| resolve(&self.ctl, self.want, live, *c, w, spend));
             let Some((ctl, again, end)) = again else { return Phase::Failed };
             tracing::debug!(t = self.t, err, ?expected, live = ?b, "macro move off its prediction; predicted again");
-            (self.ctl, self.predicted, self.end, self.t) = (ctl, again, end, 0);
+            (self.ctl, self.predicted, self.end, self.t) = (ctl, again, Kept::new(end), 0);
             self.report.repredicted += 1;
         } else {
             self.report.max_error = self.report.max_error.max(err);
@@ -196,7 +196,7 @@ impl Exec {
 }
 
 /// `ctl` run on from `from`, if it finishes (and the budget allows the run).
-pub(super) fn predict(ctl: Macro, from: &Rollout, c: Controls, w: &dyn WorldView, spend: &mut Spend) -> Option<Predicted> {
+pub(super) fn predict<S: StepIn<W>, W: ?Sized>(ctl: Macro, from: &S, c: Controls, w: &W, spend: &mut Spend) -> Option<Predicted<S>> {
     if !spend.affords(u64::from(MAX_TICKS)) {
         return None;
     }
@@ -209,9 +209,9 @@ pub(super) fn predict(ctl: Macro, from: &Rollout, c: Controls, w: &dyn WorldView
 
 /// Another way to finish `ctl`'s move from the live state, arriving near velocity `want`: a leap's other
 /// timings, coasts or takeoff yaws ([`retry_yaws`]).
-fn resolve(ctl: &Macro, want: Option<Vec3>, live: &Rollout, held: Controls, w: &dyn WorldView, spend: &mut Spend) -> Option<Predicted> {
+fn resolve<S: StepIn<W>, W: SimWorld + ?Sized>(ctl: &Macro, want: Option<Vec3>, live: &S, held: Controls, w: &W, spend: &mut Spend) -> Option<Predicted<S>> {
     let Macro::Leap(l) = ctl else { return None };
-    let avoid = |p: BlockPos| live_hazard(w, p);
+    let avoid = |p: BlockPos| w.hazard(p);
     let mut s = Solver::new(w, &avoid, &|_| false, l.aim.profile, false, held);
     s.budget = spend.left();
     let found = retry_yaws(l).iter().find_map(|yaws| s.retry(l, live, yaws, want));

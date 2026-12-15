@@ -10,7 +10,7 @@ const MAX_DEG: f32 = 0.03;
 const ROUND_SLACK: f32 = 1e-3;
 
 /// The rotation actually sent for the requested one.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RotationNoise {
     rng: u64,
     requested: Option<(f32, f32)>,

@@ -137,8 +137,8 @@ impl Bot {
     /// The still-water cell a block below the feet, with room for a boat that clears the bot, nearest the bot
     /// (ties: nearest `toward`). BDS refused every placement 3.5 blocks out and took one at 2.6 (2026-10-28).
     fn launch_water(&self, toward: BlockPos) -> Option<BlockPos> {
-        let feet = self.movement.as_ref()?.position()?;
-        let world = self.world.as_ref()?;
+        let feet = self.backend.movement()?.position()?;
+        let world = self.backend.world()?;
         let (view, registry) = (world.view()?, world.registry()?);
         let terrain = Terrain::new(view, registry.as_ref());
         let y = feet[1].floor() as i32 - 1;

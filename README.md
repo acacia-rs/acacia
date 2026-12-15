@@ -34,12 +34,12 @@ _Currently supported Minecraft version: `1.26.51` (protocol `2193`)._
 - Be indistinguishable from a vanilla client on the wire.
 - Run many bots cheaply: a network-free core, no work for packets nobody reads.
 - Track the latest Minecraft version.
+- Java Edition from the same API, pinned to one Java version (docs/java-edition.md).
 
 ## Non-goals
 
 - Supporting several protocol versions at once. Pin an older release for an older server.
 - Graphics.
-- Java Edition. Use [Azalea](https://github.com/azalea-rs/azalea).
 
 ## Example
 
@@ -88,6 +88,8 @@ More in each crate's `examples/` directory.
 | Crate | Role |
 |---|---|
 | [`acacia-bot`](crates/acacia-bot) | High-level `Bot`: game state, events, physics, pathfinding and gameplay actions |
+| [`acacia-host`](crates/acacia-host) | Runs bots on shard threads for other languages: command JSON in, one ordered stream of event and result batches out |
+| [`acacia-api`](crates/acacia-api) | The schema other languages drive bots through: commands, events, snapshots, errors; generated TS types and JSON Schemas |
 | [`acacia-client`](crates/acacia-client) | tokio driver, SOCKS5 proxying, the `Client` connection API, `ping` |
 | [`acacia-session`](crates/acacia-session) | Network-free session: batching, compression, encryption, the login sequence |
 | [`acacia-raknet`](crates/acacia-raknet) | Network-free RakNet: handshake, reliability, splits, ordering, ACK/NACK |

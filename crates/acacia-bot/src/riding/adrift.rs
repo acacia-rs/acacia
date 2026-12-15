@@ -30,7 +30,7 @@ impl Bot {
         if self.ride.adrift.as_ref().is_some_and(gone) || self.state.riding.is_riding() {
             self.ride.adrift = None;
         }
-        let (Some(a), Some(world), Some(movement)) = (self.ride.adrift.as_mut(), &self.world, &mut self.movement) else { return };
+        let (Some(a), Some((world, movement))) = (self.ride.adrift.as_mut(), self.backend.physics_mut()) else { return };
         let (Some(view), Some(registry)) = (world.view(), world.registry()) else { return };
         // The server's boat is a tick ahead of the input it pushes (live: pushes matched one tick late).
         let steps = if a.left == FOLLOW_TICKS { 2 } else { 1 };

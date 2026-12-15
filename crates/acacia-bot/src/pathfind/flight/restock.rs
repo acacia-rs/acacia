@@ -72,7 +72,7 @@ impl Bot {
 
     /// An open cell beside the feet, on solid ground, with room above (a shulker box opens upwards), clear of the body.
     fn box_cell(&self) -> Option<BlockPos> {
-        let feet = self.movement.as_ref()?.position()?;
+        let feet = self.backend.movement()?.position()?;
         let [x, y, z] = feet.map(|v| v.floor() as i32);
         let open = |p: BlockPos| self.block_at(p).is_some_and(|(_, s)| s.is_air());
         let solid = |p: BlockPos| self.block_at(p).is_some_and(|(_, s)| s.is_solid());

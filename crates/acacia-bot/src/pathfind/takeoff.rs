@@ -1,18 +1,18 @@
 //! The two bisections a leap solve leans on: the earliest takeoff that reaches the target, and the coast that
 //! lands a leap that went long.
 
-use acacia_physics::{BlockPos, WorldView};
+use acacia_physics::BlockPos;
 
 use super::control::centre;
 use super::leap::{JumpAt, LeapCtl};
 use super::solve::{Attempt, MAX_COAST, MAX_TAKEOFF, Solver};
-use crate::movement::Rollout;
+use crate::movement::{Sim, StepIn};
 
-impl<W: WorldView + ?Sized> Solver<'_, W> {
+impl<W: ?Sized> Solver<'_, W> {
     /// The earliest takeoff tick whose jump is not short of the target, `None` if even the jump at the edge
     /// is. A later takeoff has more run-up nearer the gap, so it flies farther: bisection finds it.
     /// Also returns that takeoff's attempt when the bisection ran it.
-    pub(super) fn first_reaching(&mut self, start: &Rollout, ctl: LeapCtl) -> Option<(u8, Option<Attempt>)> {
+    pub(super) fn first_reaching<S: StepIn<W>>(&mut self, start: &S, ctl: LeapCtl) -> Option<(u8, Option<Attempt<S>>)> {
         let reaches = |this: &mut Self, jump: JumpAt| {
             let mut c = ctl;
             c.jump = jump;
@@ -39,12 +39,12 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
 
     /// `a` if it landed, else the coast that lands it when it went long (binary search: a later coast
     /// flies farther). `Err(true)`: it fell short.
-    pub(super) fn land(&mut self, start: &Rollout, a: Attempt) -> Result<Attempt, bool> {
+    pub(super) fn land<S: StepIn<W>>(&mut self, start: &S, a: Attempt<S>) -> Result<Attempt<S>, bool> {
         if a.clean {
             return Ok(a);
         }
         let ctl = a.ctl;
-        let short = |b: &Attempt| short(start, b);
+        let short = |b: &Attempt<S>| short(start, b);
         if short(&a) {
             return Err(true);
         }
@@ -64,8 +64,9 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
 }
 
 /// The attempt came down over half a block short of its target's centre, along the line from `start`.
-fn short(start: &Rollout, a: &Attempt) -> bool {
-    let from = [start.st.pos[0], start.st.pos[2]];
+fn short<S: Sim>(start: &S, a: &Attempt<S>) -> bool {
+    let pos = start.body().pos;
+    let from = [pos[0], pos[2]];
     let end = a.last();
     along(from, a.ctl.target, [end.pos[0], end.pos[2]]) < along(from, a.ctl.target, centre(a.ctl.target)) - 0.5
 }

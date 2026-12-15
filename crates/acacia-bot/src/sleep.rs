@@ -2,6 +2,8 @@
 //! sleeping in `SetEntityData` (or explains in chat why not), and the client confirms with
 //! `PlayerAction StartSleeping`. Leaving is `StopSleeping`, sent by the player or in answer to the
 //! server's `Animate WakeUp` (`crate::reflex`). Sources: docs/research/survival-signs-beds.md §5.
+//! On Java the click alone starts sleep, shown by the player's sleeping position (acacia-java-client `bed.rs`),
+//! and leaving is the `STOP_SLEEPING` command.
 
 use std::time::{Duration, Instant};
 
@@ -33,6 +35,8 @@ const REFUSALS: &[&str] = &[
     "bed is occupied",
     "bed is obstructed",
     "bed is too far away",
+    // Java's `BedSleepingProblem` keys, which the Java client keeps untranslated.
+    "block.minecraft.bed.",
 ];
 
 impl Bot {
@@ -48,14 +52,15 @@ impl Bot {
             return Ok(());
         }
         if let Some((_, block)) = self.block_at(pos) {
-            if !block.name.ends_with("bed") {
+            if !tick::is_bed(block) {
                 return Err(ActionError::NotPossible(format!("{} at {pos:?} is not a bed", block.name)));
             }
-            self.bed.lying = tick::lying_in(block.name, block.properties, pos);
+            self.bed.lying = tick::lying_in(block, pos);
         }
         self.bed.clicked_from = Some(self.state.player.position.clone());
         let face = facing_face(self.eye_position(), pos);
         let bed = self.claim(crate::cancel::Held::Bed);
+        self.bed.java_refusal = None;
         self.use_item_on_block(pos, face).await?;
         let clicked = Instant::now();
         let outcome = self
@@ -63,7 +68,8 @@ impl Bot {
                 if bot.is_sleeping() {
                     return Some(Ok(()));
                 }
-                bed_refusal(packet).map(|message| Err(ActionError::Rejected(message)))
+                let refusal = bot.bed.java_refusal.clone().or_else(|| bed_refusal(packet));
+                refusal.map(|message| Err(ActionError::Rejected(message)))
             })
             .await;
         match outcome {
@@ -74,7 +80,7 @@ impl Bot {
         }
         let settle = self.human.between(START_SLEEP).saturating_sub(clicked.elapsed());
         self.pause(settle).await?;
-        self.client.send(&player_action(self.runtime_id(), Action::StartSleeping));
+        self.send_bedrock(&player_action(self.runtime_id(), Action::StartSleeping));
         self.reflexes.in_bed = true;
         self.unclaim(bed);
         Ok(())
@@ -92,7 +98,14 @@ impl Bot {
     /// Presses "leave bed" without waiting.
     pub(crate) fn leave_bed(&mut self) {
         self.reflexes.in_bed = false;
-        self.client.send(&player_action(self.runtime_id(), Action::StopSleeping));
+        #[cfg(feature = "java")]
+        if let crate::bot::Backend::Java(java) = &mut self.backend {
+            if let Err(e) = java.client.leave_bed() {
+                tracing::debug!(error = %e, "leave bed not sent");
+            }
+            return;
+        }
+        self.send_bedrock(&player_action(self.runtime_id(), Action::StopSleeping));
         self.reflexes.schedule(0, Reflex::ClearAimAssist);
     }
 }
@@ -109,10 +122,23 @@ pub(crate) fn bed_refusal(packet: &RawPacket) -> Option<String> {
     if packet.id != Text::ID {
         return None;
     }
-    let message = ChatMessage::from_packet(packet.decode().ok()?)?;
+    refusal(&ChatMessage::from_packet(packet.decode().ok()?)?)
+}
+
+fn refusal(message: &ChatMessage) -> Option<String> {
     let plain = message.plain();
     let lower = plain.to_lowercase();
     REFUSALS.iter().any(|r| lower.contains(r)).then_some(plain)
+}
+
+impl Bot {
+    /// Java's refusals come as system text, which only lasts its packet; [`Bot::sleep`] checks once a tick.
+    #[cfg(feature = "java")]
+    pub(crate) fn note_java_bed_refusal(&mut self, message: Option<&ChatMessage>) {
+        if let Some(text) = message.and_then(refusal) {
+            self.bed.java_refusal = Some(text);
+        }
+    }
 }
 
 mod tick;

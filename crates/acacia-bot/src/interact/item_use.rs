@@ -2,6 +2,8 @@ use std::time::Instant;
 
 use acacia_client::proto::types::Action;
 use acacia_physics::{BlockPos, Vec3};
+use acacia_world::neutral::prop;
+use acacia_world::neutral::value::SlabType;
 
 use super::confirm::{unpredict, Confirm, Expect, Verdict};
 use super::geometry::{block_distance, block_min, relative, BLOCK_REACH};
@@ -9,6 +11,7 @@ use super::legacy::{self, SlotChange};
 use super::wire::{self, SwingSource};
 use super::{is_interactive, Face};
 use crate::human::STOP_USE_ON;
+use crate::items::SlotRef;
 use crate::reflex::Reflex;
 use crate::state::ItemStack;
 use crate::{ActionError, Bot};
@@ -23,7 +26,9 @@ impl Bot {
     }
 
     pub(crate) fn swing_from(&mut self, source: Option<SwingSource>) {
-        self.client.send(&wire::swing(self.runtime_id(), source));
+        self.send_bedrock(&wire::swing(self.runtime_id(), source));
+        #[cfg(feature = "java")]
+        self.java_swing();
     }
 
     /// Uses the held item in the air (`UseItem` ClickAir): eat, drink, throw, draw a bow, raise a
@@ -31,12 +36,44 @@ impl Bot {
     /// aims throws with the rotation of the last `PlayerAuthInput`, so physics bots should set
     /// [`crate::movement::Controls`] a tick before.
     pub fn use_item(&mut self) {
-        self.client.send(&wire::click_air(self.hand()));
+        self.send_bedrock(&wire::click_air(self.hand()));
+        #[cfg(feature = "java")]
+        self.java_use_item();
     }
 
     /// Releases the item in use (`ReleaseItem` Release): shoots a drawn bow.
     pub fn release_item(&mut self) {
-        self.client.send(&wire::release(self.hand()));
+        self.send_bedrock(&wire::release(self.hand()));
+        #[cfg(feature = "java")]
+        self.java_release_item();
+    }
+
+    /// [`Bot::use_item`] with the stack in `slot`: `SlotRef::Offhand` sends the offhand stack as the held item with
+    /// the transaction's `hand` set to `OffHand`; any other slot is the held item. Strict BDS 1.26 ignores it:
+    /// golden apple and snowball in the offhand stay unused with an empty main hand, also with the hand set to
+    /// main, a `StartUsingItem` flag, or a `MobEquipment` for the offhand window first (`examples/offhand_probe.rs`).
+    /// A bow or crossbow held from the offhand is ignored too (`examples/hold_probe.rs`). Bedrock only.
+    pub fn use_item_in(&mut self, slot: SlotRef) {
+        let hand = if slot == SlotRef::Offhand { self.offhand_hand() } else { self.hand() };
+        self.send_bedrock(&wire::click_air(hand));
+    }
+
+    /// [`Bot::use_item_in`] plus the `StartUsingItem` input flag on the next `PlayerAuthInput`, as a held use
+    /// (shield, bow) starts on the vanilla client. End it with [`Bot::release_item_in`].
+    pub fn start_use_in(&mut self, slot: SlotRef) {
+        self.use_item_in(slot);
+        self.queue_flag(acacia_client::proto::types::InputData::StartUsingItem);
+    }
+
+    /// Sets `flag` on the next `PlayerAuthInput` (raw, for probing inputs the bot has no action for).
+    pub fn queue_input_flag(&mut self, flag: acacia_client::proto::types::InputData) {
+        self.queue_flag(flag);
+    }
+
+    /// [`Bot::release_item`] for the stack in `slot` (`SlotRef::Offhand`: `hand` = OffHand). Bedrock only.
+    pub fn release_item_in(&mut self, slot: SlotRef) {
+        let hand = if slot == SlotRef::Offhand { self.offhand_hand() } else { self.hand() };
+        self.send_bedrock(&wire::release(hand));
     }
 
     /// Right-clicks the block at `pos` with the held item (`UseItem` ClickBlock): opens doors, presses
@@ -136,7 +173,8 @@ impl Bot {
             && !s.is_air()
             && !s.is_liquid()
         {
-            if !s.name.ends_with("_slab") && !adds_to(s.name, self.held_name()) {
+            let single_slab = matches!(s.get(prop::SlabType), Some(SlabType::Bottom | SlabType::Top));
+            if !single_slab && !adds_to(s.name, self.held_name()) {
                 return Err(ActionError::NotPossible(format!("{target:?} is occupied by {}", s.name)));
             }
             half_slab = Some(id);
@@ -144,7 +182,7 @@ impl Bot {
         if self.block_at(against).is_some_and(|(_, s)| s.is_air()) {
             return Err(ActionError::NotPossible(format!("nothing to place against at {against:?}")));
         }
-        let sneaking = self.movement.as_ref().is_some_and(|m| m.controls.sneak);
+        let sneaking = self.backend.controls().is_some_and(|c| c.sneak);
         if !sneaking && self.block_at(against).is_some_and(|(_, s)| is_interactive(s)) {
             return Err(ActionError::NotPossible(format!("clicking {against:?} would use it, not place against it")));
         }
@@ -198,6 +236,7 @@ impl Bot {
                 if let Some(back) = unpredict(main, &predicted, &before) {
                     tracing::debug!(?target, "placement refused; undoing the predicted stack change");
                     *main = back;
+                    self.state.inventory.touch();
                 }
             }
             match verdict {
@@ -216,28 +255,33 @@ impl Bot {
     /// Vanilla's block click: StartItemUseOn, the swing, the ClickBlock (placing: with the held
     /// stack's predicted change, then the new stack in MobEquipment), StopItemUseOn a moment later.
     pub(super) fn click_block(&mut self, pos: BlockPos, face: Face, click: Vec3, source: SwingSource) -> Result<(), ActionError> {
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            return self.java_click_block(pos, face, click, source == SwingSource::Build);
+        }
         let block = self.block_wire_id(pos)?;
         tracing::debug!(?pos, ?face, block, "click block");
         let held = self.state.inventory.held().clone();
         let is_sign = self.held_name().is_some_and(|n| n.ends_with("sign"));
         let result = use_on_result(&held, is_sign, pos, face);
         if self.reflexes.hovered.take().is_some() {
-            self.client.send(&wire::mouse_over_nothing());
+            self.send_bedrock(&wire::mouse_over_nothing());
         }
-        self.client.send(&wire::item_use_on(self.runtime_id(), Action::StartItemUseOn, pos, result, face as i32));
+        self.send_bedrock(&wire::item_use_on(self.runtime_id(), Action::StartItemUseOn, pos, result, face as i32));
         self.swing_from(Some(source));
         let packet = wire::click_block(self.hand(), pos, face, click, block);
         if source != SwingSource::Build {
-            self.client.send(&packet);
+            self.send_bedrock(&packet);
         } else {
             let slot = self.state.inventory.selected_hotbar_slot;
             let left = one_used(&held);
             // Capture: sign 2 -> 1 had a legacy id, bed and boat 1 -> 0 had none.
             let legacy_id = (!left.is_empty()).then(|| self.reflexes.next_legacy_id());
-            self.client.send(&legacy::with_slot_change(packet, legacy_id, &SlotChange { slot, old: &held, new: &left }));
+            self.send_bedrock(&legacy::with_slot_change(packet, legacy_id, &SlotChange { slot, old: &held, new: &left }));
             self.state.inventory.main[usize::from(slot)] = left;
+            self.state.inventory.touch();
             if is_sign {
-                self.client.send(&wire::click_air(self.hand()));
+                self.send_bedrock(&wire::click_air(self.hand()));
             }
             self.equip_now();
         }

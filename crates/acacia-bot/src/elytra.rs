@@ -9,14 +9,18 @@ use acacia_client::proto::packets::SetEntityData;
 use acacia_client::proto::types::{MetadataDictionaryItemValue, MetadataFlags1};
 use acacia_client::proto::{Packet, RawPacket};
 
+use acacia_world::neutral::Item;
+
 use crate::human::HOTBAR_SWITCH;
 use crate::items::SlotRef;
 use crate::survival::{Destination, EquipMethod};
 use crate::state::{Inventory, ItemStack};
 use crate::{ActionError, Bot};
 
-pub(crate) const ELYTRA: &str = "minecraft:elytra";
-const FIREWORK: &str = "minecraft:firework_rocket";
+#[cfg(feature = "java")]
+#[path = "elytra_java.rs"]
+mod java;
+
 /// Armor slot of the chestplate.
 const CHEST: u8 = 1;
 /// How long the server has to confirm a glide with the `GLIDING` actor flag.
@@ -34,7 +38,7 @@ impl Bot {
         if self.wears_elytra() {
             return Ok(());
         }
-        let from = self.find_item(ELYTRA).ok_or_else(|| ActionError::NotPossible("no elytra in the inventory".into()))?;
+        let from = self.find_item(Item::Elytra).ok_or_else(|| ActionError::NotPossible("no elytra in the inventory".into()))?;
         self.equip(from, Destination::Chest).await
     }
 
@@ -42,9 +46,12 @@ impl Bot {
         self.worn_elytra().is_some()
     }
 
+    pub(crate) fn is_elytra(&self, s: &ItemStack) -> bool {
+        self.state.item(s) == Some(Item::Elytra)
+    }
+
     pub(crate) fn worn_elytra(&self) -> Option<&ItemStack> {
-        let id = self.state.items.id(ELYTRA)?;
-        self.state.inventory.armor.get(usize::from(CHEST)).filter(|s| !s.is_empty() && s.network_id == id)
+        self.state.inventory.armor.get(usize::from(CHEST)).filter(|s| self.is_elytra(s))
     }
 
     /// Seconds of gliding the worn elytra has left (it loses one durability a second and stops gliding at 1).
@@ -54,16 +61,14 @@ impl Bot {
 
     /// Seconds of gliding left over every elytra carried, worn or not.
     pub fn glide_budget(&self) -> i32 {
-        let id = self.state.items.id(ELYTRA);
-        let spares = self.state.inventory.main.iter().filter(|s| !s.is_empty() && Some(s.network_id) == id);
+        let spares = self.state.inventory.main.iter().filter(|s| self.is_elytra(s));
         spares.chain(self.worn_elytra()).map(|s| elytra_left(s.damage()).max(0)).sum()
     }
 
     /// The main inventory slot of the freshest elytra with more than `min_left` seconds of gliding.
     pub fn spare_elytra(&self, min_left: i32) -> Option<usize> {
-        let id = self.state.items.id(ELYTRA)?;
         let main = &self.state.inventory.main;
-        let spare = (0..main.len()).filter(|&i| !main[i].is_empty() && main[i].network_id == id).max_by_key(|&i| elytra_left(main[i].damage()));
+        let spare = (0..main.len()).filter(|&i| self.is_elytra(&main[i])).max_by_key(|&i| elytra_left(main[i].damage()));
         spare.filter(|&i| elytra_left(main[i].damage()) > min_left)
     }
 
@@ -73,7 +78,7 @@ impl Bot {
     pub async fn swap_elytra(&mut self, min_left: i32) -> Result<bool, ActionError> {
         let Some(slot) = self.spare_elytra(min_left) else { return Ok(false) };
         self.equip_by(SlotRef::Main(slot as u8), Destination::Chest, EquipMethod::Use).await?;
-        if self.find_item(FIREWORK).is_some() {
+        if self.find_item(Item::FireworkRocket).is_some() {
             self.hold_fireworks().await?;
         }
         Ok(true)
@@ -83,7 +88,11 @@ impl Bot {
     /// `StartGliding` and `WantUp` in the next `PlayerAuthInput`, no `PlayerAction`. Waits for the
     /// server's `GLIDING` flag (`Rejected` without it). Physics bots only, airborne with an elytra worn.
     pub async fn start_gliding(&mut self) -> Result<(), ActionError> {
-        let Some(movement) = self.movement.as_ref().filter(|m| m.is_started()) else {
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            return self.java_start_gliding().await;
+        }
+        let Some(movement) = self.backend.movement().filter(|m| m.is_started()) else {
             return Err(ActionError::NotPossible("gliding needs a physics bot".into()));
         };
         if movement.on_ground() {
@@ -107,7 +116,11 @@ impl Bot {
     /// Closes the elytra (physics bots only). In the air vanilla does it on a jump press (`StopGliding`
     /// + the press flags); landing ends a glide by itself.
     pub async fn stop_gliding(&mut self) -> Result<(), ActionError> {
-        let Some(movement) = self.movement.as_ref().filter(|m| m.is_started()) else {
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            return self.java_stop_gliding().await;
+        }
+        let Some(movement) = self.backend.movement().filter(|m| m.is_started()) else {
             return Err(ActionError::NotPossible("gliding needs a physics bot".into()));
         };
         let airborne = !movement.on_ground();
@@ -120,16 +133,32 @@ impl Bot {
 
     /// Whether the simulation is gliding (physics bots).
     pub fn is_gliding(&self) -> bool {
-        self.movement.as_ref().is_some_and(|m| m.gliding())
+        #[cfg(feature = "java")]
+        if let Some(java) = self.java() {
+            return java.client().movement.player.fall_flying;
+        }
+        self.backend.movement().is_some_and(|m| m.gliding())
     }
 
     /// Uses a firework rocket from the hotbar like vanilla: `Animate` "useitem" + `UseItem` ClickAir,
-    /// no `StartUsingItem`. Selecting the rocket first takes a human pause.
+    /// no `StartUsingItem`. Selecting the rocket first takes a human pause. On Java the server's rocket entity
+    /// boosts the glide (see `acacia_java_physics::Player::firework_boost`).
     pub async fn boost_with_firework(&mut self) -> Result<(), ActionError> {
         self.hold_fireworks().await?;
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            self.java_use_item();
+            self.java_swing();
+            return Ok(());
+        }
         self.use_item_like_vanilla();
-        if let Some(movement) = self.movement.as_mut() {
+        if let Some(b) = self.backend.bedrock_mut()
+            && let Some(movement) = &mut b.movement
+        {
             movement.predict_glide_boost();
+            if let Some(r) = &mut b.recorder {
+                r.write(&crate::trace::Event::GlideBoost);
+            }
         }
         Ok(())
     }
@@ -137,9 +166,8 @@ impl Bot {
     /// Selects a hotbar slot with firework rockets, after a human pause if it was not selected. A flight does it
     /// before taking off: switched mid-glide, the pause costs the boost's timing (live: a takeoff rocket came too late).
     pub async fn hold_fireworks(&mut self) -> Result<(), ActionError> {
-        let id = self.state.items.id(FIREWORK);
-        let hotbar = self.state.inventory.main.iter().take(usize::from(Inventory::HOTBAR_SLOTS));
-        let slot = id.and_then(|id| hotbar.clone().position(|s| s.network_id == id && !s.is_empty()));
+        let mut hotbar = self.state.inventory.main.iter().take(usize::from(Inventory::HOTBAR_SLOTS));
+        let slot = hotbar.position(|s| self.state.item(s) == Some(Item::FireworkRocket));
         let slot = slot.ok_or_else(|| ActionError::NotPossible("no firework rocket in the hotbar".into()))?;
         if usize::from(self.state.inventory.selected_hotbar_slot) != slot {
             self.select_hotbar(slot as u8)?;
@@ -150,15 +178,15 @@ impl Bot {
     }
 
     fn set_glide(&mut self, on: bool) {
-        if let Some(movement) = self.movement.as_mut() {
+        if let Some(movement) = self.backend.movement_mut() {
             movement.controls.glide = on;
         }
     }
 
     /// Holds jump for one tick, then releases it.
     async fn press_jump(&mut self) -> Result<(), ActionError> {
-        let Some(movement) = self.movement.as_mut() else { return Ok(()) };
-        let held = std::mem::replace(&mut movement.controls.jump, true);
+        let Some(controls) = self.backend.controls_mut() else { return Ok(()) };
+        let held = std::mem::replace(&mut controls.jump, true);
         let press = self.claim(crate::cancel::Held::Jump(held));
         let ticked = self.next_tick(|_, _| false).await;
         self.release(press);

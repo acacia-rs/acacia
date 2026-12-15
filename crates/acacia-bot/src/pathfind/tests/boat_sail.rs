@@ -1,10 +1,10 @@
 //! Boat legs into unloaded water ("sail on, land late"): the search ends its path afloat at the loaded water's edge
 //! nearest the goal, and the live leg sails on while unknown water beats every bank, then lands.
 
-use super::grid::Grid;
+use super::grid::{Grid, search};
 use super::search::{ORIGIN, kinds, opts};
 use crate::pathfind::boat::{BoatSource, land_leg, sail_leg};
-use crate::pathfind::{Entry, Goal, MoveKind, MovementProfile, SearchOpts, search};
+use crate::pathfind::{Entry, Goal, MoveKind, MovementProfile, SearchOpts};
 
 /// A floating boat's wire height on water whose top block is at y 0.
 const FLOAT_Y: f32 = 0.96;

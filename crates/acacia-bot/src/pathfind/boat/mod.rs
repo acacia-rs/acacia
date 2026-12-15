@@ -26,6 +26,7 @@ use super::goal::Goal;
 use super::profile::MovementProfile;
 use super::terrain::{Blocks, Terrain};
 use crate::human;
+use crate::movement::BEDROCK;
 use grid::WaterGrid;
 pub(crate) use grid::water_level;
 
@@ -88,7 +89,7 @@ const BEYOND: i32 = 32;
 /// route: a bank then would be landed on for good though better ones may be about to load (live: a side bank,
 /// then a swim back across).
 pub(crate) fn sail_leg<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal, seat: Vec3, profile: MovementProfile) -> Option<Leg> {
-    let s = survey::survey_around(t, boat, goal)?;
+    let s = survey::survey_around(t, boat, goal, &BEDROCK)?;
     tracing::debug!(?boat, cells = s.cells.len(), bank = ?s.bank.map(|b| (b.pos, b.score)), frontier = ?s.frontier.map(|f| (f.water, f.score)), "sail survey");
     if let Some(f) = s.sails_on() {
         let far = [f.water.0 + f.out.0 * BEYOND, s.y + 1, f.water.1 + f.out.1 * BEYOND];
@@ -99,5 +100,5 @@ pub(crate) fn sail_leg<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal, seat:
 
 /// A leg to the best bank known now, unknown water or not: for a sailing-on boat stalled at the loaded edge.
 pub(crate) fn land_leg<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal, seat: Vec3, profile: MovementProfile) -> Option<Leg> {
-    plan_leg(t, boat, survey::survey_around(t, boat, goal)?.bank?.pos, seat, profile)
+    plan_leg(t, boat, survey::survey_around(t, boat, goal, &BEDROCK)?.bank?.pos, seat, profile)
 }

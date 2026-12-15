@@ -48,7 +48,7 @@ impl Bot {
         if opts.cavern.is_none() && self.state.player.dimension == NETHER {
             opts.cavern = Some(NETHER_CAVERN);
         }
-        if self.movement.as_ref().is_none_or(|m| !m.is_started()) {
+        if self.backend.require("elytra flight")?.movement.as_ref().is_none_or(|m| !m.is_started()) {
             return Err(ActionError::NotPossible("flying needs a physics bot (BotConfig.physics)".into()));
         }
         if let Some(station) = &opts.xp_station {
@@ -100,12 +100,12 @@ impl Bot {
             // A late hotbar update (after mending, a restock) can put the rockets out of hand: a pause to take them
             // costs nothing on the ground and the takeoff rocket in the air.
             let rocket = self.state.items.id(FIREWORK);
-            if rockets > 0 && self.movement.as_ref().is_some_and(|m| m.on_ground()) && Some(self.state.inventory.held().network_id) != rocket {
+            if rockets > 0 && self.backend.movement().is_some_and(|m| m.on_ground()) && Some(self.state.inventory.held().network_id) != rocket {
                 tracing::debug!(held = self.state.inventory.held().network_id, "rockets out of hand on the ground");
                 self.hold_fireworks().await?;
             }
             let order = {
-                let (Some(world), Some(movement)) = (self.world.as_ref(), self.movement.as_mut()) else { return Err(ActionError::Disconnected) };
+                let Some((world, movement)) = self.backend.physics_mut() else { return Err(ActionError::Disconnected) };
                 match (world.view(), world.registry(), movement.fork()) {
                     (Some(view), Some(registry), Some(fork)) => {
                         let terrain = Terrain::new(view, registry.as_ref());
@@ -135,7 +135,7 @@ impl Bot {
         if let Some(leg) = short {
             return Ok(leg);
         }
-        let Some(feet) = self.movement.as_ref().and_then(|m| m.position()) else { return Ok(Leg::Arrived) };
+        let Some(feet) = self.backend.movement().and_then(|m| m.position()) else { return Ok(Leg::Arrived) };
         let off = (target[0] as f32 + 0.5 - feet[0]).hypot(target[2] as f32 + 0.5 - feet[2]);
         if off > TOUCHDOWN_SHORT {
             tracing::info!(?feet, off, "touched down short");
@@ -157,7 +157,7 @@ impl Bot {
         if left.is_some_and(|l| l <= SWAP_AT) && self.swap_elytra(SWAP_AT).await? {
             tracing::info!(?left, now = ?self.elytra_left(), "elytra swapped");
         }
-        let Some(feet) = self.movement.as_ref().and_then(|m| m.position()) else { return Ok(None) };
+        let Some(feet) = self.backend.movement().and_then(|m| m.position()) else { return Ok(None) };
         let (dx, dz) = (target[0] as f32 + 0.5 - feet[0], target[2] as f32 + 0.5 - feet[2]);
         let d = dx.hypot(dz);
         if d <= LAND_AHEAD {
@@ -180,7 +180,7 @@ impl Bot {
 
     /// Mends the carried elytras at `station` first when their glide time would not cover the flight to `target`.
     async fn mend_for(&mut self, target: BlockPos, station: &XpStation) -> Result<(), ActionError> {
-        let Some(feet) = self.movement.as_ref().and_then(|m| m.position()) else { return Ok(()) };
+        let Some(feet) = self.backend.movement().and_then(|m| m.position()) else { return Ok(()) };
         let trip = (target[0] as f32 + 0.5 - feet[0]).hypot(target[2] as f32 + 0.5 - feet[2]);
         let need = (trip / CRUISE_SPEED).ceil() as i32 + LAND_AT;
         let budget = self.glide_budget();

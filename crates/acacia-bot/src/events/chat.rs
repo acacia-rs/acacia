@@ -31,7 +31,8 @@ pub enum ChatKind {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChatMessage {
     pub kind: ChatKind,
-    /// The sender's name when the packet names one (`Chat`, `Whisper`, `Announcement`).
+    /// The sender's name when the packet names one (`Chat`, `Whisper`, `Announcement`), without
+    /// formatting codes: BDS sends `Steve§r`.
     pub sender: Option<String>,
     /// With `§` formatting codes; JSON (rawtext) messages are flattened to their text.
     pub message: String,
@@ -68,13 +69,29 @@ impl ChatMessage {
             TextContent::JukeboxPopup(c) => (K::JukeboxPopup, None, c.message, c.parameters),
             TextContent::Default => return None,
         };
-        let sender = sender.filter(|s| !s.is_empty());
+        let sender = sender.map(|s| strip_formatting(&s)).filter(|s| !s.is_empty());
         Some(Self { kind, sender, message, params, rawtext: json, xuid: p.xuid })
     }
 
     /// The message without formatting codes.
     pub fn plain(&self) -> String {
         strip_formatting(&self.message)
+    }
+
+    /// A Java message: player chat by its `chat_type`, system text as `Raw` (a server's own lines), action bar
+    /// text as `Popup`, our death message as `System`.
+    #[cfg(feature = "java")]
+    pub fn from_java(m: acacia_java_client::Message) -> Self {
+        use acacia_java_client::MessageKind as J;
+        let kind = match (m.kind, m.chat_type.as_deref()) {
+            (J::Player | J::Disguised, Some("minecraft:msg_command_incoming" | "minecraft:msg_command_outgoing")) => ChatKind::Whisper,
+            (J::Player | J::Disguised, Some("minecraft:say_command" | "minecraft:emote_command")) => ChatKind::Announcement,
+            (J::Player | J::Disguised, _) => ChatKind::Chat,
+            (J::System, _) => ChatKind::Raw,
+            (J::ActionBar, _) => ChatKind::Popup,
+            (J::Death, _) => ChatKind::System,
+        };
+        Self { kind, sender: m.sender, message: m.text, params: Vec::new(), rawtext: None, xuid: String::new() }
     }
 }
 
@@ -190,7 +207,7 @@ mod tests {
 
     #[test]
     fn player_chat_names_the_sender() {
-        let p = text(TextType::Chat, TextContent::Chat(TextContentChat { source_name: "Steve".into(), message: "§ahi".into() }));
+        let p = text(TextType::Chat, TextContent::Chat(TextContentChat { source_name: "Steve§r".into(), message: "§ahi".into() }));
         let m = ChatMessage::from_packet(p).unwrap();
         assert_eq!((m.kind, m.sender.as_deref(), m.plain().as_str(), m.xuid.as_str()), (ChatKind::Chat, Some("Steve"), "hi", "123"));
     }

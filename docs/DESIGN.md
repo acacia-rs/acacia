@@ -38,7 +38,8 @@ acacia-client             tokio sockets and timers, SOCKS5 (UDP + CONNECT), Neth
  │                        corpus of real documents (its README)
  ├─ acacia-nethernet      network-free NetherNet: signaling HTTP bytes (both sides), signal text, signaling-service
  │                        session, STUN/TURN client, a=identity (both directions), fragment framing, str0m connection
- │                        (offer, or BDS-style answer, embedded or trickled), `Host`: many answering connections on one socket
+ │                        (offer, or BDS-style answer, embedded or trickled), `Host`: many answering connections on one socket,
+ │                        with srflx and relay candidates from its own STUN bindings and shared TURN allocations
  └─ acacia-auth           MSA device code → Xbox → XSTS → PlayFab → session/start → multiplayer token
 acacia-viewer             (app) world viewer: a bot on a tokio thread, winit window, fly camera
  └─ acacia-render         wgpu terrain renderer over acacia-world (no network): pack loading, meshing, drawing
@@ -50,6 +51,10 @@ acacia-anvil              Bedrock chunks (acacia-world) → Java 26.3 Anvil worl
 acacia-molang             Molang compiler and evaluator, no dependencies; expected values come from BDS
                           (tools/molang-oracle). Used by acacia-render (entity looks and animations)
                           and acacia-bot (MoLang recipe ingredients)
+acacia-host               runs bots on shard threads for a transport (napi addon, later a socket server): command JSON
+                          in, one ordered stream of JSON record batches out; per-bot call queue; on acacia-bot
+ └─ acacia-api            the schema acacia's transports speak (napi addon, later a socket server and MCP): commands,
+                          events, snapshots, errors; generates TS types and JSON Schemas. serde only, no bot stack
 tools/codegen             minecraft-data bedrock/<ver>/protocol.json → acacia-proto sources
 tools/lookbake            bakes a look pack for acacia-render from a resource pack (docs/java-look.md)
 tools/capdiff             compares what two clients sent in captures (vanilla vs bot): order, delays, cadence, fields

@@ -15,6 +15,7 @@ use crate::pathfind::node::{Entry, Momentum};
 use crate::pathfind::profile::MovementProfile;
 use crate::pathfind::terrain::{Blocks, Spot, SpotKind, Terrain};
 use crate::pathfind::work::{Step, Work};
+use crate::movement::Envelope;
 
 /// The fastest a boat goes (cruise 0.378 blocks a tick) over the most the heuristic's octile distance overstates a
 /// straight line (8.24% at 22.5°): the heuristic stays admissible over water at this many ticks a block.
@@ -67,6 +68,8 @@ struct Body {
 /// The boat legs one search may plan.
 pub(crate) struct BoatLegs {
     goal: Goal,
+    /// The walker's, for the goal heuristic.
+    env: &'static Envelope,
     human: bool,
     source: BoatSource,
     bodies: RefCell<Vec<Body>>,
@@ -76,9 +79,10 @@ pub(crate) struct BoatLegs {
 
 impl BoatLegs {
     /// `None` with nothing to board.
-    pub fn new(goal: &Goal, profile: MovementProfile, source: &BoatSource) -> Option<Self> {
+    pub fn new(goal: &Goal, env: &'static Envelope, profile: MovementProfile, source: &BoatSource) -> Option<Self> {
         source.any().then(|| Self {
             goal: goal.clone(),
+            env,
             human: profile == MovementProfile::Human,
             source: source.clone(),
             bodies: RefCell::default(),
@@ -137,7 +141,7 @@ impl BoatLegs {
 
     /// Surveys the body of water cell `start`, picks where its legs end and measures it.
     fn add_body<B: Blocks>(&self, t: &Terrain<B>, start: BlockPos) -> Option<usize> {
-        let s = survey(t, start, &self.goal)?;
+        let s = survey(t, start, &self.goal, self.env)?;
         let afloat = s.sails_on().and_then(|f| {
             let pos = [f.water.0, s.y, f.water.1];
             t.spot(pos).filter(|sp| sp.kind == SpotKind::Swim).map(|spot| (End { pos, spot, afloat: true }, f.water))

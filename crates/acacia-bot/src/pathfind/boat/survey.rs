@@ -8,6 +8,7 @@ use std::f32::consts::SQRT_2;
 use acacia_physics::{BlockPos, Vec3};
 
 use super::grid::{WaterGrid, water_level};
+use crate::movement::Envelope;
 use crate::pathfind::goal::Goal;
 use crate::pathfind::terrain::{Blocks, Spot, SpotKind, Terrain};
 
@@ -50,7 +51,7 @@ impl Survey {
 }
 
 /// Floods the body of water cell `start` (cells a boat can be centred in) and picks its bank and frontier for `goal`.
-pub(crate) fn survey<B: Blocks>(t: &Terrain<B>, start: BlockPos, goal: &Goal) -> Option<Survey> {
+pub(crate) fn survey<B: Blocks>(t: &Terrain<B>, start: BlockPos, goal: &Goal, env: &'static Envelope) -> Option<Survey> {
     let y = start[1];
     let grid = WaterGrid::new(t, y);
     let centred = |x: i32, z: i32| grid.clear(x as f32 + 0.5, z as f32 + 0.5, 0.0);
@@ -70,7 +71,7 @@ pub(crate) fn survey<B: Blocks>(t: &Terrain<B>, start: BlockPos, goal: &Goal) ->
             // A centred boat clears a block either side: its bank, or the unknown, is two out.
             let (bx, bz) = (x + 2 * dx, z + 2 * dz);
             if !grid.loaded(bx, bz) {
-                let score = goal.heuristic([bx, y + 1, bz]);
+                let score = goal.heuristic([bx, y + 1, bz], env);
                 if frontier.is_none_or(|f| score < f.score) {
                     frontier = Some(Frontier { score, water: (x, z), out: (dx, dz) });
                 }
@@ -81,7 +82,7 @@ pub(crate) fn survey<B: Blocks>(t: &Terrain<B>, start: BlockPos, goal: &Goal) ->
             }
             let pos = [bx, y + 1, bz];
             let Some(spot) = t.spot(pos).filter(|s| s.kind == SpotKind::Stand && !s.wet && s.feet == pos[1] as f32) else { continue };
-            let score = goal.heuristic(pos);
+            let score = goal.heuristic(pos, env);
             if bank.is_none_or(|b| score < b.score) {
                 bank = Some(Bank { score, pos, spot, water: (x, z) });
             }
@@ -91,12 +92,12 @@ pub(crate) fn survey<B: Blocks>(t: &Terrain<B>, start: BlockPos, goal: &Goal) ->
 }
 
 /// [`survey`] of the body a boat at `boat` floats on, from the nearest cell its box could be centred in.
-pub(crate) fn survey_around<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal) -> Option<Survey> {
+pub(crate) fn survey_around<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal, env: &'static Envelope) -> Option<Survey> {
     let (x, z, y) = (boat[0].floor() as i32, boat[2].floor() as i32, water_level(boat[1]));
     let mut near: Vec<(i32, i32)> = (-1..=1).flat_map(|dx| (-1..=1).map(move |dz| (x + dx, z + dz))).collect();
     let off = |c: &(i32, i32)| (c.0 as f32 + 0.5 - boat[0]).hypot(c.1 as f32 + 0.5 - boat[2]);
     near.sort_by(|a, b| off(a).total_cmp(&off(b)));
-    near.into_iter().find_map(|(cx, cz)| survey(t, [cx, y, cz], goal))
+    near.into_iter().find_map(|(cx, cz)| survey(t, [cx, y, cz], goal, env))
 }
 
 /// Dijkstra over `cells` from `from`, eight ways (a diagonal only past two water cells).

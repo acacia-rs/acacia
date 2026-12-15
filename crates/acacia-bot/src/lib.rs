@@ -17,6 +17,7 @@ mod fishing;
 pub mod forms;
 pub mod governor;
 mod human;
+pub mod inbox;
 mod lag;
 mod mending;
 pub mod interact;
@@ -27,8 +28,10 @@ mod prediction_sync;
 mod reflex;
 mod respawn;
 pub mod signs;
+pub mod snapshot;
 mod sleep;
 mod riding;
+mod riptide;
 mod spawn;
 mod subchunks;
 pub mod state;
@@ -43,10 +46,15 @@ pub mod text;
 pub mod trace;
 
 pub use acacia_client::{self as client, proto, ConnectError, DisconnectReason, Reason, Violation};
-pub use bot::Bot;
+#[cfg(feature = "java")]
+pub use acacia_java_client as java_client;
+pub use bot::{Bedrock, Bot};
+#[cfg(feature = "java")]
+pub use bot::Java;
 pub use cancel::CancelHandle;
 pub use config::BotConfig;
 pub use lag::Lag;
 pub use mending::XpStation;
 pub use events::{BotEvent, Events};
+pub use inbox::{Immediate, Inbox};
 pub use state::GameState;

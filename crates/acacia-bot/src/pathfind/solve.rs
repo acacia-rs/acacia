@@ -2,7 +2,7 @@
 //! a hazard, ceiling or hard fall, and for `Human` under every perturbation of the profile. The planner
 //! solves from a node's momentum, the follower again from the live state when a leap drifts.
 
-use acacia_physics::{BlockPos, PlayerState, WorldView};
+use acacia_physics::BlockPos;
 
 use super::control::{Controller, centre};
 use super::leap::{JumpAt, LeapCtl, Neo};
@@ -10,7 +10,7 @@ use super::profile::{Aim, MovementProfile};
 use super::rollout::{self, Body};
 use super::shape::{NEO_EARLY, NEO_VIAS};
 pub(crate) use super::shape::{STRAIGHT, Shape};
-use crate::movement::{Controls, Rollout};
+use crate::movement::{Controls, Motion, Sim, StepIn};
 
 /// Backstop for a rollout; every controller gives up long before.
 const ROLLOUT_CAP: u32 = 200;
@@ -20,8 +20,6 @@ pub(super) const MAX_TAKEOFF: u8 = 12;
 pub(super) const MAX_COAST: u8 = 8;
 /// Falls up to 3 blocks do no damage.
 const MAX_SAFE_FALL: f32 = 3.0;
-/// Least height a jump rises (no effects: 1.25; jump boost only adds).
-const JUMP_RISE: f32 = 1.25;
 /// Most a fall of under 5 blocks drops in one tick: the landing tick's drop is not counted as fallen.
 const LAST_TICK_FALL: f32 = 0.8;
 /// Least gain (blocks along the leap) for which the farthest landing is offered besides the fastest.
@@ -45,12 +43,12 @@ pub(crate) struct Solved {
     /// Least distance from the landing feet to an unsafe side of the target cell (0.5 if none is).
     pub margin: f32,
     /// Where the nominal run ends.
-    pub end: PlayerState,
+    pub end: Motion,
     /// A slower leap landing farther along ([`Shape::far`]).
     pub far: Option<Box<Solved>>,
 }
 
-pub(crate) struct Solver<'a, W: WorldView + ?Sized> {
+pub(crate) struct Solver<'a, W: ?Sized> {
     pub w: &'a W,
     /// Cells the body must not touch.
     pub avoid: &'a dyn Fn(BlockPos) -> bool,
@@ -74,16 +72,17 @@ pub(crate) struct Solver<'a, W: WorldView + ?Sized> {
     pub(super) fails_first: usize,
 }
 
-pub(super) struct Attempt {
+pub(super) struct Attempt<S> {
     /// The controller as it started.
     pub ctl: LeapCtl,
     pub takeoff: Option<u16>,
     pub bodies: Vec<Body>,
-    pub end: Rollout,
+    /// The simulation as the run left it: the next move's start.
+    pub end: S,
     pub clean: bool,
 }
 
-impl Attempt {
+impl<S> Attempt<S> {
     pub fn last(&self) -> Body {
         self.bodies[self.bodies.len() - 1]
     }
@@ -93,7 +92,7 @@ impl Attempt {
     }
 }
 
-impl<'a, W: WorldView + ?Sized> Solver<'a, W> {
+impl<'a, W: ?Sized> Solver<'a, W> {
     pub fn new(w: &'a W, avoid: &'a dyn Fn(BlockPos) -> bool, safe: &'a dyn Fn(BlockPos) -> bool, profile: MovementProfile, perturb: bool, held: Controls) -> Self {
         Self { w, avoid, pad: profile.hazard_pad(), safe, profile, perturb, held, rollouts: 0, ticks: 0, budget: u64::MAX, starved: false, fails_first: 0 }
     }
@@ -110,9 +109,9 @@ impl<'a, W: WorldView + ?Sized> Solver<'a, W> {
     }
 }
 
-impl<W: WorldView + ?Sized> Solver<'_, W> {
+impl<W: ?Sized> Solver<'_, W> {
     /// Runs `ctl` from `start` (until it ends itself): its bodies, end state, and whether it finished cleanly.
-    pub fn run(&mut self, start: &Rollout, ctl: &mut impl Controller, wet: bool) -> (Vec<Body>, Rollout, bool) {
+    pub fn run<S: StepIn<W>>(&mut self, start: &S, ctl: &mut impl Controller, wet: bool) -> (Vec<Body>, S, bool) {
         let mut r = start.clone();
         let trace = rollout::run(&mut r, ctl, self.held, ROLLOUT_CAP, self.w);
         (self.rollouts, self.ticks) = (self.rollouts + 1, self.ticks + u64::from(trace.ticks));
@@ -120,7 +119,7 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
         (trace.bodies, r, clean)
     }
 
-    pub(super) fn attempt(&mut self, start: &Rollout, ctl: LeapCtl) -> Attempt {
+    pub(super) fn attempt<S: StepIn<W>>(&mut self, start: &S, ctl: LeapCtl) -> Attempt<S> {
         let mut running = ctl;
         // A caught ladder or vine ends the fall like water.
         let (bodies, end, clean) = self.run(start, &mut running, ctl.wet || ctl.climb);
@@ -150,9 +149,9 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
     }
 
     /// The fastest clean leap from `start` to the cell `target` (feet `feet`, water if `wet`).
-    pub fn solve(&mut self, start: &Rollout, target: BlockPos, feet: f32, wet: bool, shape: Shape) -> Result<Solved, Miss> {
+    pub fn solve<S: StepIn<W>>(&mut self, start: &S, target: BlockPos, feet: f32, wet: bool, shape: Shape) -> Result<Solved, Miss> {
         let (mut best, mut short): (Option<Solved>, bool) = (None, true);
-        let mut settle = |this: &mut Self, a: Attempt| match this.land(start, a) {
+        let mut settle = |this: &mut Self, a: Attempt<S>| match this.land(start, a) {
             Ok(mut a) => {
                 short = false;
                 a.ctl = a.ctl.anchored(&a.bodies, a.takeoff);
@@ -164,7 +163,7 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
             }
         };
         let jumps = wet || shape.climb || !falls_too_far(start, feet);
-        let ([tx, tz], [sx, _, sz]) = (centre(target), start.st.pos);
+        let ([tx, tz], [sx, _, sz]) = (centre(target), start.body().pos);
         let len = (tx - sx).hypot(tz - sz).max(1e-3);
         let along = |s: &Solved| ((s.end.pos[0] - sx) * (tx - sx) + (s.end.pos[2] - sz) * (tz - sz)) / len;
         let mut far: Option<(f32, Solved)> = None;
@@ -231,14 +230,14 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
     }
 
     /// A sprint-jump from `start` at once toward `aim_at`: where it comes down (no cell is required), and when.
-    pub fn hop_landing(&mut self, start: &Rollout, aim_at: BlockPos, feet: f32) -> (Body, u32) {
+    pub fn hop_landing<S: StepIn<W>>(&mut self, start: &S, aim_at: BlockPos, feet: f32) -> (Body, u32) {
         let ctl = LeapCtl::new(aim_at, feet, JumpAt::Tick(0), None, Aim::new(self.profile, AIM_SEED));
         let a = self.attempt(start, ctl);
         (a.last(), a.ticks())
     }
 
     /// A sprint-jump from `start` at once into `target`'s cell (or beside it, on the level), judged like any leap.
-    pub fn hop(&mut self, start: &Rollout, target: BlockPos, feet: f32) -> Option<Solved> {
+    pub fn hop<S: StepIn<W>>(&mut self, start: &S, target: BlockPos, feet: f32) -> Option<Solved> {
         let mut ctl = LeapCtl::new(target, feet, JumpAt::Tick(0), None, Aim::new(self.profile, AIM_SEED));
         ctl.slack = true;
         let a = self.attempt(start, ctl);
@@ -258,8 +257,7 @@ fn keep_faster(best: &mut Option<Solved>, s: Option<Solved>) {
 /// Any jump from `start` down to a dry floor at `feet` counts over [`MAX_SAFE_FALL`] fallen from its apex before
 /// it lands (a jumped down-3: 4.25 less the landing tick's ≤ 0.8), so only running off the edge can land there.
 /// Not under effects that change the fall.
-fn falls_too_far(start: &Rollout, feet: f32) -> bool {
-    let e = &start.st.effects;
-    e.levitation.is_none() && !e.slow_falling && start.st.pos[1] - feet + JUMP_RISE - LAST_TICK_FALL > MAX_SAFE_FALL
+fn falls_too_far<S: Sim>(start: &S, feet: f32) -> bool {
+    !start.traits().altered_fall && start.body().pos[1] - feet + S::envelope().jump_rise - LAST_TICK_FALL > MAX_SAFE_FALL
 }
 

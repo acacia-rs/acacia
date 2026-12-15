@@ -32,7 +32,7 @@ async fn main() -> Result<(), Error> {
     cmds.extend(damages.split(',').map(|d| format!("/give @s elytra 1 {}", d.trim())));
     cmds.push(format!("/give @s firework_rocket {rockets}"));
     for cmd in cmds {
-        bot.client().command(&cmd);
+        bot.command(&cmd);
         bot.wait_ticks(4).await?;
     }
     bot.wait_ticks(20).await?;
@@ -54,7 +54,7 @@ async fn main() -> Result<(), Error> {
     let (before, t0) = (corrections(&bot), std::time::Instant::now());
     let opts = FlyOpts { profile, xp_station, ..FlyOpts::default() };
     let result = bot.fly_to(target, opts).await;
-    let feet = bot.movement().and_then(|m| m.position()).ok_or("no position")?;
+    let feet = bot.bedrock().and_then(|b| b.movement()).and_then(|m| m.position()).ok_or("no position")?;
     let off = (feet[0] - (target[0] as f32 + 0.5)).hypot(feet[2] - (target[2] as f32 + 0.5));
     let secs = t0.elapsed().as_secs_f32();
     let rocket = bot.state().items.id("minecraft:firework_rocket");
@@ -70,9 +70,9 @@ async fn main() -> Result<(), Error> {
 /// `FLY_NETHER`: into the Nether, onto the open cavern floor nearest the origin, with room above and around to
 /// take off. Returns the feet cell.
 async fn nether_setup(bot: &mut acacia_bot::Bot) -> Result<[i32; 3], Error> {
-    bot.client().command("/execute in nether run tp @s 0.5 64 0.5");
+    bot.command("/execute in nether run tp @s 0.5 64 0.5");
     for _ in 0..1200 {
-        if bot.state().player.dimension == 1 && bot.movement().is_some_and(|m| m.is_started()) {
+        if bot.state().player.dimension == 1 && bot.bedrock().and_then(|b| b.movement()).is_some_and(|m| m.is_started()) {
             break;
         }
         bot.wait_ticks(1).await?;
@@ -99,10 +99,10 @@ async fn nether_setup(bot: &mut acacia_bot::Bot) -> Result<[i32; 3], Error> {
     }
     let [x, y, z] = best.ok_or("no open cavern floor near the Nether origin")?.1;
     println!("nether start {:?}", [x, y, z]);
-    let teleports = bot.movement().map_or(0, |m| m.teleports);
-    bot.client().command(&format!("/tp @s {}.5 {y} {}.5", x, z));
+    let teleports = bot.bedrock().and_then(|b| b.movement()).map_or(0, |m| m.teleports);
+    bot.command(&format!("/tp @s {}.5 {y} {}.5", x, z));
     for _ in 0..200 {
-        if bot.movement().is_some_and(|m| m.teleports > teleports) {
+        if bot.bedrock().and_then(|b| b.movement()).is_some_and(|m| m.teleports > teleports) {
             bot.wait_ticks(20).await?;
             return Ok([x, y, z]);
         }
@@ -117,12 +117,12 @@ async fn mend_setup(bot: &mut acacia_bot::Bot, [x, y, z]: [i32; 3], elytras: usi
     for slot in 0..elytras as u8 {
         bot.select_hotbar(slot)?;
         bot.wait_ticks(4).await?;
-        bot.client().command("/enchant @s mending");
+        bot.command("/enchant @s mending");
         bot.wait_ticks(4).await?;
     }
     let chest = [x - 1, y, z];
     for cmd in [format!("/setblock {} {y} {z} chest", chest[0]), format!("/replaceitem block {} {y} {z} slot.container 0 experience_bottle 64", chest[0]), format!("/replaceitem block {} {y} {z} slot.container 1 experience_bottle 64", chest[0])] {
-        bot.client().command(&cmd);
+        bot.command(&cmd);
         bot.wait_ticks(4).await?;
     }
     Ok(XpStation { stand: [x, y, z], bottles: Some(chest) })
@@ -137,7 +137,7 @@ async fn stock_box(bot: &mut acacia_bot::Bot, [x, y, z]: [i32; 3], stock: &str) 
         _ => vec![format!("/setblock {} {y} {z} shulker_box", x + 1), format!("/replaceitem block {} {y} {z} slot.container 0 firework_rocket 64", x + 1)],
     };
     for cmd in cmds {
-        bot.client().command(&cmd);
+        bot.command(&cmd);
         bot.wait_ticks(4).await?;
     }
     if stock != "ender" {
