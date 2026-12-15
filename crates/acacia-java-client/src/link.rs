@@ -29,7 +29,9 @@ pub struct Link {
 }
 
 impl Link {
-    pub(crate) fn spawn(connection: Connection) -> Link {
+    /// Takes over a connection that has finished configuration, for callers that do their own login (a login
+    /// plugin query answer) and want the raw packets without [`crate::Client`]'s world tracking.
+    pub fn spawn(connection: Connection) -> Link {
         let (reader, writer) = connection.into_halves();
         let (commands, outgoing) = mpsc::unbounded_channel();
         let (deliver, events) = mpsc::unbounded_channel();

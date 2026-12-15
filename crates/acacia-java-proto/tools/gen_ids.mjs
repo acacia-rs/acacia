@@ -13,7 +13,11 @@ for (const [state, directions] of Object.entries(report)) {
       const constant = name.replace('minecraft:', '').replace(/[/-]/g, '_').toUpperCase();
       out.push(`        pub const ${constant}: i32 = ${protocol_id};`);
     }
-    out.push('    }');
+    out.push('', '        /// The packet\'s name (`level_chunk_with_light`), for logs.', '        pub fn name(id: i32) -> Option<&\'static str> {', '            Some(match id {');
+    for (const [name, { protocol_id }] of Object.entries(packets)) {
+      out.push(`                ${protocol_id} => "${name.replace('minecraft:', '')}",`);
+    }
+    out.push('                _ => return None,', '            })', '        }', '    }');
   }
   out.push('}', '');
 }
