@@ -212,12 +212,12 @@ pub(crate) fn simulate_glide(st: &mut PlayerState) {
     st.set_vel(v);
 }
 
-/// Sprint stall: the dominant requested axis barely moved. A tie, standing still included, tests z: an idle body
-/// (friction's cut leaves it exactly still) starts no sprint on its first walking tick (strict BDS, Human courses).
+/// Sprint stall: the dominant requested axis barely moved.
+// TODO: ties testing z fixed Human sprint starts live but broke trace_regression (sneak-edge 1 -> 12): find the rule.
 pub(crate) fn sprint_movement_blocked(requested: Vec3, actual: Vec3) -> bool {
     const MIN_MOVEMENT: f32 = 0.00005;
     let (x, z) = (requested[0].abs(), requested[2].abs());
-    if x > z { actual[0].abs() < MIN_MOVEMENT } else { actual[2].abs() < MIN_MOVEMENT }
+    (x > z && actual[0].abs() < MIN_MOVEMENT) || (z > x && actual[2].abs() < MIN_MOVEMENT)
 }
 
 #[cfg(test)]
