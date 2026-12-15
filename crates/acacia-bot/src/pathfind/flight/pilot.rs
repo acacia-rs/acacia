@@ -1,12 +1,13 @@
 //! One flight, tick by tick, network-free: sets the controls and says which action the bot takes this tick.
 
-use acacia_physics::{BlockPos, Vec3, WorldView};
+use acacia_physics::{BlockPos, Vec3};
 
+use super::glider::Glider;
 use super::solve::{Line, MAX_SINK, glide_reach, skid, solve};
 use super::surface::{Surface, corridor, corridor_top, known_ahead};
 use super::FlyOpts;
 use crate::cadence::splitmix;
-use crate::movement::{Controls, Rollout};
+use crate::movement::Controls;
 use crate::pathfind::profile::{Aim, MovementProfile};
 
 /// What the bot does this tick besides holding the controls.
@@ -48,7 +49,7 @@ const HORIZON_TICKS: f32 = 40.0;
 /// Attempts at opening the elytra before giving up.
 const MAX_OPENS: u32 = 4;
 /// Boost ticks a rocket is planned with: the shortest a flight-1 rocket gives (`movement/glide.rs`).
-const ROCKET_TICKS: i64 = 20;
+pub(super) const ROCKET_TICKS: i64 = 20;
 /// Human rocket delay, ticks after the want arises.
 const HUMAN_ROCKET_DELAY: (u64, u64) = (3, 14);
 /// Opened at a jump's top, a glide has about 6 ticks before the ground: the takeoff rocket comes within 3.
@@ -66,17 +67,20 @@ pub struct FlightPilot {
     rng: u64,
     tick: u64,
     rocket_at: Option<u64>,
+    rocketed_at: Option<u64>,
     cruise_y: f32,
     pitch: f32,
     opens: u32,
     reach_checked: bool,
+    /// On the ground at the last tick.
+    on_ground: bool,
 }
 
 impl FlightPilot {
     pub fn new(target: BlockPos, opts: FlyOpts, seed: u64) -> Self {
         let mut rng = seed;
         let (yaw_aim, pitch_aim) = (Aim::new(opts.profile, splitmix(&mut rng)), Aim::new(opts.profile, splitmix(&mut rng)));
-        Self { target, spot: None, opts, phase: Phase::Ground, yaw_aim, pitch_aim, rng, tick: 0, rocket_at: None, cruise_y: f32::MIN, pitch: 0.0, opens: 0, reach_checked: false }
+        Self { target, spot: None, opts, phase: Phase::Ground, yaw_aim, pitch_aim, rng, tick: 0, rocket_at: None, rocketed_at: None, cruise_y: f32::MIN, pitch: 0.0, opens: 0, reach_checked: false, on_ground: false }
     }
 
     /// Feet of the landing spot, once one is found.
@@ -84,13 +88,18 @@ impl FlightPilot {
         self.spot
     }
 
+    /// Ticks since the last [`Order::Rocket`].
+    pub fn since_rocket(&self) -> Option<u64> {
+        self.rocketed_at.map(|t| self.tick - t)
+    }
+
     /// Sets `c` for the tick after `r` (the live simulation forked) with `rockets` in the hotbar.
-    pub fn tick(&mut self, r: &Rollout, w: &(impl WorldView + ?Sized), s: &mut dyn Surface, rockets: u32, c: &mut Controls) -> Order {
+    pub fn tick<W: ?Sized>(&mut self, r: &impl Glider<W>, w: &W, s: &mut dyn Surface, rockets: u32, c: &mut Controls) -> Order {
         self.tick += 1;
         if self.tick > self.opts.max_ticks {
             return Order::Fail(format!("no landing after {} ticks", self.opts.max_ticks));
         }
-        let st = &r.st;
+        let st = &r.glide();
         let yaw = self.yaw_aim.turn(st.yaw, self.course_yaw(st.pos));
         match self.phase {
             Phase::Ground if st.gliding => self.phase = Phase::Gliding,
@@ -135,8 +144,10 @@ impl FlightPilot {
             }
             Phase::Gliding | Phase::Landed => {}
         }
+        let grounded = std::mem::replace(&mut self.on_ground, st.on_ground);
         if !st.gliding {
-            if st.on_ground {
+            // Java's glide ends a tick after touching down, and a body with no fall left reads airborne for that tick.
+            if st.on_ground || grounded {
                 self.phase = Phase::Landed;
                 c.stop();
                 return Order::Landed;
@@ -147,8 +158,8 @@ impl FlightPilot {
         self.glide(r, w, s, rockets, yaw, c)
     }
 
-    fn glide(&mut self, r: &Rollout, w: &(impl WorldView + ?Sized), s: &mut dyn Surface, rockets: u32, yaw: f32, c: &mut Controls) -> Order {
-        let st = &r.st;
+    fn glide<W: ?Sized>(&mut self, r: &impl Glider<W>, w: &W, s: &mut dyn Surface, rockets: u32, yaw: f32, c: &mut Controls) -> Order {
+        let st = &r.glide();
         let pos = st.pos;
         // Re-picked until the landing starts: a block can change under it, and blocks around the target arrive late.
         let hz = st.vel[0].hypot(st.vel[2]);
@@ -179,9 +190,9 @@ impl FlightPilot {
         let known = known_ahead(s, [pos[0], pos[2]], dir, (speed * HORIZON_TICKS).max(48.0));
         let horizon = known >= (speed * HORIZON_TICKS).max(48.0) || known >= d;
         let low = pos[1] < line.height_at(d) - 4.0;
-        let want = !landing && st.glide_boost_ticks == 0 && horizon && (low || speed < CRUISE_SPEED) && d > landing_dist;
+        let want = !landing && !st.boosted && horizon && (low || speed < CRUISE_SPEED) && d > landing_dist;
         // Short of the spot's height near it, a reserve rocket saves the landing.
-        let save = st.glide_boost_ticks == 0 && landing && pos[1] < target[1] + 1.0 && d > 8.0;
+        let save = !st.boosted && landing && pos[1] < target[1] + 1.0 && d > 8.0;
         // Just off the ground (the takeoff) a rocket must come quickly; one into the ground is not boosted by the server.
         let low_down = pos[1] - (corridor_top(s, [pos[0], pos[2]], [pos[0], pos[2]], 0.0).0 + 1) as f32;
         let takeoff = low_down < TAKEOFF_HEIGHT;
@@ -191,11 +202,14 @@ impl FlightPilot {
         if !wanted {
             self.rocket_at = None;
         }
+        if order == Order::Rocket {
+            self.rocketed_at = Some(self.tick);
+        }
         // The pitch is solved with this tick's rocket (or one about to come) already pushing.
         let boosted;
         let from = if order == Order::Rocket || self.rocket_at.is_some() {
             let mut b = r.clone();
-            b.st.glide_boost_ticks = ROCKET_TICKS;
+            b.set_boost(ROCKET_TICKS);
             boosted = b;
             &boosted
         } else {
@@ -206,7 +220,9 @@ impl FlightPilot {
         // The landing rollouts' sink limit, flown for real (`solve::MAX_SINK`).
         let aim = if landing && st.vel[1] < -MAX_SINK { self.pitch.min(0.0) } else { self.pitch };
         let pitch = self.pitch_aim.turn(st.pitch, aim).clamp(-90.0, 90.0);
-        *c = Controls { forward: 1.0, glide: true, yaw, pitch, ..Controls::default() };
+        // Keys held on the ground act on the tick the server ends the glide, where Grim judges a walk it didn't expect.
+        let forward = if st.on_ground { 0.0 } else { 1.0 };
+        *c = Controls { forward, glide: true, yaw, pitch, ..Controls::default() };
         order
     }
 

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use crate::{ActionError, Bot};
 
-/// How long the server has to keep the glide before it counts as accepted: a refusal clears the flag.
+/// How long the server has to echo the glide flag; with no echo, a glide still on after it counts as accepted.
 const GLIDE_SETTLE: Duration = Duration::from_millis(250);
 
 impl Bot {
@@ -17,8 +17,13 @@ impl Bot {
         if !player.has_glider {
             return Err(ActionError::NotPossible("no usable elytra worn".into()));
         }
+        let echoes = |bot: &Bot| bot.java().map_or(0, |j| j.client().movement.glide_echoes);
+        let before = echoes(self);
         self.press_jump().await?;
-        self.pause(GLIDE_SETTLE).await?;
+        match self.wait_until(GLIDE_SETTLE, move |bot, _| (echoes(bot) > before).then_some(())).await {
+            Err(ActionError::Timeout) => {}
+            other => return other,
+        }
         if self.is_gliding() { Ok(()) } else { Err(ActionError::Rejected("the server did not start the glide".into())) }
     }
 

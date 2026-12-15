@@ -72,6 +72,14 @@ impl Client {
     pub(crate) fn send_actions(&mut self) -> Result<(), Error> {
         self.sync_carried()?;
         for (id, body) in std::mem::take(&mut self.actions.outbox) {
+            // Grim's BadPacketsJ: `UseItem` carries the rotation this tick's move sends, which may have turned since it was queued.
+            if id == to::USE_ITEM
+                && let Ok(mut packet) = UseItem::read(&mut &body[..])
+            {
+                (packet.y_rot, packet.x_rot) = (self.movement.player.yaw, self.movement.player.pitch);
+                self.send(id, &packet)?;
+                continue;
+            }
             self.send(id, &Encoded(&body))?;
         }
         Ok(())

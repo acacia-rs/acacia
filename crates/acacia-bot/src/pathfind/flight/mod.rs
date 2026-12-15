@@ -2,12 +2,16 @@
 //! fly with a pitch solved by rollouts each tick, descend and land. Design: docs/pathfind-plan.md "M2 design".
 
 mod bot;
+mod glider;
+#[cfg(feature = "java")]
+mod java;
 mod pilot;
 mod solve;
 mod surface;
 #[cfg(test)]
 mod tests;
 
+pub use glider::{Glide, Glider};
 pub use pilot::{FlightPilot, Order};
 pub use surface::{ChunkSurface, Surface, TopCache};
 #[cfg(test)]

@@ -9,6 +9,8 @@ mod books;
 mod brewing;
 mod digging;
 mod fishing;
+mod boating;
+mod flight;
 mod signs;
 mod camel;
 mod creative;

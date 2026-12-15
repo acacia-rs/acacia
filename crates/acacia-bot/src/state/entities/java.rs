@@ -10,6 +10,7 @@ use acacia_java_client::world::Entity as JavaEntity;
 use acacia_java_proto::entity_types::ENTITY_TYPES;
 
 use super::{Entities, Entity, PLAYER_EYE_HEIGHT, PLAYER_KIND};
+use crate::state::java_inventory::stack;
 
 impl Entities {
     pub(crate) fn mirror_java(&mut self, java: &HashMap<i32, JavaEntity>, me: i64) {
@@ -21,6 +22,7 @@ impl Entities {
             let [x, y, z] = e.position.map(|v| v as f32);
             let position = Vec3f { x, y: y + lift, z };
             let runtime = id as u64;
+            let item = e.item.as_ref().map(|s| stack(Some(s), &[]));
             match self.by_runtime.get_mut(&runtime) {
                 Some(t) => {
                     if t.position != position {
@@ -30,12 +32,14 @@ impl Entities {
                         t.moved_at = self.now;
                     }
                     (t.yaw, t.pitch, t.head_yaw, t.on_ground) = (e.y_rot, e.x_rot, e.y_rot, e.on_ground);
+                    t.item = item;
                     t.metadata.set(Key::TargetEid, Value::Default(Plain::Long(if e.aggressive { me } else { -1 })));
                 }
                 None => {
                     let mut t = Entity::spawned(runtime, i64::from(id), kind.into(), position, Vec3f { x: 0.0, y: 0.0, z: 0.0 });
                     (t.yaw, t.pitch, t.head_yaw, t.moved_at) = (e.y_rot, e.x_rot, e.y_rot, self.now);
                     t.uuid = (kind == PLAYER_KIND).then(|| Uuid(e.uuid.to_be_bytes()));
+                    t.item = item;
                     self.runtime_by_unique.insert(i64::from(id), runtime);
                     self.by_runtime.insert(runtime, Box::new(t));
                 }

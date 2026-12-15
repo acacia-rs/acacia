@@ -49,6 +49,8 @@ pub struct Movement {
     pub vehicle_corrections: [u32; 2],
     pub health: f32,
     pub food: i32,
+    /// Shared-flag updates from the server with the glide on, since joining: one follows an accepted glide start.
+    pub glide_echoes: u32,
     sent_keys: Keys,
     sent_sprinting: bool,
     sent_flying: bool,
@@ -68,6 +70,7 @@ impl Default for Movement {
             vehicle_corrections: [0; 2],
             health: 20.0,
             food: 20,
+            glide_echoes: 0,
             sent_keys: Keys::default(),
             sent_sprinting: false,
             sent_flying: false,
@@ -124,6 +127,7 @@ impl Movement {
         if u8::read(input)? == DATA_SHARED_FLAGS && read_varint(input)? == SERIALIZER_BYTE {
             let flags = u8::read(input)?;
             self.player.fall_flying = flags & FLAG_FALL_FLYING != 0;
+            self.glide_echoes += u32::from(self.player.fall_flying);
             self.player.sprinting = flags & FLAG_SPRINTING != 0;
             self.player.swimming = flags & FLAG_SWIMMING != 0;
         }

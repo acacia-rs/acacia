@@ -40,7 +40,7 @@ pub async fn run(name: &str, d: &mut Drill) -> Outcome {
         let sizes = crate::crowd::NAMES.iter().chain(crate::sizes::NAMES).chain(crate::camel::NAMES);
         let seats = crate::back_seats::NAMES.iter().chain(crate::seat_moves::NAMES);
         let late = crate::lids::NAMES.iter().chain(crate::seats::NAMES).chain(crate::relight::NAMES).chain(seats);
-        NAMES.iter().chain(crate::attrs::NAMES).chain(crate::riptide::NAMES).chain(crate::minecart::NAMES).chain(crate::inside::NAMES).chain(sizes).chain(late).chain(crate::beds::NAMES).chain(crate::brewing::NAMES).chain(crate::digging::NAMES).chain(crate::fishing::NAMES).chain(crate::signs::NAMES).chain(crate::creative::NAMES).chain(crate::books::NAMES)
+        NAMES.iter().chain(crate::attrs::NAMES).chain(crate::riptide::NAMES).chain(crate::minecart::NAMES).chain(crate::inside::NAMES).chain(sizes).chain(late).chain(crate::beds::NAMES).chain(crate::brewing::NAMES).chain(crate::digging::NAMES).chain(crate::fishing::NAMES).chain(crate::signs::NAMES).chain(crate::creative::NAMES).chain(crate::books::NAMES).chain(crate::flight::NAMES).chain(crate::boating::NAMES)
     };
     let index = all().position(|n| *n == name).ok_or(format!("no drill {name}; drills: {}", all().copied().collect::<Vec<_>>().join(" ")))?;
     let x = 64 + 32 * index as i32;
@@ -177,6 +177,8 @@ pub async fn run(name: &str, d: &mut Drill) -> Outcome {
         n if crate::signs::NAMES.contains(&n) => crate::signs::run(n, d, x).await,
         "destroy" => crate::creative::run(d, x).await,
         "book" => crate::books::run(d, x).await,
+        "fly" => crate::flight::run(d, x).await,
+        "boat" | "boat_human" => crate::boating::run(name, d, x).await,
         n => crate::attrs::run(n, d, x).await,
     }
 }

@@ -6,8 +6,8 @@ use std::collections::VecDeque;
 use acacia_physics::test_world::{TestBlock, TestWorld};
 use acacia_physics::{Aabb, BlockPhysics, BlockPos, BoatState, Liquid, LiquidKind, Vec3, WorldView, boat_tick};
 
-use super::grid::WaterGrid;
-use super::{BoatOrder, BoatPilot, plan_leg, route};
+use super::grid::{WaterGrid, water_level};
+use super::{BoatOrder, BoatPilot, Rider, plan_leg, route};
 use crate::movement::Controls;
 use crate::riding::Mount;
 use crate::pathfind::profile::MovementProfile;
@@ -101,10 +101,11 @@ struct Paddled {
 }
 
 fn paddle(w: &TestWorld, start: Vec3, target: BlockPos, profile: MovementProfile, seed: u64) -> Paddled {
-    let leg = plan_leg(w, start, target, [0.0; 3], profile).expect("leg");
+    let rider = Rider::Bedrock { seat: [0.0; 3] };
+    let leg = plan_leg(w, [start[0], start[2]], water_level(start[1]), target, rider, profile).expect("leg");
     let exit = leg.exit.expect("a stop by the target");
     let stop = *leg.route.points.last().expect("route points");
-    let mut pilot = BoatPilot::new(&leg, [0.0; 3], profile, 20 * 60 * 5, seed);
+    let mut pilot = BoatPilot::new(&leg, rider, profile, 20 * 60 * 5, seed);
     let mut st = BoatState::new(start, 0.0);
     let mut c = Controls::default();
     let grid = WaterGrid::new(w, Y);

@@ -1,10 +1,12 @@
 //! One boat leg, tick by tick, network-free: from the live (corrected) boat it sets the paddle keys and the
 //! rider's look, and says when the boat has come to rest at the stop.
 
-use acacia_physics::{BoatState, Vec3, WorldView};
+use acacia_physics::WorldView;
 
 use super::Leg;
+use super::exit::Rider;
 use super::grid::WaterGrid;
+use super::hull::Hull;
 use super::line::{Polyline, dist};
 use super::solve::{Course, Keys, NONE, hold_for, solve, wrap};
 use super::stop::Arrival;
@@ -36,8 +38,7 @@ pub struct BoatPilot {
     /// The route's water level, and the exit when it ends at the stop.
     y: i32,
     arrival: Option<Arrival>,
-    /// The rider's `RiderSeatPosition`.
-    seat: Vec3,
+    rider: Rider,
     profile: MovementProfile,
     /// Bank padding the route was planned with.
     pad: f32,
@@ -55,15 +56,15 @@ pub struct BoatPilot {
 }
 
 impl BoatPilot {
-    /// Paddles `leg` for a rider seated at `seat` (`RiderSeatPosition`).
-    pub fn new(leg: &Leg, seat: Vec3, profile: MovementProfile, max_ticks: u64, seed: u64) -> Self {
+    /// Paddles `leg` for `rider`.
+    pub fn new(leg: &Leg, rider: Rider, profile: MovementProfile, max_ticks: u64, seed: u64) -> Self {
         let mut rng = seed;
         let aim = Aim::new(profile, splitmix(&mut rng));
         let mut pilot = Self {
             line: Polyline::new(Vec::new()),
             y: 0,
             arrival: None,
-            seat,
+            rider,
             profile,
             pad: 0.0,
             max_ticks,
@@ -83,7 +84,7 @@ impl BoatPilot {
     /// Follows `leg` from now on (planned from where the boat is), keeping the keys held and the clock.
     pub fn reroute(&mut self, leg: &Leg) {
         (self.line, self.y, self.pad) = (Polyline::new(leg.route.points.clone()), leg.route.y, leg.pad);
-        self.arrival = leg.exit.map(|exit| Arrival::new(exit, leg.target, self.seat));
+        self.arrival = leg.exit.map(|exit| Arrival::new(exit, leg.face, leg.target, self.rider));
         (self.seg, self.best) = (0, (f32::MIN, self.tick));
     }
 
@@ -98,9 +99,10 @@ impl BoatPilot {
     }
 
     /// Sets `c` for the boat's next tick from `st`, its state now.
-    pub fn tick<V: WorldView + ?Sized>(&mut self, st: &BoatState, world: &V, c: &mut Controls) -> BoatOrder {
+    pub(crate) fn tick<V: WorldView + ?Sized>(&mut self, st: &impl Hull<V>, world: &V, c: &mut Controls) -> BoatOrder {
         self.tick += 1;
-        let p = [st.pos[0], st.pos[2]];
+        let pos = st.pos();
+        let p = [pos[0], pos[2]];
         let place = self.line.locate(p, self.seg, WINDOW);
         self.seg = place.seg;
         if place.s > self.best.0 + 1.0 {
@@ -109,6 +111,9 @@ impl BoatPilot {
         let grid = WaterGrid::new(world, self.y);
         if self.course(&grid).arrived(st, world) {
             (c.forward, c.strafe) = (0.0, 0.0);
+            if let (Rider::Java, Some(a)) = (self.rider, self.arrival) {
+                c.yaw = wrap(a.face(st.heading()));
+            }
             return BoatOrder::Arrived;
         }
         if self.tick > self.max_ticks {
@@ -122,7 +127,7 @@ impl BoatPilot {
             MovementProfile::Human => self.human_keys(st, &grid, world),
         }
         [c.strafe, c.forward] = self.held;
-        self.look(st, place.s, c);
+        self.look(st.heading(), p, place.s, c);
         BoatOrder::Paddle
     }
 
@@ -135,13 +140,14 @@ impl BoatPilot {
     }
 
     /// Keys held for a window, and new ones pressed a reaction time after they are chosen.
-    fn human_keys<V: WorldView + ?Sized>(&mut self, st: &BoatState, grid: &WaterGrid<'_, V>, world: &V) {
+    fn human_keys<V: WorldView + ?Sized>(&mut self, st: &impl Hull<V>, grid: &WaterGrid<'_, V>, world: &V) {
         if let Some((at, keys, hold)) = self.pending.filter(|&(at, ..)| self.tick >= at) {
             (self.held, self.until, self.pending) = (keys, at + u64::from(hold), None);
         }
         if self.pending.is_none() && self.tick >= self.until {
             let reaction = self.draw(human::BOAT_TURN_REACTION);
-            let near = self.arrival.is_some() && self.left([st.pos[0], st.pos[2]]) < human::BOAT_TAP_REACH;
+            let pos = st.pos();
+            let near = self.arrival.is_some() && self.left([pos[0], pos[2]]) < human::BOAT_TAP_REACH;
             let tap = self.draw(human::BOAT_TAP_HOLD);
             let holds = [if near { tap } else { self.draw(human::BOAT_KEY_HOLD) }, tap];
             let keys = solve(st, self.seg, self.held, reaction, holds, &self.course(grid), world);
@@ -156,13 +162,11 @@ impl BoatPilot {
 
     /// Optimal looks along the bow; Human eases towards the route ahead, within the 90° either side of the bow
     /// a seated player can turn.
-    fn look(&mut self, st: &BoatState, s: f32, c: &mut Controls) {
-        // A player's yaw faces (-sin, cos), so the bow's is the boat's yaw less 90.
-        let bow_yaw = wrap(st.yaw - 90.0);
+    fn look(&mut self, heading: f32, p: [f32; 2], s: f32, c: &mut Controls) {
+        let bow_yaw = wrap(heading);
         let (yaw, pitch) = match self.profile {
             MovementProfile::Optimal => (bow_yaw, 0.0),
             MovementProfile::Human => {
-                let p = [st.pos[0], st.pos[2]];
                 let ahead = self.line.at(s + human::BOAT_LOOK_LEAD);
                 let want = if dist(ahead, p) > 0.5 { (p[0] - ahead[0]).atan2(ahead[1] - p[1]).to_degrees() } else { bow_yaw };
                 let off = wrap(want - bow_yaw).clamp(-LOOK_LIMIT, LOOK_LIMIT);

@@ -18,7 +18,7 @@ impl Bot {
     /// Flies to `target` by elytra (worn, or put on from the inventory) and lands within `opts.land_radius` of it,
     /// on the top surface of the column (physics bots only). Rockets are used from the hotbar.
     pub async fn fly_to(&mut self, target: BlockPos, opts: FlyOpts) -> Result<(), ActionError> {
-        if self.backend.require("elytra flight")?.movement.as_ref().is_none_or(|m| !m.is_started()) {
+        if self.backend.feet().is_none() {
             return Err(ActionError::NotPossible("flying needs a physics bot (BotConfig.physics)".into()));
         }
         self.equip_elytra().await?;
@@ -29,7 +29,13 @@ impl Bot {
         let mut cache = TopCache::default();
         loop {
             let rockets = self.hotbar_rockets();
-            let order = {
+            #[cfg(feature = "java")]
+            let java = self.java_flight_order(&mut pilot, rockets);
+            #[cfg(not(feature = "java"))]
+            let java = None;
+            let order = if let Some(order) = java {
+                order
+            } else {
                 let Some((world, movement)) = self.backend.physics_mut() else { return Err(ActionError::Disconnected) };
                 match (world.view(), world.registry(), movement.fork()) {
                     (Some(view), Some(registry), Some(fork)) => {
@@ -57,7 +63,7 @@ impl Bot {
             self.next_tick(|_, _| false).await?;
         }
         self.stop_pathing();
-        let (Some(spot), Some(feet)) = (pilot.spot(), self.backend.movement().and_then(|m| m.position())) else { return Ok(()) };
+        let (Some(spot), Some((feet, _))) = (pilot.spot(), self.backend.feet()) else { return Ok(()) };
         if (spot[0] - feet[0]).hypot(spot[2] - feet[2]) > WALK_REST {
             let cell = spot.map(|v| v.floor() as i32);
             self.goto_with(Goal::Block(cell), GotoOpts::default()).await?;

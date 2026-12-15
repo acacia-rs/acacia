@@ -2,10 +2,11 @@
 //! clearance (Baritone's pitch solve by simulation, docs/research/pathfinder-survey.md). Re-solved every tick, the
 //! held pitches add up to a pitch schedule.
 
-use acacia_physics::{Vec3, WorldView};
+use acacia_physics::Vec3;
 
+use super::glider::Glider;
 use super::surface::Surface;
-use crate::movement::{Controls, Rollout};
+use crate::movement::Controls;
 
 /// Ticks a cruise candidate is held: about 45 blocks at cruise speed, past what a rocket changes.
 pub(super) const CRUISE_TICKS: u32 = 30;
@@ -108,7 +109,7 @@ impl Line {
 }
 
 /// The best pitch to hold from `r` facing `yaw`, near `prev` for an equal score.
-pub(super) fn solve(r: &Rollout, yaw: f32, prev: f32, line: &Line, w: &(impl WorldView + ?Sized), s: &mut dyn Surface) -> f32 {
+pub(super) fn solve<W: ?Sized>(r: &impl Glider<W>, yaw: f32, prev: f32, line: &Line, w: &W, s: &mut dyn Surface) -> f32 {
     let mut cost = |pitch: f32| score(r, yaw, pitch, line, w, s) + (pitch - prev).abs() * 0.01;
     let (mut best, mut best_cost) = (prev, f32::INFINITY);
     let up = if line.landing { -LANDING_PITCH } else { -90.0 };
@@ -129,28 +130,30 @@ pub(super) fn solve(r: &Rollout, yaw: f32, prev: f32, line: &Line, w: &(impl Wor
 }
 
 /// Cost of holding `pitch` (degrees) facing `yaw` from `r`.
-pub(super) fn score(r: &Rollout, yaw: f32, pitch: f32, line: &Line, w: &(impl WorldView + ?Sized), s: &mut dyn Surface) -> f32 {
+pub(super) fn score<W: ?Sized>(r: &impl Glider<W>, yaw: f32, pitch: f32, line: &Line, w: &W, s: &mut dyn Surface) -> f32 {
     let c = Controls { forward: 1.0, glide: true, yaw, pitch, ..Controls::default() };
     let level = Controls { pitch: pitch.min(0.0), ..c };
     let mut f = r.clone();
-    let d0 = line.dist(f.st.pos);
+    let d0 = line.dist(f.glide().pos);
     let ticks = if line.landing { LANDING_TICKS } else { CRUISE_TICKS };
     let mut cost = 0.0;
     for t in 0..ticks {
-        let fall = f.st.fall_distance;
-        f.step(if line.landing && f.st.vel[1] < -MAX_SINK { &level } else { &c }, w);
-        if line.landing && !f.st.on_ground && f.st.vel[0].hypot(f.st.vel[2]) < STALL_SPEED {
+        let fall = f.glide().fall;
+        f.step(if line.landing && f.glide().vel[1] < -MAX_SINK { &level } else { &c }, w);
+        let g = f.glide();
+        if line.landing && !g.on_ground && g.vel[0].hypot(g.vel[2]) < STALL_SPEED {
             cost += STALL_W;
         }
-        let p = f.st.pos;
+        let p = g.pos;
         // A hit charged by how soon it comes: from low down every candidate hits, and the latest is the way out.
         let soon = (ticks - t) as f32 / ticks as f32;
-        if f.st.collide_x || f.st.collide_z {
+        if g.h_collision {
             return cost + WALL * soon;
         }
-        if f.st.on_ground {
+        if g.on_ground {
             if !line.landing {
-                return cost + GROUND * soon;
+                // Down on the ground for the rest of the rollout, short of the clearance a climb is charged for.
+                return cost + GROUND * soon + line.margin * CLEAR_W * (ticks - t) as f32;
             }
             let damage = (fall - SAFE_FALL).max(0.0);
             return cost + REST_W * line.dist(slide(f, w)) + damage * 100.0;
@@ -167,37 +170,39 @@ pub(super) fn score(r: &Rollout, yaw: f32, pitch: f32, line: &Line, w: &(impl Wo
             cost += (need - clear) * CLEAR_W;
         }
     }
-    let end = f.st.pos;
+    let end = f.glide().pos;
     let d1 = line.dist(end);
     cost - (d0 - d1) + HEIGHT_W * (end[1] - line.height_at(d1)).abs() + if line.landing { REST_W * d1 } else { 0.0 }
 }
 
 /// Where the body stops after touching down with nothing held.
-fn slide(mut f: Rollout, w: &(impl WorldView + ?Sized)) -> Vec3 {
-    let idle = Controls { yaw: f.st.yaw, ..Controls::default() };
+fn slide<W: ?Sized>(mut f: impl Glider<W>, w: &W) -> Vec3 {
+    let idle = Controls { yaw: f.glide().yaw, ..Controls::default() };
     for _ in 0..SLIDE_TICKS {
         f.step(&idle, w);
     }
-    f.st.pos
+    f.glide().pos
 }
 
 /// Furthest horizontal distance an unpowered glide from `r` covers before its feet drop to `floor_y`.
-pub(super) fn glide_reach(r: &Rollout, yaw: f32, floor_y: f32, w: &(impl WorldView + ?Sized)) -> f32 {
+pub(super) fn glide_reach<W: ?Sized>(r: &impl Glider<W>, yaw: f32, floor_y: f32, w: &W) -> f32 {
     const MAX_TICKS: u32 = 20 * 120;
     [0.0f32, 5.0, 10.0, 15.0, 20.0, 30.0]
         .into_iter()
         .map(|pitch| {
             let c = Controls { forward: 1.0, glide: true, yaw, pitch, ..Controls::default() };
             let mut f = r.clone();
-            f.st.glide_boost_ticks = 0;
-            let start = f.st.pos;
+            f.set_boost(0);
+            let start = f.glide().pos;
             for _ in 0..MAX_TICKS {
                 f.step(&c, w);
-                if f.st.on_ground || f.st.pos[1] <= floor_y || !f.st.gliding {
+                let g = f.glide();
+                if g.on_ground || g.pos[1] <= floor_y || !g.gliding {
                     break;
                 }
             }
-            (f.st.pos[0] - start[0]).hypot(f.st.pos[2] - start[2])
+            let end = f.glide().pos;
+            (end[0] - start[0]).hypot(end[2] - start[2])
         })
         .fold(0.0, f32::max)
 }
