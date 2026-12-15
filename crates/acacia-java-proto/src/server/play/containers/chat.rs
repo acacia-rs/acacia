@@ -226,13 +226,13 @@ impl Wire for ChatTypeBound {
     }
 }
 
-/// `FilterMask`: pass through 0, fully filtered 1, or partially 2 with the filtered positions as a long array.
+/// `FilterMask`: pass through 0, fully filtered 1, or partially 2 with the filtered positions as `BitSet.toByteArray` (a byte array).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum FilterMask {
     #[default]
     PassThrough,
     FullyFiltered,
-    Partially(Vec<i64>),
+    Partially(Vec<u8>),
 }
 
 impl Wire for FilterMask {
