@@ -27,6 +27,7 @@ fn names_and_ids_are_inverse_and_unique() {
         assert_eq!(registry.name(-1), None);
     }
     assert_eq!(SOUND_EVENT.len(), 1991);
+    assert_eq!((ITEM.id("minecraft:air"), ITEM.id("minecraft:stone"), ITEM.len()), (Some(0), Some(1), 1658));
 }
 
 #[test]

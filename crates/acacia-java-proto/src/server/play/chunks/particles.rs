@@ -190,6 +190,11 @@ impl Particle {
         }
         Ok(Self { kind: VarInt(kind), options })
     }
+
+    /// `name` with the zero value of its options (state 0, black, scale 0).
+    pub fn plain(name: &str) -> Result<Self, Error> {
+        Self::named(name, shape(name))
+    }
 }
 
 impl Wire for Particle {

@@ -160,6 +160,13 @@ fn level_particles(particle: Particle) -> LevelParticles {
 const TAIL: usize = 2 + 24 + 24 + 2 + 1;
 
 #[test]
+fn plain_particles_carry_zero_options_of_their_shape() {
+    assert_eq!(Particle::plain("heart").unwrap(), Particle::named("heart", Options::None).unwrap());
+    assert_eq!(Particle::plain("sculk_charge").unwrap().options, Options::SculkCharge(0.0));
+    assert!(Particle::plain("nope").is_err());
+}
+
+#[test]
 fn level_particles_is_the_vanilla_layout() {
     let heart = Particle::named("heart", Options::None).unwrap();
     let id = PARTICLE_TYPE.id("minecraft:heart").unwrap() as u8;
