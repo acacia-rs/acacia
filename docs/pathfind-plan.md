@@ -262,6 +262,9 @@ Paths below are under `crates/acacia-bot/src/` unless marked.
   corrections"): the same goto drew 10 / 10 / 5 for seeds 1–3. Optimal's goto from a fresh spawn then stopped at
   once (`no closer for 601 ticks`): fixed, see "Core fixes" (starved macro starts).
 - Fixed after (see "Core fixes"): Human's turn-rounds inside shortcuts, the plan-ahead holding the rollout cache.
+- 2026-11-04, after the air speed and jump order fixes and noise-carrying predictions (DESIGN.md "Off-axis ulp
+  corrections"): goto 500 Optimal 1479 ticks, 6 joins, 4 diverged, 0 corrections; Human 1451–1644 ticks, 0
+  corrections on seeds 1–3. Before the predictions carried the noise, Optimal diverged 65 times with 0 joins.
 
 ## Core fixes (2026-10-15, `pathfind/core-fixes`, sim only)
 
@@ -362,6 +365,138 @@ Paths below are under `crates/acacia-bot/src/` unless marked.
   join ≥ 0.281 b/t. Course (all legs ok, 0 diverged): corrections Optimal 3 (stair2, gap, ladder: classic legs),
   Human 2 / 4 / 5; parkour legs Optimal 0, Human 0 / 1 (diag) + 1 (sprint40) / 4 (gap4 1, diag 3).
 
+## Complex parkour (2026-11-04, `pathfind-drift` worktree)
+
+User order (2026-11-04): drift fix, then neos, head-hitters/corners/45° strafe, ladders/vines/partial blocks,
+surfaces as scripted macros, with a bounded local search only where no macro joins two standable cells; then R1
+chunk cache, elytra M2, boats M3. Done bar: Human gets a move only where every perturbation lands; sim tests per
+move for both profiles; course legs; 0 corrections on strict BDS.
+
+- Shapes (`pathfind/shape.rs`): `STRAIGHT`, `WIDE`, `CORNER`, `neo(..)`. Neos reach 1–3 and may land one cell
+  across from the lane (`Neo::across`: corner jumps round a pillar). `CORNER` is the local search: a diagonal whose
+  straight line clips a corner (some crossed cells open) is solved over a 1/64-turn takeoff-yaw fan with the usual
+  takeoff × coast search. Its landing windows are about 1° wide. Running nodes get it too since 2026-11-08:
+  takeoffs are anchored to a distance from the target (`JumpAt::Within`, `LeapCtl::anchored`), so a live start off
+  the momentum bin still jumps at the planned spot, and while one move runs the follower re-solves the next from
+  the predicted end (`pathfind/lookahead.rs`). The live retry tries yaw groups in order: planned plus near, straight,
+  wide, corner (`retry_yaws`). Cost: +46% rollout ticks on corner-rich suites (`tests/corner_runs.rs`).
+- Momentum chains (2026-11-08): `Entry::Run` carries whether the landing is on the cell's front edge
+  (`node::EDGE_REACH`). A dry landing with no floor beyond also gets a far variant (`Solved::far`, ≥ 0.15 further,
+  may land on the overhang: `LeapCtl::overhang`). Only simulated moves leave an overhang landing
+  (`Momentum::overhangs`): live, Human walked sideways off one into the void. Stone chains of gaps 2/3/4/3 (both
+  profiles) and 2/4/3 (Optimal) are planned straight off each landing (`tests/momentum_chains.rs`).
+- A per-tick key-schedule beam search was built and dropped: early jumps outscored the edge takeoff, and it never
+  found what `WIDE` lands.
+- Head-hitters: ceilings 3 up are planned and flown (peak feet +1.2). Strafing at 45° gains nothing on Bedrock
+  (`tests/headhitters.rs`).
+- Ladders and vines: leaps onto a `Climb` spot over air end at the catch (`LeapCtl::climb`, `Shape::climb`); gap
+  ≥ 2 is a Parkour, 1 a plain step (`tests/partials.rs`).
+- Partial blocks: leaps onto and off slabs, trapdoors, stairs; off fences (`tests/partials.rs`).
+- Surfaces: rollouts over the real floor; widest gap [Optimal, Human] off / onto is asserted in
+  `tests/surfaces.rs` (ice 4,3 / 4,3; slime and honey 3,2 off).
+- Live (strict BDS, pool instances): course legs `headhit`, `slableap`, `ladcatch`, `slime`, `honey`
+  (`examples/course/legs.rs`, third section) 0 corrections for Optimal and Human seeds 1–3. Scenes
+  (`tools/physics/scene-live.sh`): head-hitters, neo, corner across, corner fan, slab, ladder catch, slime onto,
+  honey off all 0 corrections.
+- Live 2026-11-08 (strict BDS): the whole course, Optimal 0; Human 0 in four of six runs, 2 and 5 in the others,
+  all 1-ulp chase echoes (causes: docs/DESIGN.md "Root causes 6–8"). Human off soul sand 0 in 12 runs (was 1–4 in
+  9 of 24; the soul sand speed's f32 order). Scenes over a void, from the test courses: corner from a run-up
+  (all four bots), the chained corner (all four; Human by another route after a join), stone chains 2/4/3
+  (Optimal) all arrive with 0 corrections. Chain 2/3/4/3, Human: 24 of 25 live runs arrive (18 of 18 in a row
+  later). The one miss diverged on the landing before the 4-gap and fell; every noise seed plans the same path and 40
+  of 40 follow it offline with rotation noise, so it is live timing, not reproduced.
+
+## R1: persistent chunk cache (2026-11-05)
+
+User decisions (2026-11-05):
+- The cache stores raw sub-chunks: each chunk's network payload.
+- It is shared by the swarm (roadmap).
+- Searches trust cached terrain as if it were live. The live chunk overwrites the cache, and the path replans only where a cell changed.
+
+Recon: `../research/r1-chunk-flow.md`.
+
+- `world/disk/` holds `ChunkCache`, one per server and dimension, under `SharedWorlds::with_cache(root)` at `<root>/<server>/<dim>/r.<rx>.<rz>.bin`.
+  - **Region files:** 32×32 chunks each. Every chunk is a zlib record of a `LevelChunk` sub-chunk count and payload, written by acacia-world's encoder with runtime ids.
+  - **Fingerprint:** each file carries the registry's state count, so files written for another registry are ignored.
+  - **Writes:** a file is written whole through a temporary file, every 64 saves and on drop.
+- **Saving:** `WorldTracker` saves a chunk's current state, block updates included, when it leaves view. That happens on `NetworkChunkPublisherUpdate`, in nearby mode, on a dimension change and on drop. A chunk with sections still unsent is not saved, because it would read as air.
+- **Reading:** `WorldBlocks::with_cache` serves searches. Where the shared `World` has no chunk, the cache's copy is decoded (up to 1024 held) and pinned for the search.
+  - Tick-time terrain stays live-only, so `still_valid` checks lookahead nodes against live chunks. Those arrive before the bot reaches them, so a changed cell replans there.
+  - Examples turn the cache on with `BEDROCK_CHUNK_CACHE=<dir>`.
+- **Tests:** `world/disk/tests.rs` (restart round trip, re-save, partial chunks, foreign registry) and `pathfind/tests/chunk_cache.rs` (cached spots stand, live chunks win).
+- **Live** (`tools/physics/r1-live.sh 2000`, strict pool BDS, peaceful, Optimal): one process walks +2000 and fills the cache (124 KB on the flat world). A fresh process (it respawns at spawn) then repeats the goto.
+
+  | Second process | Searches | Joins | Ticks | Corrections |
+  |---|---|---|---|---|
+  | With cache | 9 | 3 | 5916 | 0 |
+  | Without cache | 47 | 35 | 5762 | 0 |
+
+  With the cache, segments plan complete paths through cached chunks out of view. Without it, each segment ends in a partial path at the edge of view. Done bar met. The cached run was 3% slower here.
+- **Hunger fix found on the way.** Long gotos off peaceful failed from x ≈ 1360 with hundreds of corrections. The cause was food falling to 6, where BDS refuses sprinting while the client kept sprinting. It was not f32 precision: x 1340–1640 drew 0. Physics now follows the client rule (`PlayerState::hungry` from the hunger attribute; no sprint unless the player may fly). A hunger-effect scene went from 388 and 1,416 corrections (Optimal and Human) to 0.
+- **Block scan and ore index:**
+  - `world/scan.rs` checks a chunk's palette, then only the sections holding a wanted id.
+  - Saves index ores and ancient debris (`world::indexes`) next to each record (region format v2), so `ChunkCache::find` lists them without decoding.
+  - `WorldTracker::find_blocks(want, centre, radius, limit)` returns the nearest matches. It scans any block in the live view, and indexed blocks out of view from the cache.
+  - Tested in `world/disk/tests.rs` (found after a restart; radius; live chunks skipped; stone unindexed). No live run: the flat test world has no ores.
+- Not done: a cap on the cache's disk use. Flat terrain takes 124 KB per 2,000 blocks; real terrain will be more.
+
+## M2: elytra resupply, Mending, Nether (2026-11-05)
+
+User decisions (2026-11-05):
+- **Resupply:** swap in a spare elytra mid-air; land to restock rockets from a shulker box or ender chest.
+- **Repair:** Mending and XP at a registered station, not anvils.
+- **Nether:** a cavern corridor, a coarse 3D route through open air under the roof.
+
+Live runs: `tools/physics/fly-live.sh [dx] [dz] [rockets]` (strict pool BDS, peaceful), with `FLY_ELYTRAS`, `FLY_STOCK`, `FLY_MEND` and `FLY_NETHER` described in `examples/fly.rs`. Synthetic tests: `tools/physics/flight-tests.sh`.
+
+- **Legs** (`flight/bot.rs`): `fly_to` flies legs.
+  - Restock: a leg lands short (96 blocks on) when the hotbar's rockets are down to `rocket_reserve` and more can be restocked.
+  - Worn elytra: a leg also lands short when the elytra is nearly spent with no spare, and the bot walks the rest.
+  - Unplanned touchdown: one more than 16 blocks from the target takes off again, up to 3 times.
+  - Death: the flight stops when the elytra is gone or the dimension changes.
+- **Elytra swap** (`elytra.rs`): at 5 glide seconds left, the freshest spare is put on mid-air by use from the hand, so no screen opens and the keys stay down.
+  - Live: swapped at 3 left, 0 corrections.
+  - Without a spare: landed short and walked the rest, 0 corrections.
+- **Rocket restock** (`flight/restock.rs`): rockets come from the main inventory first, else from a carried box placed beside the feet.
+  - A shulker box is broken and picked up again; an ender chest stays.
+  - The box goes 0.5 clear of the body after the skid settles (BDS refused one only 0.04 clear).
+  - A broken box's drop may never show as an entity, so the bot walks onto its cell.
+  - Rockets out of hand on the ground are taken up again: a late hotbar update after other item use left bottles in hand, and the takeoff rocket came after a pause.
+  - Live, 1,000 blocks from 8 rockets: ender chest 2 of 2 and shulker box 3 of 4 (Optimal and Human), within 0.4 of the target, 0 corrections in most runs.
+- **Mending** (`mending.rs`): `XpStation { stand, bottles }`.
+  - The bot walks to the stand, takes bottles o' enchanting from the chest and throws them at its feet. Each damaged Mending elytra is worn in turn until whole. With no bottles it waits at the stand, which covers an XP farm.
+  - `FlyOpts::xp_station` mends first when the carried glide time is short of the trip (blocks / 30 + 12 s).
+  - Live: two elytras (845 durability) mended, then a 1,000-block flight, 0 corrections.
+- **Boost history fix** (`movement/rewind.rs`): the server's rocket length (`MovementEffect`) now also updates the kept states.
+  - Before, a rewind restored the predicted 20 ticks, the boost ended early, and every tick after drew a correction for the rest of the rocket (32 on one Human run).
+  - After: 1,000-block overworld flights, Optimal and Human seeds 1 to 3, all 0 corrections.
+- **Nether cavern corridor** (`flight/cavern.rs`, `tube.rs`, `cave_pilot.rs`). `FlyOpts::cavern` holds the rows, set to `NETHER_CAVERN` (y 40 to 120) in the Nether.
+  - **Route:** A* over 4-block cells that are all air. Unknown cells count 1.6×, and cells with a closed face 1.5×. The search runs every 20 ticks with a 6,000-cell budget and falls back to the best partial route.
+    - No straight up or down steps (a glide can't fly them; one held a bot hovering a minute), and no diagonal past a closed cell (a route clipped a lavafall's cell).
+    - The goal is reached from the spot's row or the one above, never below (by a brink, routes came in under the floor).
+    - Step factors and unknown cells are kept for one search: the slowest tick fell from about 70 ms to about 35 ms.
+  - **Pitch:** solved by rollouts along the route (`tube_score`): progress along it, a charge outside a 1.5-block tube, a charge for passing within 0.6 of rock, and a hit for any collision or liquid.
+  - **Landing:** the same rollouts score the touchdown (3D distance to the spot, fall damage), with the sink cap flown for real as on the surface.
+    - It starts only once the straight line to the spot is open, or at the route's end (a landing started over a ledge came down on it).
+    - A steepness limit on that line was tried as well: it held the landing back until the route's end, and it came in too fast.
+    - A glide stalling (under 0.6 blocks a tick) short of the landing may still take a rocket.
+  - **Spot** (`find_spot`, both modes): the nearest floor whose 3×3 is floor within a block, out to `land_radius` + 2. Only failing that, the nearest edge column (the brink spot beside a target over lava let a touchdown slide off).
+  - **Abandoned:** a straight landing line; it came down on ledges. A climb cost on the route, and weighted A* (×1.5), both left flights stuck in pockets.
+  - **Synthetic test** (tunnel through a wall, then a shelf before the target): within 0.2 and 0.4, 0 wall hits.
+- **Overworld spiral** (`flight/orbit.rs`): more than 10 blocks over the landing line with no crest ahead, the glide flies a helix round the target down to the line, once.
+  - The ridge test (cruise held up to 270 blocks out) landed 2.6 to 5.7 long over 8 seeds, diving at 2.75 blocks a tick. With the spiral, 0.1 to 1.7.
+  - That test now checks 8 seeds: the single seed it had hid the bias.
+- **Recorded-terrain sim** (`examples/fly_sim.rs`, `tools/physics/fly-sim.sh <cache>/<server>/1`): flies Optimal and Human seeds 0 to 7 headless over the chunks a live run saved, about 2 s a flight.
+  - `fly-live.sh` saves each flight's chunks under `$OUT/cache-<profile>-<seed>`.
+  - Chunks become known within 5 chunks of the bot, as live; chunks never sent are rock.
+  - `FLY_SIM_SLICE` prints the terrain; `Flown::slowest_ms` gives the slowest pilot tick.
+  - On the 2026-11-05 recording: 16 of 16 on the floor 2.6 to 4.7 from the target (9.4 for one, inside the walk-in), falls under 1.5. Before these fixes, 7 of 16.
+- **Nether live, 1,000 blocks** (2026-11-07): 4 of 4 landed 3.1 to 3.3 from the target, on the inland spot, with 2, 14, 8 and 2 corrections. Before, 2 of 4 landed, with 25 to 30 corrections.
+  - The overworld bar is unchanged: 4 of 4, 0 corrections, within 0.6.
+- Open:
+  - **Nether corrections:** Human flights still graze rock just after takeoff, where the route dives under a shelf. The rollouts don't model the Human pitch lag.
+  - **Mobs:** the drills run peaceful; Nether mobs are left to entity avoidance.
+
 ## M3: boats (2026-10-28, `pathfind/boats`)
 
 Design, decisions and the wave RNG finding: `../research/pathfind-boats-design.md`. Still water only; the done bar
@@ -390,9 +525,37 @@ counted but allowed: BDS draws its big waves from a level-wide, entropy-seeded M
   - After the received-yaw wrap (3bbab13): river Optimal 67, 43 / 0, Human 54, 50 / 0; lake Optimal 14, 13, 16,
     14, 8, 6 / 0, Human 14, 16 / 0; player corrections in the goto 0 except one Human run's 1. One earlier
     Optimal lake run drew 17 walking corrections; six runs since drew none (its log was not kept).
-- Limits: legs are planned only over loaded water (the far bank must be in view: the example asks for 8 chunks;
-  the default radius of 2 walked round); bodies are cells a boat centres in (3 x 3 floating water), so 2-wide
-  canals are walked; flowing water, ice and chest boats' cargo are not handled.
+- Sail on, land late (2026-11-08, user's choice): a body running on into unloaded chunks nearer the goal than any
+  of its banks (`boat/survey.rs`: the frontier is a centred cell with an unloaded column two out) ends its leg
+  afloat there: `Entry::Afloat`, `Step::SailOn`, no successors, kept by the partial pick's dead-end back-off. The
+  partial pick ranks ends by ticks left at `SearchOpts::partial_paces` (on foot / boat pace), not the admissible
+  boat floor, or a walk along the bank won. `Bot::sail_toward` re-surveys every 20 ticks: on toward the frontier
+  (a partial route to 32 past it) while it beats every bank, holding the last route while the boat is too near
+  the edge for one, then commits to the best bank; goto drops the follower and plans again from there
+  (`Pilot::work_moved_off`). Tests: `pathfind/tests/boat_sail.rs`.
+- Terrain reads a section the server has not sent yet as unloaded (`terrain::known_ids`): BDS streams the
+  column first, and read as air the lake ended there, so boats landed on a side bank and swam back.
+- Boat launch was broken from 713f1c6 (line of sight) to 2026-11-08: water has no shape, so the ray to its
+  surface hit the floor and every placement was "hidden"; `Sight::sees_to_place` needs only a clear line.
+- Live (pool BDS, `examples/boat.rs GOTO=1` a=150 at the default chunk radius, the far bank unloaded at the
+  start): Optimal 2, Human 4, all landed on the far bank (151, 0) and ended within 0.25 of the target in
+  31–34 s; boat corrections 7–17 height / 0 horizontal; player 0, except 1 in two Human runs (below). Lake
+  a=100 with `CHUNK_RADIUS=8`: unchanged (17 / 0, player 0).
+- After the dismount (2026-11-11): the exit stands the player flush against the boat (0.7 + 0.3 = 1.0 from its
+  centre), BDS moves the empty boat on (`boat_tick` without keys, x0.81 a tick) and carries the player along, a
+  tick early or late from run to run. Before: 1–25 player corrections in about half the runs (z drift, or one ulp
+  of x as the boat settled onto the bank face). Now the bot follows the boat (`riding::adrift`, pushing its
+  simulation flush with `PlayerState::push_out_of`), walks 3 ticks straight away from it
+  (`Bot::step_clear_of`), and Human's exit pause ends once the boat touches a bank. Live a=150: player 0 in 11 of
+  12; the 12th was the stall below.
+- Docking (2026-11-12): stops lie 0.1 off their bank. Aiming at the point itself, the approach bumped the bank
+  and slid along it, so from rest 0.9 short every rollout scored worse than waiting (live Optimal 33: 200 idle
+  ticks, then "no progress"). The approach now brakes wherever a stop would already land the rider
+  (`Course::lands_here`). Live a=150: 8 of 8 landed, player 0.
+- A sail-on leg whose partial route runs out with nothing new loaded lands at the best bank known
+  (`boat::land_leg`) rather than failing afloat after 200 ticks without progress; tested offline only.
+- Limits: bodies are cells a boat centres in (3 x 3 floating water), so 2-wide canals are walked; flowing water,
+  ice and chest boats' cargo are not handled.
 
 ## M4: entity avoidance (2026-10-28, `pathfind/entities`)
 

@@ -2,6 +2,7 @@
 //! The seat itself is tracked in `state::Riding`. Physics bots steer horses (`horse.rs`); other
 //! vehicles are not simulated yet (docs/research/riding-fishing-elytra.md, with the vanilla packet sequences).
 
+mod adrift;
 mod boat;
 mod exit;
 mod horse;
@@ -41,6 +42,8 @@ pub(crate) struct Ride {
     horse: Option<horse::HorseSim>,
     /// Physics bots: the boat being paddled.
     boat: Option<boat::BoatSim>,
+    /// Physics bots: the boat just got off, still moving.
+    adrift: Option<adrift::Adrift>,
     /// Added once to the next reported vehicle position ([`Bot::offset_vehicle_report`]).
     report_offset: Option<[f32; 3]>,
     /// Boat corrections: [height only, horizontal] ([`Bot::boat_corrections`]).

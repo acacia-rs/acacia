@@ -26,7 +26,8 @@ const HORIZONTAL: f32 = 1e-5;
 /// The simulated boat of the current ride.
 pub(crate) struct BoatSim {
     unique_id: i64,
-    st: BoatState,
+    pub(super) runtime_id: Option<u64>,
+    pub(super) st: BoatState,
     /// Input tick, the keys held and the boat after it, oldest first.
     history: VecDeque<(u64, [f32; 2], BoatState)>,
     /// Tick and wave sine of the last correction.
@@ -111,7 +112,7 @@ impl Bot {
         if self.ride.boat.as_ref().is_none_or(|b| b.unique_id != unique_id) {
             let Some(e) = runtime_id.and_then(|id| self.state.entities.get(id)) else { return false };
             let st = BoatState::new([e.position.x, e.position.y, e.position.z], e.yaw);
-            self.ride.boat = Some(BoatSim { unique_id, st, history: VecDeque::with_capacity(HISTORY), fixed: None, first: None });
+            self.ride.boat = Some(BoatSim { unique_id, runtime_id, st, history: VecDeque::with_capacity(HISTORY), fixed: None, first: None });
         }
         let Some(boat) = self.ride.boat.as_mut() else { return false };
         if let Some(c) = movement.vehicle_correction.take()

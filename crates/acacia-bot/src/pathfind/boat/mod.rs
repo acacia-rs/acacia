@@ -11,17 +11,20 @@ mod pilot;
 mod route;
 mod solve;
 mod stop;
+mod survey;
 #[cfg(test)]
 mod tests;
 
 pub use legs::BoatSource;
-pub(crate) use legs::{BoatLegs, HEURISTIC_FLOOR};
+pub(crate) use legs::{BoatLegs, HEURISTIC_FLOOR, boat_ticks_per_block};
 pub use pilot::{BoatOrder, BoatPilot};
 pub use route::Route;
 
 use acacia_physics::{BlockPos, Vec3, WorldView};
 
+use super::goal::Goal;
 use super::profile::MovementProfile;
+use super::terrain::{Blocks, Terrain};
 use crate::human;
 use grid::WaterGrid;
 pub(crate) use grid::water_level;
@@ -75,4 +78,26 @@ pub fn plan_leg<W: WorldView>(world: &W, boat: Vec3, target: BlockPos, seat: Vec
     }
     let toward = [target[0] as f32 + 0.5, target[2] as f32 + 0.5];
     pads.iter().find_map(|&pad| route::plan(&grid, from, toward, pad).filter(|r| !r.complete).map(|route| Leg { route, pad, exit: None, target }))
+}
+
+/// Blocks past the frontier a sailing-on leg aims at: its partial route ends as near that as the known water goes.
+const BEYOND: i32 = 32;
+
+/// A leg toward `goal` for a boat at `boat`: on into unloaded water while that lies nearer the goal than any bank of
+/// the body (a partial leg), else to the best bank. `None` while the boat is too near the loaded edge for a partial
+/// route: a bank then would be landed on for good though better ones may be about to load (live: a side bank,
+/// then a swim back across).
+pub(crate) fn sail_leg<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal, seat: Vec3, profile: MovementProfile) -> Option<Leg> {
+    let s = survey::survey_around(t, boat, goal)?;
+    tracing::debug!(?boat, cells = s.cells.len(), bank = ?s.bank.map(|b| (b.pos, b.score)), frontier = ?s.frontier.map(|f| (f.water, f.score)), "sail survey");
+    if let Some(f) = s.sails_on() {
+        let far = [f.water.0 + f.out.0 * BEYOND, s.y + 1, f.water.1 + f.out.1 * BEYOND];
+        return plan_leg(t, boat, far, seat, profile).filter(|l| !l.route.complete);
+    }
+    plan_leg(t, boat, s.bank?.pos, seat, profile)
+}
+
+/// A leg to the best bank known now, unknown water or not: for a sailing-on boat stalled at the loaded edge.
+pub(crate) fn land_leg<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal, seat: Vec3, profile: MovementProfile) -> Option<Leg> {
+    plan_leg(t, boat, survey::survey_around(t, boat, goal)?.bank?.pos, seat, profile)
 }

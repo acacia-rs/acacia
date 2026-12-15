@@ -10,16 +10,23 @@ use acacia_client::proto::types::{MetadataDictionaryItemValue, MetadataFlags1};
 use acacia_client::proto::{Packet, RawPacket};
 
 use crate::human::HOTBAR_SWITCH;
-use crate::survival::Destination;
-use crate::state::Inventory;
+use crate::items::SlotRef;
+use crate::survival::{Destination, EquipMethod};
+use crate::state::{Inventory, ItemStack};
 use crate::{ActionError, Bot};
 
-const ELYTRA: &str = "minecraft:elytra";
+pub(crate) const ELYTRA: &str = "minecraft:elytra";
 const FIREWORK: &str = "minecraft:firework_rocket";
 /// Armor slot of the chestplate.
 const CHEST: u8 = 1;
 /// How long the server has to confirm a glide with the `GLIDING` actor flag.
 const GLIDE_TIMEOUT: Duration = Duration::from_secs(1);
+/// An elytra's durability; it glides while more than 1 is left.
+const ELYTRA_DURABILITY: i32 = 432;
+
+fn elytra_left(damage: i32) -> i32 {
+    ELYTRA_DURABILITY - 1 - damage
+}
 
 impl Bot {
     /// Puts an elytra from the main inventory on (swapping out any chestplate). No-op when one is worn.
@@ -32,8 +39,44 @@ impl Bot {
     }
 
     pub fn wears_elytra(&self) -> bool {
+        self.worn_elytra().is_some()
+    }
+
+    pub(crate) fn worn_elytra(&self) -> Option<&ItemStack> {
+        let id = self.state.items.id(ELYTRA)?;
+        self.state.inventory.armor.get(usize::from(CHEST)).filter(|s| !s.is_empty() && s.network_id == id)
+    }
+
+    /// Seconds of gliding the worn elytra has left (it loses one durability a second and stops gliding at 1).
+    pub fn elytra_left(&self) -> Option<i32> {
+        self.worn_elytra().map(|s| elytra_left(s.damage()))
+    }
+
+    /// Seconds of gliding left over every elytra carried, worn or not.
+    pub fn glide_budget(&self) -> i32 {
         let id = self.state.items.id(ELYTRA);
-        self.state.inventory.armor.get(usize::from(CHEST)).is_some_and(|s| !s.is_empty() && Some(s.network_id) == id)
+        let spares = self.state.inventory.main.iter().filter(|s| !s.is_empty() && Some(s.network_id) == id);
+        spares.chain(self.worn_elytra()).map(|s| elytra_left(s.damage()).max(0)).sum()
+    }
+
+    /// The main inventory slot of the freshest elytra with more than `min_left` seconds of gliding.
+    pub fn spare_elytra(&self, min_left: i32) -> Option<usize> {
+        let id = self.state.items.id(ELYTRA)?;
+        let main = &self.state.inventory.main;
+        let spare = (0..main.len()).filter(|&i| !main[i].is_empty() && main[i].network_id == id).max_by_key(|&i| elytra_left(main[i].damage()));
+        spare.filter(|&i| elytra_left(main[i].damage()) > min_left)
+    }
+
+    /// Puts on the main inventory's freshest elytra with more than `min_left` seconds of gliding, mid-flight too:
+    /// brought to the hand and used, as a player swaps one (no screen, so the keys stay down), then the rockets go
+    /// back in the hand. Returns false when there is no such elytra.
+    pub async fn swap_elytra(&mut self, min_left: i32) -> Result<bool, ActionError> {
+        let Some(slot) = self.spare_elytra(min_left) else { return Ok(false) };
+        self.equip_by(SlotRef::Main(slot as u8), Destination::Chest, EquipMethod::Use).await?;
+        if self.find_item(FIREWORK).is_some() {
+            self.hold_fireworks().await?;
+        }
+        Ok(true)
     }
 
     /// Opens the elytra mid-air as vanilla does on a jump press while falling: the press plus

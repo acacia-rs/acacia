@@ -142,7 +142,9 @@ fn goal_centre(goal: &Goal) -> Option<[f32; 2]> {
 
 pub fn assert_arrived(o: &Outcome, goal: BlockPos) {
     let d = (o.end[0] - goal[0] as f32 - 0.5).hypot(o.end[2] - goal[2] as f32 - 0.5);
-    assert!(d < 0.3 && (o.end[1] - goal[1] as f32).abs() < 0.1, "ended at {:?}, wanted {goal:?}", o.end);
+    // Feet anywhere in the goal's cell: on a slab or fence they stand above its floor.
+    let y = o.end[1] - goal[1] as f32;
+    assert!(d < 0.3 && (-0.1..1.0).contains(&y), "ended at {:?}, wanted {goal:?}", o.end);
 }
 
 /// Every macro move ran exactly as predicted when it started (the `Optimal` invariant).

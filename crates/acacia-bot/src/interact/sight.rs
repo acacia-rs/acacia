@@ -56,6 +56,13 @@ impl<W: BlockAccess> Sight<'_, W> {
         self.cast(eye, point, 0.05, into).is_some_and(|h| h.block == pos && Face::from_wire(h.face) == face)
     }
 
+    /// A placement against `face` of `pos` at `point` is in sight. A liquid has no shape for the ray to meet (it
+    /// passes through to the floor), so a boat on water needs only a clear line to the surface point.
+    pub fn sees_to_place(&self, eye: Vec3, pos: BlockPos, face: Face, point: Vec3, into: Option<BlockPos>) -> bool {
+        let liquid = self.registry.get(self.world.block(pos[0], pos[1], pos[2])).is_some_and(|s| s.is_liquid());
+        if liquid { self.clear(eye, point) } else { self.sees_face_into(eye, pos, face, point, into) }
+    }
+
     /// Faces of the block at `pos` the eye sees, each with the world points on it the eye reaches unblocked,
     /// nearest to the face's centre first.
     pub fn visible_points(&self, eye: Vec3, pos: BlockPos) -> Vec<(Face, Vec3)> {
@@ -135,6 +142,22 @@ mod tests {
         let eye = [0.5, 0.3, 0.45];
         assert!(!sight.clear(eye, [3.0, 0.3, 0.45]), "no collision, but the crosshair stops on it");
         assert!(!sight.visible_points(eye, [2, 0, 0]).is_empty());
+    }
+
+    #[test]
+    fn a_boat_goes_on_water_the_eye_sees() {
+        // Bank at x 0 (feet y 1), water x 1..=3 at y 0 over stone; the boat is placed on Up of [2, 0, 0].
+        let r = BlockRegistry::vanilla();
+        let (stone, water) = (r.find("minecraft:stone", "").unwrap(), r.find("minecraft:water", "liquid_depth=0").unwrap());
+        let mut cells: HashMap<BlockPos, u32> = (0..=3).map(|x| ([x, -1, 0], stone)).collect();
+        cells.extend([([0, 0, 0], stone), ([1, 0, 0], water), ([2, 0, 0], water), ([3, 0, 0], water)]);
+        let w = Cells(cells, r.air_id());
+        let sight = Sight { world: &w, registry: r };
+        let (eye, point) = ([0.5, 2.62, 0.5], [2.5, 1.0, 0.5]);
+        assert!(!sight.sees_face_into(eye, [2, 0, 0], Face::Up, point, None), "the ray meets the floor, not the water");
+        assert!(sight.sees_to_place(eye, [2, 0, 0], Face::Up, point, None));
+        let walled = Cells([([1, 1, 0], stone), ([1, 2, 0], stone)].into_iter().chain(w.0.clone()).collect(), r.air_id());
+        assert!(!Sight { world: &walled, registry: r }.sees_to_place(eye, [2, 0, 0], Face::Up, point, None));
     }
 
     #[test]

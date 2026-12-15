@@ -9,6 +9,7 @@ mod aware;
 mod guard;
 mod settle;
 mod watch;
+mod work;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,7 +28,6 @@ use super::job::{Answer, SearchJob, Spawn};
 use super::kit::Kit;
 use super::profile::MovementProfile;
 use super::terrain::{Blocks, Terrain};
-use super::PathNode;
 use crate::cadence::{seed, splitmix};
 use crate::movement::Movement;
 use crate::ActionError;
@@ -116,21 +116,6 @@ impl Pilot {
         }
         opts.hops &= food > HOP_MIN_FOOD;
         opts
-    }
-
-    /// The node whose work is due, while [`Pilot::drive`] returns `Working`.
-    pub fn pending_work(&self) -> Option<PathNode> {
-        self.follower.as_ref().and_then(Follower::pending_work).copied()
-    }
-
-    pub fn work_done(&mut self) {
-        self.follower.as_mut().into_iter().for_each(Follower::work_done);
-    }
-
-    /// The work failed: re-plan (counted).
-    pub fn work_failed(&mut self, why: String) -> Result<(), ActionError> {
-        self.drop_follower(false);
-        self.count_replan(why)
     }
 
     /// Sets `movement`'s controls for the next tick. `spawn` starts the searches that do not fit in the tick.

@@ -16,8 +16,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let Ok(p) = PlayerAuthInput::decode(&mut &body[..]) else { continue };
         if (from..=to).contains(&p.tick) {
             println!(
-                "{} yaw {:.6} head {:.6} irot {:?} cam {:?} pos {:?} delta {:?} mv {:?} raw {:?}",
-                p.tick, p.yaw, p.head_yaw, p.interact_rotation, p.camera_orientation, p.position, p.delta, p.move_vector, p.raw_move_vector
+                "{} yaw {:.6} head {:.6} irot {:?} cam {:?} pos {:?} delta {:?} mv {:?} raw {:?} flags {:?}",
+                p.tick,
+                p.yaw,
+                p.head_yaw,
+                p.interact_rotation,
+                p.camera_orientation,
+                p.position,
+                p.delta,
+                p.move_vector,
+                p.raw_move_vector,
+                p.input_data
             );
         }
     }

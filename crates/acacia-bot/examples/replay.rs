@@ -57,6 +57,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("     sent {pos:?} {delta:?}: client-server {:.5}, ours-client {:.5}", dist(pos, c.server), dist(ours, pos));
             }
         }
+        for c in report.corrections.iter().filter(|c| !c.mismatch(correction_tolerance)) {
+            let why = if c.explained { "explained" } else { "agrees" };
+            println!("ok   {:6} {:16} {why} server {:?} err {:?}", c.tick, label(&c.mark), c.server, c.error());
+        }
         for c in &lagged {
             println!("lag  {:6} {:16} ours {:?} server {:?}", c.tick, label(&c.mark), c.ours, c.server);
         }

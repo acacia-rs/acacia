@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use acacia_physics::BlockPos;
 use acacia_physics::constants::DEFAULT_PLAYER_HEIGHT;
-use acacia_world::{Aabb, BlockAccess, BlockRegistry, BlockState, ChunkView};
+use acacia_world::{Aabb, BlockRegistry, BlockState, ChunkView};
 
 pub use super::cell::Cell;
 use super::cell::{AVOID, DANGER_NEAR, ENTITY, HURT_FLOOR, LIQUID, OPENABLE, Rect, UNLOADED, WATER, state_flags};
@@ -23,14 +23,19 @@ pub(crate) const EPS: f32 = 1e-3;
 
 /// Block ids by position for the search.
 pub trait Blocks {
-    /// (layer 0, layer 1 liquid) runtime ids; `None` when the chunk is not loaded.
+    /// (layer 0, layer 1 liquid) runtime ids; `None` when the chunk, or the section at that height, is not loaded.
     fn ids(&self, pos: BlockPos) -> Option<(u32, u32)>;
 }
 
+/// A section still awaited reads as air: as unloaded instead (live: a lake's far chunks arrived as columns first,
+/// and a boat landed on a side bank of the water ending there).
+pub(crate) fn known_ids(chunk: &acacia_world::Chunk, [x, y, z]: BlockPos) -> Option<(u32, u32)> {
+    chunk.knows_y(y).then(|| (chunk.block(x, y, z), chunk.liquid(x, y, z)))
+}
+
 impl Blocks for ChunkView {
-    fn ids(&self, [x, y, z]: BlockPos) -> Option<(u32, u32)> {
-        self.chunk(x >> 4, z >> 4)?;
-        Some((self.block(x, y, z), self.liquid(x, y, z)))
+    fn ids(&self, pos: BlockPos) -> Option<(u32, u32)> {
+        known_ids(&self.chunk(pos[0] >> 4, pos[2] >> 4)?.read(), pos)
     }
 }
 

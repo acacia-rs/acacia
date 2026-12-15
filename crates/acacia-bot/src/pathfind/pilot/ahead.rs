@@ -6,6 +6,7 @@ use tokio::sync::oneshot::error::TryRecvError;
 use super::Pilot;
 use crate::pathfind::astar::SearchOpts;
 use crate::pathfind::job::{Answer, SearchJob, Spawn};
+use crate::pathfind::node::Entry;
 
 /// Planned ticks left on a partial path when the next segment's search starts (Baritone's lookahead is 150).
 pub(super) const PLAN_AHEAD_TICKS: f32 = 100.0;
@@ -33,7 +34,8 @@ impl Pilot {
     pub(super) fn plan_ahead(&mut self, live: &PlayerState, opts: &SearchOpts, spawn: Spawn) {
         let Some(f) = self.follower.as_ref().filter(|_| self.partial && self.pending.is_none()) else { return };
         let key = (self.generation, f.path().len());
-        let Some(end) = f.path().last().filter(|_| self.ahead.started_for != Some(key)) else { return };
+        // A path ending afloat is re-planned from wherever the boat lands.
+        let Some(end) = f.path().last().filter(|e| self.ahead.started_for != Some(key) && e.entry != Entry::Afloat) else { return };
         // A running shortcut holds the follower's index back, so the planned ticks overstate what is left: the
         // straight line at the fastest speed bounds it from below.
         let line = (live.pos[0] - end.pos[0] as f32 - 0.5).hypot(live.pos[2] - end.pos[2] as f32 - 0.5) * opts.speed().per_block;

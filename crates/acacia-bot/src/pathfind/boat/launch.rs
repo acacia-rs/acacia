@@ -11,7 +11,6 @@ use super::grid::WaterGrid;
 use crate::human::{BOAT_PUNCH, HOTBAR_SWITCH};
 use crate::interact::Face;
 use crate::pathfind::Terrain;
-use crate::pathfind::{Goal, GotoOpts};
 use crate::state::{ITEM_KIND, Inventory};
 use crate::{ActionError, Bot};
 
@@ -26,9 +25,6 @@ const PLAYER_CLEAR: f32 = 1.1;
 const SHOW_TIMEOUT: Duration = Duration::from_secs(2);
 /// Hits before a boat that will not break is left.
 const MAX_HITS: u32 = 12;
-/// Walks to a drop (it drifts on water) and the wait after each for the boat to be back in the inventory.
-const PICKUP_TRIES: u32 = 4;
-const PICKUP_WAIT: Duration = Duration::from_secs(1);
 
 impl Bot {
     /// Boards a boat for a leg towards `toward` and returns its runtime id: the nearest empty boat within reach,
@@ -92,24 +88,7 @@ impl Bot {
             }
             other => other?,
         };
-        let back = move |bot: &Bot, _: &_| (bot.boats_held() > held).then_some(());
-        for _ in 0..PICKUP_TRIES {
-            let Some(f) = self.state.entities.get(drop).map(|e| e.feet()) else { break };
-            tracing::debug!(drop, feet = ?f, bot = ?self.movement.as_ref().and_then(|m| m.position()), "walking to the boat's drop");
-            if let Err(e) = self.goto_with(Goal::Near([f.x.floor() as i32, f.y.floor() as i32, f.z.floor() as i32], 1.0), GotoOpts::default()).await {
-                tracing::debug!(error = %e, "walk to the boat's drop");
-            }
-            if self.wait_until(PICKUP_WAIT, back).await.is_ok() {
-                return Ok(());
-            }
-        }
-        // The slot update can trail the pickup.
-        if self.wait_until(PICKUP_WAIT, back).await.is_ok() {
-            return Ok(());
-        }
-        let left = self.state.entities.get(drop).map(|e| e.feet());
-        tracing::debug!(drop, ?left, bot = ?self.movement.as_ref().and_then(|m| m.position()), "boat drop not picked up");
-        Err(ActionError::Rejected(format!("the boat's drop was not picked up (left at {left:?})")))
+        self.pick_up_drop(drop, move |bot: &Bot| bot.boats_held() > held, "boat").await
     }
 
     /// What a boat leg could board now: a carried boat, and the empty boats in sight. Nothing without the entity

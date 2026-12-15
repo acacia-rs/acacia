@@ -67,6 +67,8 @@ mismatches there; `tests/bedsim_diff.rs` lists the bedsim scenarios that diverge
 - Walk acceleration (`motion::move_relative`) rotates the impulse with libm `sinf`/`cosf` (glibc's, `sinf.rs`)
   instead of bedsim's chewxy/math32 `Sin`/`Cos`, and in BDS's order: impulse times speed factor first, then
   `x*cos - z*sin`, `x*sin + z*cos` (docs/DESIGN.md "Off-axis ulp corrections").
+- The jump impulse comes before the walk impulse in `travel` (bedsim: after), and the sprint air speed is
+  0.025999999 (`0x3cd4fdf3`, BDS's constant; Java's literal is 0.026). Both read live off Linux BDS.
 - Corrections (`correction.rs`): BDS keeps its box and never rebuilds it from the position, so after a
   correction of an ulp or so the corrected centre does not say where its faces are, and rebuilding ours from it
   starts a run of ±1-ulp corrections. `PlayerState::apply_small_correction` keeps the faces that, moved by our
@@ -213,7 +215,12 @@ corrections, 2026-10-28.
 - A tick collides with the boxes as the client tracked them a tick earlier: with same-tick boxes the off-axis phase
   missed the step-up on the tick a pushed boat moved (one correction, then two 2e-6 ones off the rebuilt box).
   `CopyCollisionShapesRewindSystem` (144843610) replays a player's stored shapes while it stays within 2 blocks.
-- Untested live: shulkers, boats in water.
+- A boat drifting into a player standing flush beside it carries the player along: the player's box ends flush
+  with the boat's on the axis it overlapped least (`PlayerState::push_out_of`; live 2026-11-11, boat drill after
+  the dismount: per-tick pushes = the empty boat's steps, x0.81 a tick). A gdb watch saw it as a direct box write (Linux
+  0x6d1391c, via 0x75897fc), not `MoveTowardsClosestSpace`'s velocity; the push lands a tick early or late from run to run (per-input push cadence), so
+  `acacia-bot` also steps the player clear.
+- Untested live: shulkers.
 
 ## WorldView contract
 - `block_collisions`: block-local boxes (0..1, taller for fences and walls) of layer 0. They are used for collisions,

@@ -61,7 +61,7 @@ pub(crate) struct Macros<'a> {
 
 /// Macro moves start standing dry on a node the search did not change.
 fn can_start(entry: Entry, from: Spot) -> bool {
-    entry != Entry::Air && from.kind == SpotKind::Stand && !from.wet && from.made == 0
+    !matches!(entry, Entry::Air | Entry::Afloat) && from.kind == SpotKind::Stand && !from.wet && from.made == 0
 }
 
 /// Runs `f` with a solver from `mom` at `p` and books what it simulated; `None` once the budget or time is spent.
@@ -100,7 +100,7 @@ pub(crate) fn successors<B: Blocks>(t: &Terrain<B>, p: BlockPos, from: Spot, (en
         }
         if m.hops
             && !solver.spent()
-            && let Entry::Run(d, _) = entry
+            && let Entry::Run(d, ..) = entry
             && let Some((q, to, s)) = cache.hops.get_or(t, p, (*mom, d), n, || hop::hop(t, p, from, d, start, solver))
         {
             push_leap(t, out, q, to, s, MoveKind::Hop, m.profile);
@@ -117,21 +117,26 @@ pub(crate) fn leap_candidates<B: Blocks>(t: &Terrain<B>, p: BlockPos, from: Spot
     leap_moves::candidates(t, p, from, &Rollout::new(mom.synth(p, m.base)))
 }
 
-/// The leap from `p` to `c` as an edge, if it lands; `Err(Miss::Other)` once the budget is spent.
-/// `real_yaw`: keep the momentum's facing (the live start) rather than face the leap.
-pub(crate) fn leap<B: Blocks>(t: &Terrain<B>, p: BlockPos, mom: &Momentum, c: LeapCand, real_yaw: bool, m: &Macros) -> Result<Edge, Miss> {
+/// The leap from `p` to `c` as edges (the fastest, and the farthest landing if it differs), if it lands;
+/// `Err(Miss::Other)` once the budget is spent. `real_yaw`: keep the momentum's facing (the live start) rather than
+/// face the leap.
+pub(crate) fn leap<B: Blocks>(t: &Terrain<B>, p: BlockPos, mom: &Momentum, c: LeapCand, real_yaw: bool, m: &Macros) -> Result<Vec<Edge>, Miss> {
     let solved = simulate(t, p, mom, m, |start, solver, cache| leap_moves::solve(t, p, (mom, real_yaw), start, c, solver, cache)).unwrap_or(Err(Miss::Other))?;
-    let mut out = Vec::with_capacity(1);
+    let mut out = Vec::with_capacity(2);
     push_leap(t, &mut out, c.q, c.to, solved, MoveKind::Parkour, m.profile);
-    Ok(out.remove(0))
+    Ok(out)
 }
 
-fn push_leap<B: Blocks>(t: &Terrain<B>, out: &mut Vec<Edge>, pos: BlockPos, to: Spot, s: Solved, kind: MoveKind, profile: MovementProfile) {
+/// Pushes the leap `s` and its far variant, if any.
+fn push_leap<B: Blocks>(t: &Terrain<B>, out: &mut Vec<Edge>, pos: BlockPos, to: Spot, mut s: Solved, kind: MoveKind, profile: MovementProfile) {
     let mut cost = s.ticks as f32;
     if profile == MovementProfile::Human {
         cost += RISK * (1.0 - s.margin / RISK_MARGIN).max(0.0) + if s.ctl.jump == JumpAt::Never { 0.0 } else { HUMAN_JUMP };
     }
     push(t, out, pos, to, kind, cost, &s.end, Macro::Leap(s.ctl));
+    if let Some(far) = s.far.take() {
+        push_leap(t, out, pos, to, *far, kind, profile);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -139,6 +144,6 @@ fn push<B: Blocks>(t: &Terrain<B>, out: &mut Vec<Edge>, pos: BlockPos, to: Spot,
     if t.danger_near(pos) {
         cost += DANGER_NEAR;
     }
-    let (entry, mom) = if to.wet { (Entry::Rest, Momentum::rest(to.feet, pos)) } else { (run_entry(end.vel), Momentum::snap(end, pos)) };
+    let (entry, mom) = if to.wet { (Entry::Rest, Momentum::rest(to.feet, pos)) } else { (run_entry(end.vel, end.pos, pos), Momentum::snap(end, pos)) };
     out.push(Edge { pos, spot: to, kind, cost, work: Default::default(), entry, mom, mac: Some(mac) });
 }

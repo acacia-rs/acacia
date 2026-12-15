@@ -21,8 +21,8 @@ const TRACES: &[(&str, usize, f32)] = &[
     // Human seed 1 on the course (`examples/course.rs`), Linux BDS 1.26.52.3, before BDS's sine table and the
     // correction box fit: 34 of its 35 corrections mismatched then (docs/DESIGN.md "Off-axis ulp corrections");
     // 8 until the received-yaw wrap (acacia-physics `math.rs` `wrap_degrees`), 6 until BDS's walk acceleration
-    // (`motion.rs` `move_relative`).
-    ("course-human-linux.btrc.gz", 5, 0.0),
+    // (`motion.rs` `move_relative`), 2 since the sprint air speed and jump order (DESIGN.md).
+    ("course-human-linux.btrc.gz", 2, 0.0),
 ];
 
 #[test]

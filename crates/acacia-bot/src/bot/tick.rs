@@ -115,6 +115,7 @@ impl Bot {
         if self.movement.as_ref().is_some_and(|m| !m.is_started()) {
             return self.start_movement();
         }
+        self.drift_left_boat();
         let (Some(world), Some(movement)) = (&self.world, &mut self.movement) else { return };
         movement.elytra = elytra;
         let (Some(view), Some(registry)) = (world.view(), world.registry()) else { return };

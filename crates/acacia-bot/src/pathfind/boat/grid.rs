@@ -31,10 +31,15 @@ impl<'w, W: WorldView + ?Sized> WaterGrid<'w, W> {
         v
     }
 
+    /// The column's water cell and the one above it are loaded.
+    pub fn loaded(&self, x: i32, z: i32) -> bool {
+        let y = self.y as f32;
+        self.world.is_area_loaded(&Aabb::new(x as f32, y, z as f32, x as f32 + 1.0, y + 2.0, z as f32 + 1.0))
+    }
+
     fn read(&self, x: i32, z: i32) -> bool {
         let (w, y) = (self.world, self.y);
-        let cell = Aabb::new(x as f32, y as f32, z as f32, x as f32 + 1.0, y as f32 + 2.0, z as f32 + 1.0);
-        if !w.is_area_loaded(&cell) {
+        if !self.loaded(x, z) {
             return false;
         }
         let here = w.block([x, y, z]);

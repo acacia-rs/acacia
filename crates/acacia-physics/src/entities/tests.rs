@@ -38,6 +38,18 @@ fn no_boxes_walks_through() {
 }
 
 #[test]
+fn a_drifting_boat_carries_the_player_beside_it_flush() {
+    // Live (seed 21): the rider stepped off at boat x + 1 (150.29999 → 151.29999); the empty boat settled onto the
+    // bank face at 151.0 and BDS had the player at 151.3.
+    let mut st = PlayerState::new([151.29999, -60.0, 0.5]);
+    let settled = Aabb::new(149.6, -60.4, -0.2, 151.0, -59.945, 1.2);
+    assert!(st.push_out_of(&settled));
+    assert_eq!(st.pos[0], 151.3);
+    assert_eq!(st.bounding_box().min[0], 151.0);
+    assert!(!st.push_out_of(&settled), "flush is not overlapping");
+}
+
+#[test]
 fn offaxis_step_onto_a_boat() {
     let path = walk(-70.0, &[boat(1.7)], 40);
     for (i, p) in path.iter().enumerate() {

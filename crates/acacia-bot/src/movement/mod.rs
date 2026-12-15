@@ -172,6 +172,15 @@ impl Movement {
         self.solids = std::mem::replace(&mut self.seen_solids, boxes);
     }
 
+    /// Moves the simulated player flush out of `solid`, which moved into it ([`PlayerState::push_out_of`]).
+    pub(crate) fn push_out_of(&mut self, solid: &physics::Aabb) {
+        if let Some(st) = self.physics.as_mut()
+            && st.push_out_of(solid)
+        {
+            tracing::debug!(tick = self.tick, feet = ?st.pos, "pushed by a solid entity");
+        }
+    }
+
     /// Simulates one tick and returns the `PlayerAuthInput` describing it.
     pub fn tick(&mut self, world: &impl WorldView) -> Option<PlayerAuthInput> {
         let st = self.physics.as_mut()?;
@@ -232,12 +241,14 @@ impl Movement {
         self.history.record(self.tick, input, knockback, st, solids);
         // Movement starts only after the bot has left the loading screen (bot.rs).
         let mut packet = auth_input::build(&input, &out, &edges, self.tick, true);
+        self.keys.close_tap_if_sprinting(packet.input_data.contains(&acacia_client::proto::types::InputData::Sprinting));
         if self.mouse_input {
             packet.input_mode = PlayerAuthInputInputMode::Mouse;
             packet.interaction_model = PlayerAuthInputInteractionModel::Crosshair;
         }
         tracing::trace!(tick = self.tick, forward = c.forward, sprint = c.sprint, sprinting = st.sprinting, swimming = st.swimming, speed = st.movement_speed, freeze = st.freeze, yaw = c.yaw, pitch = c.pitch,
-            pos = ?out.position, delta = ?out.delta, teleported = out.teleported, flags = ?packet.input_data, "auth input");
+            pos = ?out.position, delta = ?out.delta, mov = ?st.mov, teleported = out.teleported, flags = ?packet.input_data,
+            box_bits = %{ let b = st.bounding_box(); format!("{:08x} {:08x} {:08x} {:08x}", b.min[0].to_bits(), b.min[2].to_bits(), b.max[0].to_bits(), b.max[2].to_bits()) }, "auth input");
         Some(packet)
     }
 }

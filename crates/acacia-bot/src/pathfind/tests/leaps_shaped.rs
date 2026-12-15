@@ -84,16 +84,6 @@ fn leaps_diagonally() {
     }
 }
 
-/// A ceiling two blocks up cuts every jump short: no leap is planned under it.
-#[test]
-fn rejects_head_hitter_leaps() {
-    let g = gap_course(2);
-    g.fill([-12, 3, -2], [16, 3, 2], "stone");
-    for profile in PROFILES {
-        let path = plan(&g, &standing(START), &Goal::Block([6, 1, 0]), &macro_opts(profile));
-        assert!(!path.complete && path.nodes.iter().all(|n| n.kind != MoveKind::Parkour), "{profile:?}: {:?}", path.nodes);
-    }
-}
 
 /// Lava filling a gap is cleared; a landing lane with lava beside it is too close for `Human`.
 #[test]

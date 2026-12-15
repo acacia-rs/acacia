@@ -161,6 +161,12 @@ impl Chunk {
         index < self.sections.len() && self.known & (1 << index) != 0
     }
 
+    /// Whether the content at height `y` is known: its section's ([`Chunk::section_known`]), and outside the world
+    /// always.
+    pub fn knows_y(&self, y: i32) -> bool {
+        self.slot(y).is_none_or(|i| self.section_known(i))
+    }
+
     pub fn dimension(&self) -> Dimension {
         self.dim
     }

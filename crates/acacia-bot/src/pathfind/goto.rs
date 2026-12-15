@@ -192,7 +192,7 @@ pub(super) async fn step(pilot: &mut Pilot, bot: &mut Bot) -> (Result<NavStatus,
     };
     opts.hazards = perceive(pilot, &bot.state, movement, view, registry.as_ref());
     let terrain = Terrain::new(view, registry.as_ref()).with_hazards(opts.hazards.clone());
-    let (snapshot, reg) = (view.world().clone(), registry.clone());
+    let (snapshot, reg) = ((view.world().clone(), world.cache().cloned()), registry.clone());
     let status = match pilot.drive(&terrain, movement, opts, &mut |job| job.spawn_blocking(snapshot.clone(), reg.clone())) {
         Ok(s) => s,
         Err(e) => return (Err(e), Worked::default()),
@@ -205,10 +205,12 @@ pub(super) async fn step(pilot: &mut Pilot, bot: &mut Bot) -> (Result<NavStatus,
     let places: Vec<_> = node.work.steps().filter_map(|s| if let Step::Place { against, face } = s { Some(face.adjacent(against)) } else { None }).collect();
     let before: Vec<_> = breaks.into_iter().filter_map(|p| Some((p, name(bot, p)?))).collect();
     let empty: Vec<_> = places.into_iter().filter(|p| !solid(bot, *p)).collect();
-    let done = execute::perform(bot, &node, &pilot.opts().scaffold, pilot.opts().search.profile).await;
+    let goal = pilot.goal().clone();
+    let done = execute::perform(bot, &node, &goal, &pilot.opts().scaffold, pilot.opts().search.profile).await;
     let dug = before.into_iter().filter(|(p, _)| !solid(bot, *p)).collect();
     let worked = Worked { dug, placed: empty.into_iter().filter(|p| solid(bot, *p)).collect() };
     let status = match done {
+        Ok(()) if node.work.steps().any(|s| s == Step::SailOn) => Ok(status).inspect(|_| pilot.work_moved_off()),
         Ok(()) => Ok(status).inspect(|_| pilot.work_done()),
         Err(ActionError::Disconnected) => Err(ActionError::Disconnected),
         Err(e) => {

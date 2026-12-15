@@ -58,11 +58,12 @@ impl Arrival {
 
     /// The boat `st` is at rest where getting off lands within reach.
     pub(crate) fn rests_for<W: WorldView + ?Sized>(&self, st: &BoatState, world: &W) -> bool {
-        let motion = [st.vel[0], st.vel[2]];
-        if motion[0] * motion[0] + motion[1] * motion[1] > STILL_SQ {
-            return false;
-        }
-        let mount = Mount { vehicle: st.pos, yaw: st.yaw, motion, seat_offset: self.seat };
+        st.vel[0] * st.vel[0] + st.vel[2] * st.vel[2] <= STILL_SQ && self.lands_from(st, world)
+    }
+
+    /// Getting off with the boat `st` stopped where it is lands within reach.
+    pub(crate) fn lands_from<W: WorldView + ?Sized>(&self, st: &BoatState, world: &W) -> bool {
+        let mount = Mount { vehicle: st.pos, yaw: st.yaw, motion: [0.0; 2], seat_offset: self.seat };
         mount.exit_feet(world).is_some_and(|f| {
             let dry = world.block(f.map(|c| c.floor() as i32)).liquid.is_none();
             dry && f[1].floor() as i32 == self.target[1] && off_target(f, self.target) <= self.reach

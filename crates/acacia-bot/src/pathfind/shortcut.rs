@@ -112,7 +112,7 @@ fn flat(n: &PathNode, level: f32) -> bool {
 /// The shortcut from the live state to a node after `path[index]`: its controller, predicted bodies and the
 /// index it lands on. Only taken when faster than following the nodes between; looked for within `spend`.
 /// `ends_at_goal`: the path's last node is the goal, where a shortcut stops.
-pub(super) fn find(path: &[PathNode], index: usize, live: &Rollout, w: &dyn WorldView, aim: Aim, ends_at_goal: bool, hazards: Option<&Hazards>, spend: &mut Spend) -> Option<(ShortcutCtl, Vec<Body>, usize)> {
+pub(super) fn find(path: &[PathNode], index: usize, live: &Rollout, w: &dyn WorldView, aim: Aim, ends_at_goal: bool, hazards: Option<&Hazards>, spend: &mut Spend) -> Option<(ShortcutCtl, (Vec<Body>, Rollout), usize)> {
     let level = live.st.pos[1];
     if !live.st.on_ground || !path.get(index).is_some_and(|n| flat(n, level)) {
         return None;
@@ -141,13 +141,13 @@ pub(super) fn find(path: &[PathNode], index: usize, live: &Rollout, w: &dyn Worl
                 if !solver.affords(u64::from(max)) {
                     return None;
                 }
-                let (bodies, _, clean) = solver.run(live, &mut { ctl }, false);
+                let (bodies, end, clean) = solver.run(live, &mut { ctl }, false);
                 let centred = !aim.profile.centred_shortcuts() || bodies.iter().all(|b| !b.on_ground || over_floor(w, b));
-                (clean && centred).then_some((ctl, bodies))
+                (clean && centred).then_some((ctl, (bodies, end)))
             })
-            .min_by_key(|(_, b)| b.len());
+            .min_by_key(|(_, (b, _))| b.len());
         let wary = |b: &[Body]| hazards.is_none_or(|h| no_nearer(h, b, &path[index..=j]));
-        best.filter(|(_, b)| ((b.len() - 1) as f32) < planned && wary(b)).map(|(ctl, bodies)| (ctl, bodies, j))
+        best.filter(|(_, (b, _))| ((b.len() - 1) as f32) < planned && wary(b)).map(|(ctl, ran)| (ctl, ran, j))
     });
     spend.charge(&solver);
     found

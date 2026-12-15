@@ -1,6 +1,7 @@
 //! The course's legs and the commands that build them, as offsets from the course origin (the bot's spawn feet
-//! block). The lane runs along +X: walled 3 wide up to x = 47, then 11 wide to x = 95 for the parkour legs,
-//! whose obstacles span z -5..=3 and leave a flat corridor at z 4..=5 for profiles that walk around them.
+//! block). The lane runs along +X: walled 3 wide up to x = 47, then 11 wide to x = 95 for the parkour legs and on
+//! to x = 144 (through a door at z 4..=5) for the complex ones; their obstacles span z -5..=3 and leave a flat
+//! corridor at z 4..=5 for profiles that walk around them.
 
 pub struct Leg {
     pub name: &'static str,
@@ -11,9 +12,9 @@ pub struct Leg {
 }
 
 impl Leg {
-    /// In the parkour section: built with it.
-    pub fn far(&self) -> bool {
-        self.goal[0] >= FAR_X
+    /// The section built with it: the last starting at or before its goal.
+    pub fn section(&self) -> usize {
+        SECTIONS.iter().rposition(|&x| x <= self.goal[0]).unwrap_or(0)
     }
 }
 
@@ -95,7 +96,38 @@ pub const LEGS: &[Leg] = &[
             ([93, -3, 0], [93, -1, 0], "stone"),
         ],
     },
-    Leg { name: "sprint40", goal: [55, 0, 4], build: &[] },
+    // A ceiling 3 up: the leap's head hits it at the peak.
+    Leg {
+        name: "headhit",
+        goal: [104, 0, 0],
+        build: &[([99, -3, -5], [100, -1, 3], "air"), ([98, 3, -5], [101, 3, 3], "stone")],
+    },
+    Leg {
+        name: "slableap",
+        goal: [111, 0, 0],
+        build: &[([106, -3, -5], [107, -1, 3], "air"), ([108, 0, -5], [108, 0, 3], "{slab}")],
+    },
+    // A ladder in the pit's far column, caught from x 111 or climbed from the pit floor.
+    Leg {
+        name: "ladcatch",
+        goal: [116, 3, 0],
+        build: &[
+            ([112, -3, -5], [114, -1, 3], "air"),
+            ([115, 0, -5], [116, 2, 3], "stone"),
+            ([114, -3, 0], [114, 2, 0], "{ladder_w}"),
+        ],
+    },
+    Leg {
+        name: "slime",
+        goal: [126, 0, 0],
+        build: &[([119, -3, -5], [121, -1, 3], "air"), ([122, -1, -5], [124, -1, 3], "{slime}")],
+    },
+    Leg {
+        name: "honey",
+        goal: [135, 0, 0],
+        build: &[([127, -1, -5], [129, -1, 3], "honey_block"), ([130, -3, -5], [131, -1, 3], "air")],
+    },
+    Leg { name: "sprint40", goal: [95, 0, 4], build: &[] },
 ];
 
 /// The leg whose leap `--lift` disturbs in mid-air, the x span (offsets) to do it in, and the command: a
@@ -106,13 +138,23 @@ pub const LIFT: &str = "/effect @s levitation 1 1 true";
 
 pub type Fill = ([i32; 3], [i32; 3], &'static str);
 
-/// Where the wide parkour section starts. It is built when the bot gets there: a fill touching a chunk the
-/// server has not loaded fails as a whole, and x 96 can be out of reach from the origin.
-pub const FAR_X: i32 = 48;
+/// Where each section starts. One is built when the bot gets there: a fill touching a chunk the server has not
+/// loaded fails as a whole, and x 96 can be out of reach from the origin.
+const SECTIONS: [i32; 3] = [i32::MIN, 48, 97];
 
-/// The empty walled lane of one section (`far`: x ≥ `FAR_X`), before any leg's obstacles.
-pub fn lane(far: bool) -> Vec<Fill> {
-    if !far {
+/// The empty walled lane of one section, before any leg's obstacles.
+pub fn lane(section: usize) -> Vec<Fill> {
+    if section == 2 {
+        return vec![
+            ([97, 0, -6], [145, 8, 6], "air"),
+            ([97, -4, -6], [145, -1, 6], "stone"),
+            ([97, 0, -6], [145, 5, -6], "glass"),
+            ([97, 0, 6], [145, 5, 6], "glass"),
+            ([145, 0, -6], [145, 5, 6], "glass"),
+            ([96, 0, 4], [96, 2, 5], "air"),
+        ];
+    }
+    if section == 0 {
         return vec![
             ([-2, 0, -6], [47, 8, 6], "air"),
             ([-2, -4, -6], [47, -1, 6], "stone"),
@@ -140,6 +182,8 @@ pub fn resolve(block: &str, java: bool) -> String {
         ("{stairs_e}", false) => "oak_stairs [\"weirdo_direction\"=0]".into(),
         ("{ladder_w}", true) => "ladder[facing=west]".into(),
         ("{ladder_w}", false) => "ladder [\"facing_direction\"=4]".into(),
+        ("{slime}", true) => "slime_block".into(),
+        ("{slime}", false) => "slime".into(),
         (b, _) => b.into(),
     }
 }

@@ -1,6 +1,7 @@
 //! Physics obstacle course on a server where the bot is operator: builds a walled lane along +X
 //! (steps, slabs, stairs, a gap, a ladder, a pool, then parkour legs: gaps of 3 and 4, a leap up 1 and
-//! down 2, a diagonal leap, stepping stones and a 40-block sprint) and walks it leg by leg, reporting the
+//! down 2, a diagonal leap, stepping stones; a head-hitter, a slab landing, a ladder catch, slime and honey; and a
+//! 40-block sprint) and walks it leg by leg, reporting the
 //! server's movement corrections and the ticks per leg (`course/legs.rs`).
 //! `cargo run -p acacia-bot --example course -- <server> <name|@account> [java|bedrock] [legs] [flags]`
 //! `java` for Geyser (Java block-state syntax); `legs` is a comma list of leg names to run.
@@ -91,13 +92,14 @@ async fn main() -> Result<(), Error> {
     let origin = bot.block_position().expect("movement started");
     let s = &args.opts.search;
     println!("course origin {origin:?} ({}), profile {:?}, macros {}, seed {:?}", if args.java { "java" } else { "bedrock" }, s.profile, s.macros, args.opts.seed);
-    build(&mut bot, origin, args.java, false).await?;
+    build(&mut bot, origin, args.java, 0).await?;
 
-    let (mut total_corr, mut failed, mut far_built) = (0, 0, false);
+    let (mut total_corr, mut failed, mut built) = (0, 0, 0);
     for leg in LEGS.iter().filter(|l| wanted(l.name)) {
-        if leg.far() && !far_built {
-            build(&mut bot, origin, args.java, true).await?;
-            far_built = true;
+        // In order: a section's door is in the one before.
+        while built < leg.section() {
+            built += 1;
+            build(&mut bot, origin, args.java, built).await?;
         }
         let [x, y, z] = origin;
         let lift = (args.lift && leg.name == LIFT_LEG).then_some(x as f32);
@@ -192,13 +194,13 @@ fn counts(bot: &Bot) -> (u32, u32) {
 
 /// Clears one section of the walled lane from the origin and places its legs' obstacles; no mobs (their
 /// hits are corrections).
-async fn build(bot: &mut Bot, [x, y, z]: [i32; 3], java: bool, far: bool) -> Result<(), Error> {
+async fn build(bot: &mut Bot, [x, y, z]: [i32; 3], java: bool, section: usize) -> Result<(), Error> {
     let fill = |a: [i32; 3], b: [i32; 3], block: &str| {
         format!("/fill {} {} {} {} {} {} {block}", x + a[0], y + a[1], z + a[2], x + b[0], y + b[1], z + b[2])
     };
     let mut cmds = vec!["/difficulty peaceful".to_string(), "/kill @e[type=!player]".into()];
-    cmds.extend(lane(far).into_iter().map(|(a, b, block)| fill(a, b, block)));
-    for leg in LEGS.iter().filter(|l| l.far() == far) {
+    cmds.extend(lane(section).into_iter().map(|(a, b, block)| fill(a, b, block)));
+    for leg in LEGS.iter().filter(|l| l.section() == section) {
         cmds.extend(leg.build.iter().map(|&(a, b, block)| fill(a, b, &resolve(block, java))));
     }
     for cmd in cmds {

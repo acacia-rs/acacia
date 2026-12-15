@@ -240,21 +240,34 @@ the proxy (`crates/acacia-mitm/src/transfer.rs`). What is left: [mitm-next.md](m
       8 off-axis gotos of ~20 blocks per profile on flat ground, Optimal 19 → 13 and Human 26 → 13 corrections.
       Elytra flights (8 per profile, 800 x 600 out and back; the glide code is untouched): 0–3 a flight on both
       builds, plus one 44-correction glide spiral on the new one (HEAD 7 / 5, new 46 / 4 per profile).
-    - Left open: what remains is almost all z, in forward sprint-hops: x stays exact while z drifts 1–2 ulps
-      (goto legs across the pad drew corrections only on legs with a long z run). At the first miss our
-      previous faces plus a z displacement one ulp lower land on the broadcast (live `observe` hop at yaw 10.66,
-      the jump tick), but no single order of velocity + accel + sprint-jump boost explains it: jump boost before
-      the accel, or summed with it, each fit 38 of 47 jump ticks against ours 37 and raised the live mismatches
-      (35 → 41, 53). A box tracker (faces ±2 ulps, displacement ±40 of its own ulps, optionally rebuilt from the
-      server's centre on jump, landing, takeoff or every tick) finds no consistent chain on most drifting
-      segments, and `pos + move` from the server's previous position scores worse than our box. Replaying one
-      build's live run with another build's physics gives rates that are not comparable (old run, new physics:
-      391 of 1551); judge each build on its own run. course-human-linux tick 1104 (sprint jump, constant yaw)
-      moves z 6.7e-7 off (3 ulps) with no trig variant explaining it. Not explained either: constant acceleration offsets,
-      Java's operation order (BDS's `WaterMoveSystem` form), air speed 0.025999999, friction order,
-      double-precision centres, position-derived velocity, or other centre formulas (`lo + 0.3`, `hi - 0.3`,
-      `lo + span/2`: all worse than `(lo + hi) / 2`). Liquids and ladders with Human jitter draw most of what
-      remains (course Human 1: ladder, pool, exit).
+    - Root causes 4 and 5 (2026-11-04), read off live Linux BDS under gdb (`tools/physics/bds-watch.sh`,
+      `bds_watch.py`; addresses in its header): the sprint air speed is `0x3cd4fdf3` = 0.025999999, not 0.026,
+      and the jump impulse (image 0x74c007e) goes before the walk impulse (player move-relative 0x75aaeec; the
+      0x7315cb6 copy is the mobs'). Each alone fits worse, which is why both were ruled out one at a time before.
+      Together the live hop drill went 31 → 0 differing ticks and the 40-segment mix drill 14 → 0 of 1886
+      (`tools/physics/obs-ab.sh`); course-human-linux replays 5 → 2 mismatching corrections, no trace worse.
+    - The server chases the client: each tick BDS adds `sent − its position` to its delta (0x740ba4a), so a
+      replay can judge only the first mismatch of a segment. A sub-threshold 1-ulp position mismatch is not lost:
+      it enters the server's velocity and echoes ±1–2 ulps for 20+ ticks until one crosses 1e-6 and is
+      corrected, far from its origin. Find origins with `tools/physics/watch-course.sh` (the course under the gdb
+      watch; `adjust 1` lines whose X differs from pos). Compare deltas, not positions: velocity ulps hide under
+      box rounding.
+    - Root causes 6–8 (2026-11-08), Human course 16–27 corrections a run → 0–5 (four of six runs 0):
+      - Double-tap sprint: BDS opens the forward tap window unless the press's packet carries `Sprinting`; the
+        sprint key doesn't count (`movement/keys.rs` `close_tap_if_sprinting`). Human's U-turns hold the key
+        while the sprint is still stopped, release forward a tick, and BDS sprinted (delta err 0.01605 every tick).
+      - Tiny speeds: BDS zeroes a horizontal speed under `f32::EPSILON` at the tick's start, keeping its sign
+        (gdb watch, 40 decaying z speeds: up to 1.1915e-7 zeroed, from 1.2779e-7 kept); ours cut at 1e-8, and
+        the leftover moved the next walk start an ulp.
+      - Sprint stall on a tie: `sprint_movement_blocked` tests z when neither requested axis dominates, so a
+        body standing exactly still starts its sprint a tick late; the planner carries it (`Momentum` `STALLED`).
+    - Soul sand speed (2026-11-08): `movement_speed * ((r*r)*r)`, `r = 0.546 / accel_friction`, read off the
+      watch's move-relative speed; multiplying in turn is an ulp off sprinting.
+    - Live after the fixes (`tools/physics/accept-live.sh`, idle pool): course Optimal 0, Human 0 on six seeds.
+      Eight runs in parallel drew Human 1–19 on stair and step legs; one replays as a real mismatch (sprint40).
+    - The follower's predictions must carry the rotation noise a live bot sends (`movement/rotation_noise.rs`,
+      `Rollout::noise`): without it Optimal's 1e-4 tolerance broke on every hop (goto 500: 65 divergences, 0
+      joins; now 4 and 6; sim `tests::live_noise`).
     - Offline bots rejoin where they left, so repeated drills creep up the pads: at y ~180 positions are
       4x coarser and Optimal drew 48 on the parkour legs; reset the world before a course run. The test pack
       (`tools/actiontest-pack`) builds its scene, with a water pool, under the player who joins 40 ticks later.

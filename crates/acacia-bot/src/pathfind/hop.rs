@@ -38,7 +38,7 @@ fn level<B: Blocks>(t: &Terrain<B>, q: BlockPos, from: Spot) -> Option<Spot> {
 /// The runs from `p`: along every direction from rest, along the running direction otherwise.
 pub(crate) fn runs<B: Blocks>(t: &Terrain<B>, p: BlockPos, from: Spot, (entry, mom): (Entry, &Momentum), start: &Rollout, solver: &mut Solver<Terrain<B>>, (cache, n): (&Store, &mut Counts)) -> Vec<(BlockPos, Spot, Ran)> {
     let dirs = match entry {
-        Entry::Run(d, _) => d..d + 1,
+        Entry::Run(d, ..) => d..d + 1,
         _ => 0..DIRS.len() as u8,
     };
     let mut out = Vec::new();
@@ -60,7 +60,7 @@ pub(crate) fn runs<B: Blocks>(t: &Terrain<B>, p: BlockPos, from: Spot, (entry, m
         let ran = cache.runs.get_or(t, p, (*mom, d, k, feet_key(to.feet, p)), n, || {
             let ctl = RunCtl::new(at(k), to.feet, Aim::new(solver.profile, AIM_SEED));
             let (bodies, end, clean) = solver.run(start, &mut { ctl }, false);
-            clean.then(|| Ran { ctl, ticks: bodies.len() as u32 - 1, end })
+            clean.then(|| Ran { ctl, ticks: bodies.len() as u32 - 1, end: end.st })
         });
         if let Some(ran) = ran {
             out.push((at(k), to, ran));

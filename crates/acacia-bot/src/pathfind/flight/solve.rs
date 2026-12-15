@@ -24,16 +24,16 @@ const WALL: f32 = 2000.0;
 const GROUND: f32 = 1000.0;
 /// Per tick left when the rollout reaches terrain not yet known.
 const UNKNOWN: f32 = 20.0;
-const REST_W: f32 = 6.0;
+pub(super) const REST_W: f32 = 6.0;
 /// Clearance kept over terrain that rises above the wanted line.
 const MIN_CLEAR: f32 = 2.0;
 /// Fall distance a touchdown may carry: damage starts past 3, and the live glide may sink a little faster.
-const SAFE_FALL: f32 = 2.0;
+pub(super) const SAFE_FALL: f32 = 2.0;
 /// Landing rollouts pull level for a tick that would sink faster than this: a glide's fall distance stays 1 only
 /// above -0.5 down, so a held dive becomes a fast descent a player would fly, not a crash.
 pub(super) const MAX_SINK: f32 = 0.45;
 /// Steepest nose-up a landing holds: past it the glide zooms and stalls over the spot. Dives are left to `MAX_SINK`.
-const LANDING_PITCH: f32 = 40.0;
+pub(super) const LANDING_PITCH: f32 = 40.0;
 /// Below this horizontal speed (blocks/tick) a landing glide has stalled and mushes down; a player never does.
 const STALL_SPEED: f32 = 0.6;
 const STALL_W: f32 = 8.0;
@@ -102,16 +102,22 @@ impl Line {
         out
     }
 
-    fn dist(&self, p: Vec3) -> f32 {
+    pub fn dist(&self, p: Vec3) -> f32 {
         (p[0] - self.target[0]).hypot(p[2] - self.target[2])
     }
 }
 
 /// The best pitch to hold from `r` facing `yaw`, near `prev` for an equal score.
 pub(super) fn solve(r: &Rollout, yaw: f32, prev: f32, line: &Line, w: &(impl WorldView + ?Sized), s: &mut dyn Surface) -> f32 {
-    let mut cost = |pitch: f32| score(r, yaw, pitch, line, w, s) + (pitch - prev).abs() * 0.01;
-    let (mut best, mut best_cost) = (prev, f32::INFINITY);
     let up = if line.landing { -LANDING_PITCH } else { -90.0 };
+    best_pitch(prev, up, |pitch| score(r, yaw, pitch, line, w, s))
+}
+
+/// The pitch, no higher than `up`, of least `score`: coarse candidates, then fine ones round the best; near `prev`
+/// for an equal score.
+pub(super) fn best_pitch(prev: f32, up: f32, mut score: impl FnMut(f32) -> f32) -> f32 {
+    let mut cost = |pitch: f32| score(pitch) + (pitch - prev).abs() * 0.01;
+    let (mut best, mut best_cost) = (prev, f32::INFINITY);
     for p in COARSE.into_iter().chain([prev]).filter(|&p| p >= up) {
         let c = cost(p);
         if c < best_cost {

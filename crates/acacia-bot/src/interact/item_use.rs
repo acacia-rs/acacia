@@ -156,7 +156,7 @@ impl Bot {
         let point = [m[0] + click[0], m[1] + click[1], m[2] + click[2]];
         let eye = self.eye_position();
         let into = half_slab.map(|_| target);
-        if self.sight().is_some_and(|s| !s.sees_face_into(eye, against, face, point, into)) {
+        if self.sight().is_some_and(|s| !s.sees_to_place(eye, against, face, point, into)) {
             return Err(ActionError::NotVisible(format!("{face:?} of {against:?} is hidden from the eye")));
         }
         let t = Instant::now();

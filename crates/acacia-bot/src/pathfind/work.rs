@@ -14,6 +14,9 @@ pub enum Step {
     Door { pos: BlockPos, open: bool },
     /// Cross the water by boat to the move's end ([`Bot::boat_to`](crate::Bot::boat_to)).
     Boat,
+    /// Board and sail on toward the goal as chunks load, landing at the bank then best
+    /// ([`Bot::sail_toward`](crate::Bot::sail_toward)); the path is re-planned from wherever that is.
+    SailOn,
 }
 
 const MAX_STEPS: usize = 6;

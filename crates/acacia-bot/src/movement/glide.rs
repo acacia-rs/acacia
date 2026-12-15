@@ -24,6 +24,7 @@ impl Movement {
         if let Some(st) = self.physics.as_mut() {
             st.glide_boost_ticks = (i64::from(duration / 2) - elapsed as i64).max(0);
         }
+        self.history.glide_boost(tick, i64::from(duration / 2));
     }
 }
 

@@ -65,6 +65,14 @@ for every tick our position is off by more than 0.0001, so each correction is a 
   `OBS_START=x,z` on the pad (pick x ≥ 16 for ulp drift to draw corrections) while bot B logs the `MovePlayer` broadcasts of A to
   `OBSERVE_LOG`: the server's own position every tick, which a correction only shows once it is 1e-6 off. Compare
   with A's trace replayed under `RUST_LOG=acacia_bot::movement=trace` (DESIGN.md "Off-axis ulp corrections").
+  `tools/physics/watch-drill.sh [yaws] [ticks]` runs it on a fresh world; `obs-ab.sh <yaws> <ticks> "" "HYP_X=1"`
+  A/Bs settings (drill, replay, `obs_diff.py`: sent vs broadcast, teleports excluded) and keeps each run.
+- `tools/physics/bds-watch.sh start|stop|cmd` runs Linux BDS under gdb (`ptrace_scope=1`: gdb must launch it; no ASLR
+  there) with `bds_watch.py`'s non-stopping breakpoints: per-tick move-relative inputs, box-to-position, the
+  client-position feedback, write watchpoints. `WATCH_MODE=callers` histograms `sinf`/`cosf` callers.
+- `tools/physics/accept-live.sh [course|goto|all]` runs the course and `goto 500 0` for Optimal and Human seeds
+  1–3 on pool instances in parallel, one summary line each (build the examples first). Eight at once draw
+  load corrections on Human stair legs; judge corrections on an idle pool.
 - Movement and pathfind runs on testbox (`examples/course.rs`, `examples/goto.rs`, `examples/processes.rs`, `examples/confirmed.rs`, `examples/build.rs`, `examples/swarm_build.rs`, `place_probe`, `observe`, `yaw_sweep`) use a
   strict instance with the test pack off: `tools/testbox-bds.sh unpack` (with that instance's `BDS_DIR`/`BDS_PORT`;
   `pack` turns it back on), then `reset` before every run. The pack (`tools/actiontest-pack`) rebuilds a scene
@@ -85,7 +93,8 @@ for every tick our position is off by more than 0.0001, so each correction is a 
 - `tools/iter-bench.sh` times the unit-test loop (launch, compile, rest; medians): research/iteration-speed.md.
 - Their `target/` is a link to tmpfs (`tools/testbox-target.sh`): testbox's disk is two shared HDDs and was most
   of every build. Each worktree gets `work/<folder>`; a new one fills from sccache, and the least recently used
-  idle targets are dropped when tmpfs or memory runs short (rebuilt from sccache on next use).
+  idle targets are dropped when tmpfs or memory runs short (rebuilt from sccache on next use). Test builds skip
+  sccache (it refuses incremental builds) unless `SCCACHE_TESTS=1`.
 - `tools/physics/drill.sh <names>` runs scripted drills (`crates/acacia-bot/examples/drills.rs`), exact control
   sequences that isolate one variable.
 - `cargo run -p acacia-bot --example flight -- <server> <name> [rounds]` drills creative flight (crates/acacia-physics
@@ -108,7 +117,9 @@ The loop:
 2. Work out the rule from the numbers (back the server's velocity out of its positions; compare our step from the
    server's previous position, not from ours, or a stale offset looks like a per-tick error).
 3. Wrap the candidate in an env toggle (`if std::env::var_os("HYP_X").is_some() { new } else { current }`) and run
-   `tools/physics/hyp.sh "" HYP_X=1` over the regression set plus recent traces: it must fix and not regress.
+   `tools/physics/hyp.sh "" HYP_X=1` over the regression set plus recent traces: it must fix and not regress
+   (`REPLAY=<binary>`, default testbox's release replay of the worktree; `HYP_TOL=0` compares bit-exactly).
+   Test two candidate rules together too: the air speed and the jump order each fit worse alone.
 4. A rule backed by one sample gets a drill that varies its parameter (and nothing else can fire: a honey column hid
    the single block's top threshold). Replay the drill under the toggle.
 5. Make the rule unconditional, comment its evidence, list it in `crates/acacia-physics/README.md` if it departs from

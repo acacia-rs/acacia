@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use acacia_physics::BlockPos;
 
-use super::boat::{BoatSource, HEURISTIC_FLOOR};
+use super::boat::{BoatSource, HEURISTIC_FLOOR, boat_ticks_per_block};
 use super::costs;
 use super::favour::Favour;
 use super::goal::Speed;
@@ -84,15 +84,26 @@ impl SearchOpts {
     /// The heuristic's speed: macro moves sprint-jump, and change height on the way; a boat may cross water
     /// faster still (design decision 7).
     pub(crate) fn speed(&self) -> Speed {
-        let mut s = if self.macros {
-            Speed { per_block: costs::macro_ticks_per_block(self.profile), startup: costs::MACRO_STARTUP, overlap: true }
-        } else {
-            Speed::CLASSIC
-        };
+        let mut s = self.on_foot();
         if self.plans_boats() {
             s.per_block = s.per_block.min(HEURISTIC_FLOOR);
         }
         s
+    }
+
+    /// Paces a partial path's end goes on at, [on foot, afloat]: the pick ranks ends by ticks left at these, not by
+    /// the admissible [`speed`](Self::speed), or an end on foot would look as quick as one already afloat.
+    pub(crate) fn partial_paces(&self) -> [Speed; 2] {
+        let foot = self.on_foot();
+        [foot, Speed { per_block: boat_ticks_per_block(self.profile), startup: 0.0, ..foot }]
+    }
+
+    fn on_foot(&self) -> Speed {
+        if self.macros {
+            Speed { per_block: costs::macro_ticks_per_block(self.profile), startup: costs::MACRO_STARTUP, overlap: true }
+        } else {
+            Speed::CLASSIC
+        }
     }
 
     pub(crate) fn plans_boats(&self) -> bool {

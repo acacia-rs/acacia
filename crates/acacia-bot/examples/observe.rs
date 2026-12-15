@@ -1,7 +1,8 @@
 //! Server-position oracle: bot A sprint-hops (`OBS_MODE=walk`: sprint-walks; `mix`: draws diagonal keys, sprint,
 //! hops and a mid-walk turn per segment) from `OBS_START=x,z` (pad offsets,
 //! default 10.5,0.5) at random yaws while bot B logs every `MovePlayer` the server broadcasts for A to
-//! `OBSERVE_LOG`: the server's own position each tick, not just at corrections (docs/testing.md).
+//! `OBSERVE_LOG`: the server's own position each tick, not just at corrections (docs/testing.md). `OBS_FLOOR` sets the
+//! pad's top layer. `OBS_SHIFT=dx` moves the pad along x (coarser ulps). `OBS_JITTER` adds Human-like per-tick yaw (±1.5°) and pitch (±0.03°) noise.
 //! `cargo run --release -p acacia-bot --example observe -- <server> <nameA> <nameB> [yaws] [ticks]`
 mod support;
 
@@ -30,7 +31,10 @@ async fn run() -> Result<(), Error> {
     let start: Vec<f32> = std::env::var("OBS_START").unwrap_or_else(|_| "10.5,0.5".into()).split(',').map(str::parse).collect::<Result<_, _>>()?;
     let jump = std::env::var("OBS_MODE").as_deref() != Ok("walk");
     let (mut a, pad) = support::connect(&server, &name_a).await?;
-    pad.build(&mut a, &[], 5).await?;
+    let pad = pad.shifted(std::env::var("OBS_SHIFT").map_or(Ok(0), |s| s.parse())?);
+    let floor = std::env::var("OBS_FLOOR").ok();
+    let fills: Vec<support::Fill> = floor.iter().map(|b| ([support::PAD_MIN[0], -1, support::PAD_MIN[2]], [support::PAD_MAX[0], -1, support::PAD_MAX[2]], b.as_str())).collect();
+    pad.build(&mut a, &fills, 5).await?;
 
     let config = BotConfig { subscribe: PacketFilter::none().with(MovePlayer::ID), ..BotConfig::default() };
     let mut b = Bot::connect(Client::builder(&server).offline(&name_b), config).await?;
@@ -55,7 +59,7 @@ async fn run() -> Result<(), Error> {
     pad.run(&a, &format!("/tp {name_b} {x}.5 {y} {z}.5"));
     a.wait_ticks(100).await?;
     // The test server's pack builds its scene (a water pool) where a player stands 40 ticks after it joins.
-    pad.build(&mut a, &[], 20).await?;
+    pad.build(&mut a, &fills, 20).await?;
 
     let mut seed: u32 = 0x1234_5678;
     let mut next = move || {
@@ -65,6 +69,7 @@ async fn run() -> Result<(), Error> {
         seed as f32 / u32::MAX as f32
     };
     let mix = std::env::var("OBS_MODE").as_deref() == Ok("mix");
+    let jitter = std::env::var("OBS_JITTER").is_ok();
     for _ in 0..count {
         let yaw = next() * 360.0 - 180.0;
         pad.teleport(&mut a, [start[0], 0.0, start[1]], yaw).await?;
@@ -73,9 +78,10 @@ async fn run() -> Result<(), Error> {
         a.trace_mark(&format!("hop {yaw} {seg:?}"));
         let before = corrections(&a);
         for t in 0..ticks {
-            let y = yaw + seg.turn.offset(t);
+            let (dy, pitch) = if jitter { ((next() - 0.5) * 3.0, (next() - 0.5) * 0.06) } else { (0.0, 0.0) };
+            let y = yaw + seg.turn.offset(t) + dy;
             if let Some(c) = a.controls() {
-                *c = Controls { forward: 1.0, strafe: seg.strafe, sprint: seg.sprint, jump: seg.jump, yaw: y, ..Controls::default() };
+                *c = Controls { forward: 1.0, strafe: seg.strafe, sprint: seg.sprint, jump: seg.jump, yaw: y, pitch, ..Controls::default() };
             }
             a.wait_ticks(1).await?;
         }

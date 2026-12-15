@@ -86,6 +86,8 @@ pub struct PlayerState {
     pub sprinting: bool,
     /// A sprint started and was cancelled on the last tick (both StartSprinting and StopSprinting are sent).
     pub sprint_start_cancelled: bool,
+    /// Food at 6 or less: no sprint unless the player may fly (the client's own sprint rule).
+    pub hungry: bool,
     pub pressing_sprint: bool,
     pub sneaking: bool,
     pub pressing_sneak: bool,
@@ -175,6 +177,7 @@ impl PlayerState {
             pending_teleport: None,
             sprinting: false,
             sprint_start_cancelled: false,
+            hungry: false,
             pressing_sprint: false,
             sneaking: false,
             pressing_sneak: false,

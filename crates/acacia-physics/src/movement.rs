@@ -26,9 +26,14 @@ impl<W: WorldView + ?Sized> Sim<'_, W> {
     /// Runs one tick of travel; false when part of the needed world is unknown.
     pub(crate) fn simulate_movement(&self, st: &mut PlayerState) -> bool {
         let mut vel = st.vel;
-        for v in &mut vel {
-            if v.abs() < 1e-8 {
-                *v = 0.0;
+        if vel[1].abs() < 1e-8 {
+            vel[1] = 0.0;
+        }
+        // Horizontal speeds under f32 epsilon stop, keeping their sign (strict BDS gdb watch: of 40 decaying z speeds,
+        // up to 1.1915e-7 became -0.0 and from 1.2779e-7 friction went on; the leftover moved a walk start an ulp).
+        for i in [0, 2] {
+            if vel[i].abs() < f32::EPSILON {
+                vel[i] = 0.0f32.copysign(vel[i]);
             }
         }
         st.set_vel(vel);
@@ -101,9 +106,10 @@ impl<W: WorldView + ?Sized> Sim<'_, W> {
                 accel_mult = 1.0;
             }
             let accel_friction = (under.friction * accel_mult) * DEFAULT_AIR_FRICTION;
-            // Vanilla's f32 order: dividing a precomputed cube is not equivalent.
+            // BDS's f32 order, read off its move-relative speed on soul sand: the ratio cubed, then times the speed
+            // (multiplying in turn is one ulp off sprinting; dividing by a cube is further off).
             let ratio = (DEFAULT_AIR_FRICTION * DEFAULT_BLOCK_FRICTION) / accel_friction;
-            speed = ((st.movement_speed * ratio) * ratio) * ratio;
+            speed = st.movement_speed * ((ratio * ratio) * ratio);
         }
         block_friction *= idle_friction.unwrap_or(1.0);
         if st.gliding && st.effects.levitation.is_some() && !self.stop_gliding(st) {
@@ -119,12 +125,13 @@ impl<W: WorldView + ?Sized> Sim<'_, W> {
         }
 
         attempt_knockback(st);
-        move_relative(st, speed);
         let traversal = self.traversal(st);
-        // Scaffolding's climb replaces the jump outright, sprint boost included (BDS fuzz).
+        // Scaffolding's climb replaces the jump outright, sprint boost included (BDS fuzz). The jump goes before
+        // the walk impulse, as Linux BDS writes them (DESIGN.md "Off-axis ulp corrections").
         if traversal != Traversal::Scaffolding {
             self.attempt_jump(st);
         }
+        move_relative(st, speed);
         let inside = self.w.block(block_pos(st.pos));
         let scaffold_descend = apply_ascendable_movement(st, traversal);
 

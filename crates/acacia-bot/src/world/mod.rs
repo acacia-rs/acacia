@@ -4,14 +4,19 @@
 
 mod adapter;
 mod blobs;
+mod disk;
+mod find;
 mod near;
+mod scan;
 #[cfg(test)]
 mod tests;
 
 pub use adapter::PhysicsWorld;
+pub use disk::{ChunkCache, indexes};
 pub(crate) use acacia_physics::registry_world::block_physics;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
 
 use acacia_client::proto::nbt::Value;
@@ -30,17 +35,48 @@ use near::Near;
 /// (server address, dimension id) → world.
 type WorldMap = HashMap<(String, i32), Weak<World>>;
 
-/// Worlds shared by every bot connected to the same server, so each chunk is stored once.
+/// Worlds shared by every bot connected to the same server, so each chunk is stored once; with a cache root, also
+/// their persistent chunk caches ([`ChunkCache`]).
 #[derive(Clone, Default)]
-pub struct SharedWorlds(Arc<Mutex<WorldMap>>);
+pub struct SharedWorlds {
+    worlds: Arc<Mutex<WorldMap>>,
+    caches: Option<Arc<Caches>>,
+}
+
+/// Chunk caches under `root`, one directory per server and dimension, open for the process's life.
+struct Caches {
+    root: PathBuf,
+    open: Mutex<HashMap<(String, i32), Arc<ChunkCache>>>,
+}
 
 impl SharedWorlds {
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Shared worlds whose chunks are also cached on disk under `root` (see [`ChunkCache`]).
+    pub fn with_cache(root: impl Into<PathBuf>) -> Self {
+        Self { caches: Some(Arc::new(Caches { root: root.into(), open: Mutex::default() })), ..Self::default() }
+    }
+
+    /// Writes every open cache's unwritten chunks (they are also written as they accumulate, and on exit).
+    pub fn flush_caches(&self) {
+        let Some(caches) = &self.caches else { return };
+        caches.open.lock().expect("chunk caches lock poisoned").values().for_each(|c| c.flush());
+    }
+
+    fn cache(&self, (server, dim): &(String, i32), registry: &Arc<BlockRegistry>) -> Option<Arc<ChunkCache>> {
+        let caches = self.caches.as_ref()?;
+        let mut open = caches.open.lock().expect("chunk caches lock poisoned");
+        let make = || {
+            let name: String = server.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' { c } else { '_' }).collect();
+            Arc::new(ChunkCache::open(caches.root.join(name).join(dim.to_string()), registry.clone(), *dim))
+        };
+        Some(open.entry((server.clone(), *dim)).or_insert_with(make).clone())
+    }
+
     fn get_or_create(&self, key: (String, i32), make: impl FnOnce() -> Arc<World>) -> Arc<World> {
-        let mut worlds = self.0.lock().expect("shared worlds lock poisoned");
+        let mut worlds = self.worlds.lock().expect("shared worlds lock poisoned");
         if let Some(world) = worlds.get(&key).and_then(Weak::upgrade) {
             return world;
         }
@@ -57,6 +93,8 @@ pub struct WorldTracker {
     registry: Option<Arc<BlockRegistry>>,
     ids: BlockIds,
     view: Option<ChunkView>,
+    /// The view's dimension's chunk cache: chunks leaving the view are saved to it.
+    cache: Option<Arc<ChunkCache>>,
     blobs: Blobs,
     /// Packets to send on the tracker's behalf (sub-chunk requests).
     pub(crate) outgoing: Vec<SubchunkRequest>,
@@ -79,13 +117,30 @@ impl WorldTracker {
     ];
 
     pub fn new(server: String, shared: SharedWorlds) -> Self {
-        Self { server, shared, registry: None, ids: BlockIds::Runtime, view: None, blobs: Blobs::default(), outgoing: Vec::new(), rejected: Vec::new(), near: None }
+        Self { server, shared, registry: None, ids: BlockIds::Runtime, view: None, cache: None, blobs: Blobs::default(), outgoing: Vec::new(), rejected: Vec::new(), near: None }
+    }
+
+    /// The current dimension's chunk cache, if the shared worlds keep one.
+    pub fn cache(&self) -> Option<&Arc<ChunkCache>> {
+        self.cache.as_ref()
+    }
+
+    /// Saves the view's chunks outside the `radius` chunks round `centre` (all of them for `None`) to the cache.
+    fn save_leaving(&self, around: Option<((i32, i32), i32)>) {
+        let (Some(view), Some(cache)) = (&self.view, &self.cache) else { return };
+        let leaving = |&(x, z): &(i32, i32)| around.is_none_or(|((cx, cz), r)| (x - cx).abs() > r || (z - cz).abs() > r);
+        for (x, z) in view.positions().filter(leaving) {
+            if let Some(c) = view.chunk(x, z) {
+                cache.save(&c.read());
+            }
+        }
     }
 
     /// Idle bots: requests nothing (crate::subchunks does, like vanilla) and decodes only the columns
     /// around the player, as last given to [`WorldTracker::follow`] (near.rs).
-    pub(crate) fn nearby(self) -> Self {
-        Self { near: Some(Near::default()), blobs: Blobs::remembering(near::RECENT_BLOBS), ..self }
+    pub(crate) fn nearby(mut self) -> Self {
+        (self.near, self.blobs) = (Some(Near::default()), Blobs::remembering(near::RECENT_BLOBS));
+        self
     }
 
     /// Nearby mode: centres the kept columns on the player's feet, dropping those left behind.
@@ -93,6 +148,8 @@ impl WorldTracker {
         let (cx, cz) = ((x.floor() as i32) >> 4, (z.floor() as i32) >> 4);
         let Some(near) = &mut self.near else { return };
         if near.recenter(cx, cz) {
+            self.save_leaving(Some(((cx, cz), near::RADIUS)));
+            let near = self.near.as_mut().expect("nearby mode");
             if let Some(view) = &mut self.view {
                 view.retain_within(cx, cz, near::RADIUS);
             }
@@ -187,9 +244,11 @@ impl WorldTracker {
             }
             NetworkChunkPublisherUpdate::ID => {
                 let p: NetworkChunkPublisherUpdate = packet.decode()?;
+                // +1 so chunks at the edge of the publisher radius are not dropped and re-sent.
+                let (centre, radius) = ((p.coordinates.x >> 4, p.coordinates.z >> 4), (p.radius as i32 >> 4) + 1);
+                self.save_leaving(Some((centre, radius)));
                 if let Some(view) = &mut self.view {
-                    // +1 so chunks at the edge of the publisher radius are not dropped and re-sent.
-                    view.retain_within(p.coordinates.x >> 4, p.coordinates.z >> 4, (p.radius as i32 >> 4) + 1);
+                    view.retain_within(centre.0, centre.1, radius);
                 }
             }
             _ => {}
@@ -205,8 +264,10 @@ impl WorldTracker {
 
     fn enter_dimension(&mut self, dimension: i32) {
         let Some(registry) = &self.registry else { return };
-        let (registry, ids) = (registry.clone(), self.ids);
-        let world = self.shared.get_or_create((self.server.clone(), dimension), || World::new(registry, dimension, ids));
+        self.save_leaving(None);
+        let (registry, ids, key) = (registry.clone(), self.ids, (self.server.clone(), dimension));
+        self.cache = self.shared.cache(&key, &registry);
+        let world = self.shared.get_or_create(key, || World::new(registry, dimension, ids));
         self.view = Some(ChunkView::new(world));
         self.blobs.clear();
         if let Some(near) = &mut self.near {
@@ -266,6 +327,12 @@ impl WorldTracker {
                 note_rejected(&mut self.rejected, LevelChunk::ID, (c.x, None, c.z), inserted);
             }
         }
+    }
+}
+
+impl Drop for WorldTracker {
+    fn drop(&mut self) {
+        self.save_leaving(None);
     }
 }
 

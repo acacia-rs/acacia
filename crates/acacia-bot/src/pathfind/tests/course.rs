@@ -1,4 +1,4 @@
-//! The parkour section of `examples/course.rs` in the headless simulation: its legs (gap3 to sprint40) run in
+//! The parkour sections of `examples/course.rs` in the headless simulation: their legs (gap3 to sprint40) run in
 //! order from the exit of the classic section, as the example runs them on a server. ~80 s in release, so
 //! ignored by default: `cargo test --release -p acacia-bot --lib tests::course -- --ignored --nocapture`.
 
@@ -24,12 +24,26 @@ fn at(p: BlockPos) -> BlockPos {
     [O[0] + p[0], O[1] + p[1], O[2] + p[2]]
 }
 
-/// The parkour section, with the end of the classic lane leading into it.
+/// The parkour legs: those past the classic section.
+fn parkour() -> impl Iterator<Item = &'static legs::Leg> {
+    legs::LEGS.iter().filter(|l| l.section() > 0)
+}
+
+/// The parkour sections, with the end of the classic lane leading into them; built in order, as the example does.
 fn course() -> Grid {
-    let g = Grid::new();
+    let g = Grid::sized(6);
     g.fill(at([40, -4, -1]), at([EXIT_X, -1, 1]), "stone").fill(at([40, 0, -2]), at([EXIT_X, 5, -2]), "glass").fill(at([40, 0, 2]), at([EXIT_X, 5, 2]), "glass");
-    for (a, b, block) in legs::lane(true).into_iter().chain(legs::LEGS.iter().filter(|l| l.far()).flat_map(|l| l.build.iter().copied())) {
-        g.fill(at(a), at(b), block);
+    for section in 1..=2 {
+        let built = legs::LEGS.iter().filter(|l| l.section() == section).flat_map(|l| l.build.iter().copied());
+        for (a, b, block) in legs::lane(section).into_iter().chain(built) {
+            let (name, props) = match block {
+                "{slab}" => ("smooth_stone_slab", "minecraft:vertical_half=bottom"),
+                "{ladder_w}" => ("ladder", "facing_direction=4"),
+                "{slime}" => ("slime", ""),
+                b => (b, ""),
+            };
+            g.fill_state(at(a), at(b), name, props);
+        }
     }
     g
 }
@@ -44,7 +58,7 @@ fn course_plans_complete_when_pressed_for_time() {
     for profile in PROFILES {
         let opts = SearchOpts { profile, budget: Duration::from_secs(1), ..SearchOpts::default() };
         let mut from = at([EXIT_X, 0, 0]);
-        for leg in legs::LEGS.iter().filter(|l| l.far()) {
+        for leg in parkour() {
             let goal = Goal::Block(at(leg.goal));
             let path = plan(&g, &standing([from[0] as f32 + 0.5, from[1] as f32, from[2] as f32 + 0.5]), &goal, &opts);
             if !path.complete {
@@ -70,7 +84,7 @@ fn parkour_course_legs() {
         for &seed in seeds(profile) {
             let [x, y, z] = at([EXIT_X, 0, 0]);
             let mut m = standing([x as f32 + 0.5, y as f32, z as f32 + 0.5]);
-            for leg in legs::LEGS.iter().filter(|l| l.far()) {
+            for leg in parkour() {
                 let goal = Goal::Block(at(leg.goal));
                 let path = plan(&g, &m, &goal, &opts);
                 assert!(path.complete, "{profile:?} seed {seed} {}: no plan", leg.name);

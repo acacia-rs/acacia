@@ -1,6 +1,7 @@
 use acacia_client::proto::packets::PlayerAuthInput;
 use acacia_client::proto::types::Vec3f;
 
+use super::adrift::Adrift;
 use super::exit::Mount;
 use super::input::{apply_dismount, apply_seat, Seat};
 use super::keys::{keys, report_keys};
@@ -36,7 +37,12 @@ impl Bot {
             return false;
         }
         let Some(seat) = Seat::of(&self.state) else {
-            (self.ride.horse, self.ride.boat) = (None, None);
+            if let Some(b) = self.ride.boat.take()
+                && let Some(id) = b.runtime_id
+            {
+                self.ride.adrift = Some(Adrift::new(id, b.st));
+            }
+            self.ride.horse = None;
             if let Some(idle) = self.ride.idle.take() {
                 let eye = self.state.player.eye_position();
                 let feet = self.ride.leaving_feet.take().unwrap_or([eye.x, eye.y - EYE_HEIGHT, eye.z]);

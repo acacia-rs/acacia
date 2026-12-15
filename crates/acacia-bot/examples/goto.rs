@@ -4,8 +4,9 @@
 //! With `dy` the goal is that exact block; without it any y at that x/z.
 //! `BEDROCK_PROXY=host:port:user:pass` as in the other examples; `BEDROCK_DIG` / `BEDROCK_BRIDGE`
 //! let the path dig and place scaffold blocks; `BEDROCK_PROFILE=human` and `BEDROCK_SEED=<n>` pick the movement
-//! profile and aim seed; `BEDROCK_CMDS` runs commands first. Ends with the segment joins and the slowest
-//! horizontal speed near each.
+//! profile and aim seed; `BEDROCK_CMDS` runs commands first; `BEDROCK_RECORD=<file>` records a trace;
+//! `BEDROCK_CHUNK_CACHE=<dir>` keeps a persistent chunk cache there and plans through it. Ends with the segment
+//! joins and the slowest horizontal speed near each.
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,6 +15,7 @@ use acacia_bot::client::{Client, Socks5Proxy};
 use acacia_bot::pathfind::{Goal, GotoOpts, MovementProfile, NavStatus, Navigator};
 use acacia_bot::proto::types::Vec3f;
 use acacia_bot::state::Trackers;
+use acacia_bot::world::SharedWorlds;
 use acacia_bot::{Bot, BotConfig};
 use acacia_world::BlockAccess;
 
@@ -45,7 +47,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         None => builder.offline(&name),
     };
-    let config = BotConfig { physics: true, trackers: Trackers { entities: true, ..Trackers::default() }, ..BotConfig::default() };
+    let record = std::env::var_os("BEDROCK_RECORD").map(Into::into);
+    let shared_worlds = std::env::var_os("BEDROCK_CHUNK_CACHE").map_or_else(SharedWorlds::new, SharedWorlds::with_cache);
+    let trackers = Trackers { entities: true, ..Trackers::default() };
+    let config = BotConfig { physics: true, record, trackers, shared_worlds, ..BotConfig::default() };
     let mut bot = Bot::connect(builder, config).await?;
     println!("spawned as {}", bot.client().display_name());
 

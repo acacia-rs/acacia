@@ -34,7 +34,8 @@ pub const PAD_MAX: [i32; 3] = [24, 10, 12];
 /// waits for movement to start and clears mobs (their hits look like physics mismatches).
 pub async fn connect(server: &str, name: &str) -> Result<(Bot, Pad), Error> {
     let record = std::env::var_os("BEDROCK_RECORD").map(Into::into);
-    connect_with(server, name, record, SharedWorlds::new()).await
+    let worlds = std::env::var_os("BEDROCK_CHUNK_CACHE").map_or_else(SharedWorlds::new, SharedWorlds::with_cache);
+    connect_with(server, name, record, worlds).await
 }
 
 /// [`connect`] recording to `record`, sharing terrain with other bots through `worlds`.

@@ -55,6 +55,9 @@ impl Shift for Solved {
     fn shift(&mut self, d: BlockPos) {
         self.ctl.shift(d);
         self.end.shift(d);
+        if let Some(f) = &mut self.far {
+            f.shift(d);
+        }
     }
 }
 

@@ -26,7 +26,7 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
             }
             (ticks, least) = (ticks.max(b.ticks()), least.min(self.margin(&b.last(), a.ctl.target)));
         }
-        Some(Solved { ctl: a.ctl, ticks, margin: least, end: a.end })
+        Some(Solved { ctl: a.ctl, ticks, margin: least, end: a.end.st, far: None })
     }
 }
 

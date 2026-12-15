@@ -5,6 +5,7 @@ use acacia_physics::BlockPos;
 
 use super::boat::BoatOpts;
 use super::follow::Sense;
+use super::goal::Goal;
 use super::profile::MovementProfile;
 use super::maneuver;
 use super::moves::MoveKind;
@@ -20,12 +21,13 @@ const EDGE_TICKS: u32 = 30;
 /// Ticks for a pillar jump to clear the cell.
 const RISE_TICKS: u32 = 12;
 
-pub(super) async fn perform(bot: &mut Bot, node: &PathNode, scaffold: &[String], profile: MovementProfile) -> Result<(), ActionError> {
+pub(super) async fn perform(bot: &mut Bot, node: &PathNode, goal: &Goal, scaffold: &[String], profile: MovementProfile) -> Result<(), ActionError> {
     bot.stop_pathing();
     for step in node.work.steps() {
         match step {
             // Boxed: `boat_to` walks with a nested goto, which comes back here.
             Step::Boat => Box::pin(bot.boat_to(node.pos, BoatOpts { profile, ..BoatOpts::default() })).await?,
+            Step::SailOn => Box::pin(bot.sail_toward(node.pos, goal, BoatOpts { profile, ..BoatOpts::default() })).await?,
             Step::Break(pos) => dig(bot, pos).await?,
             Step::Door { pos, open } => door(bot, pos, open).await?,
             Step::Place { against, face } => {

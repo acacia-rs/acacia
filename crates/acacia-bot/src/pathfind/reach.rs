@@ -70,7 +70,7 @@ impl Reach {
 
 /// A search's reaches by start speed and flags (rest nodes all share one).
 #[derive(Default)]
-pub(crate) struct Reaches(HashMap<(i16, i16, i16, u8), Reach>);
+pub(crate) struct Reaches(HashMap<(i16, i16, i16, u16), Reach>);
 
 impl Reaches {
     pub fn get(&mut self, mom: &Momentum, base: &PlayerState) -> &Reach {

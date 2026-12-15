@@ -100,18 +100,20 @@ pub(super) struct Frontier<'s> {
     best_score: [f32; 7],
     goal: &'s Goal,
     speed: Speed,
+    /// [`SearchOpts::partial_paces`](super::SearchOpts::partial_paces).
+    paces: [Speed; 2],
     favour: Option<&'s Favour>,
     hazards: Option<&'s Hazards>,
 }
 
 impl<'s> Frontier<'s> {
-    pub fn new(start: Rec, goal: &'s Goal, speed: Speed, favour: Option<&'s Favour>, hazards: Option<&'s Hazards>) -> Self {
+    pub fn new(start: Rec, goal: &'s Goal, (speed, paces): (Speed, [Speed; 2]), favour: Option<&'s Favour>, hazards: Option<&'s Hazards>) -> Self {
         let mut index = KeyMap::default();
         index.insert(start.key, 0);
-        let h = goal.estimate(start.key.pos, speed, start.key.entry == Entry::Rest);
+        let h = goal.estimate(start.key.pos, paces[0], start.key.entry == Entry::Rest);
         let (open, recs) = (BinaryHeap::from([Open { f: 0.0, g: 0.0, index: 0, lazy: NONE }]), vec![start]);
         let (works, macs, lazies, shorts) = Default::default();
-        Self { recs, index, open, works, macs, lazies, shorts, best: [0; 7], best_score: [h; 7], goal, speed, favour, hazards }
+        Self { recs, index, open, works, macs, lazies, shorts, best: [0; 7], best_score: [h; 7], goal, speed, paces, favour, hazards }
     }
 
     /// The next node to expand or leap to solve, skipping those a cheaper path made stale.
@@ -183,8 +185,9 @@ impl<'s> Frontier<'s> {
         self.recs[j as usize] = next;
         let h = self.goal.estimate(e.pos, self.speed, e.entry == Entry::Rest);
         self.open.push(Open { f: g + h, g, index: j, lazy: NONE });
+        let left = self.goal.estimate(e.pos, self.paces[usize::from(e.entry == Entry::Afloat)], e.entry == Entry::Rest);
         for (k, c) in COEFFICIENTS.iter().enumerate() {
-            let score = h + g / c;
+            let score = left + g / c;
             if self.best_score[k] - score > MIN_IMPROVEMENT {
                 (self.best[k], self.best_score[k]) = (j, score);
             }

@@ -52,7 +52,7 @@ impl BoatState {
     /// BDS moves the box and never rebuilds it, and x and z are its centre, which drifts an ulp from a box built
     /// around them (live 2026-10-28: 103 of 118 corrections, against 50 for `pos += move`). A `pos` set elsewhere
     /// rebuilds it.
-    fn bounding_box(&self) -> Aabb {
+    pub fn bounding_box(&self) -> Aabb {
         let [x, y, z] = self.pos;
         let bottom = y - HEIGHT_OFFSET;
         let [x0, x1, z0, z1] = match self.faces {

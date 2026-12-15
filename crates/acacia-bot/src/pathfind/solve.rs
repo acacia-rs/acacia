@@ -5,9 +5,11 @@
 use acacia_physics::{BlockPos, PlayerState, WorldView};
 
 use super::control::{Controller, centre};
-use super::leap::{JumpAt, LeapCtl};
+use super::leap::{JumpAt, LeapCtl, Neo};
 use super::profile::{Aim, MovementProfile};
 use super::rollout::{self, Body};
+use super::shape::{NEO_EARLY, NEO_VIAS};
+pub(crate) use super::shape::{STRAIGHT, Shape};
 use crate::movement::{Controls, Rollout};
 
 /// Backstop for a rollout; every controller gives up long before.
@@ -22,22 +24,10 @@ const MAX_SAFE_FALL: f32 = 3.0;
 const JUMP_RISE: f32 = 1.25;
 /// Most a fall of under 5 blocks drops in one tick: the landing tick's drop is not counted as fallen.
 const LAST_TICK_FALL: f32 = 0.8;
+/// Least gain (blocks along the leap) for which the farthest landing is offered besides the fastest.
+const FAR_GAIN: f32 = 0.15;
 /// Seed of the planned aim's jitter stream.
 pub(crate) const AIM_SEED: u64 = 0x5eed;
-
-/// Which leaps a solve tries.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Shape {
-    /// Takeoff yaws (degrees off the target line).
-    pub yaws: &'static [f32],
-    pub air_aim: bool,
-    /// Also try running off the edge without a jump.
-    pub drop: bool,
-}
-
-pub(crate) const STRAIGHT: Shape = Shape { yaws: &[0.0], air_aim: false, drop: false };
-/// Off-line takeoff yaws and steering in the air, for leaps that miss straight (diagonals).
-pub(crate) const WIDE: Shape = Shape { yaws: &[0.0, 11.25, -11.25, 22.5, -22.5], air_aim: true, drop: false };
 
 /// Why a solve found no leap: every jump fell short (so farther targets on the line will too), or not.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +46,8 @@ pub(crate) struct Solved {
     pub margin: f32,
     /// Where the nominal run ends.
     pub end: PlayerState,
+    /// A slower leap landing farther along ([`Shape::far`]).
+    pub far: Option<Box<Solved>>,
 }
 
 pub(crate) struct Solver<'a, W: WorldView + ?Sized> {
@@ -87,7 +79,7 @@ pub(super) struct Attempt {
     pub ctl: LeapCtl,
     pub takeoff: Option<u16>,
     pub bodies: Vec<Body>,
-    pub end: PlayerState,
+    pub end: Rollout,
     pub clean: bool,
 }
 
@@ -120,25 +112,25 @@ impl<'a, W: WorldView + ?Sized> Solver<'a, W> {
 
 impl<W: WorldView + ?Sized> Solver<'_, W> {
     /// Runs `ctl` from `start` (until it ends itself): its bodies, end state, and whether it finished cleanly.
-    pub fn run(&mut self, start: &Rollout, ctl: &mut impl Controller, wet: bool) -> (Vec<Body>, PlayerState, bool) {
+    pub fn run(&mut self, start: &Rollout, ctl: &mut impl Controller, wet: bool) -> (Vec<Body>, Rollout, bool) {
         let mut r = start.clone();
         let trace = rollout::run(&mut r, ctl, self.held, ROLLOUT_CAP, self.w);
         (self.rollouts, self.ticks) = (self.rollouts + 1, self.ticks + u64::from(trace.ticks));
         let clean = trace.landed && self.clean(&trace.bodies, wet);
-        (trace.bodies, r.st, clean)
+        (trace.bodies, r, clean)
     }
 
     pub(super) fn attempt(&mut self, start: &Rollout, ctl: LeapCtl) -> Attempt {
         let mut running = ctl;
-        let (bodies, end, clean) = self.run(start, &mut running, ctl.wet);
+        // A caught ladder or vine ends the fall like water.
+        let (bodies, end, clean) = self.run(start, &mut running, ctl.wet || ctl.climb);
         Attempt { ctl, takeoff: running.takeoff(), bodies, end, clean }
     }
 
-    /// No wall bump on the ground or rising, no ceiling, no hard fall into a dry landing, nothing avoided touched.
-    fn clean(&self, bodies: &[Body], wet: bool) -> bool {
-        bodies.iter().all(|b| {
-            !(b.h_collision && (b.on_ground || b.vel[1] >= 0.0)) && !b.bonk && (wet || b.fall <= MAX_SAFE_FALL) && !self.touches(b)
-        })
+    /// No wall bump on the ground or rising, no hard fall into a dry landing, nothing avoided touched. A ceiling
+    /// bump is fine: a head-hitter lands sooner, as predicted.
+    pub(super) fn clean(&self, bodies: &[Body], wet: bool) -> bool {
+        bodies.iter().all(|b| !(b.h_collision && (b.on_ground || b.vel[1] >= 0.0)) && (wet || b.fall <= MAX_SAFE_FALL) && !self.touches(b))
     }
 
     /// Distance from the landing feet `b` to the nearest side of `target`'s cell with no safe cell beyond it.
@@ -161,8 +153,9 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
     pub fn solve(&mut self, start: &Rollout, target: BlockPos, feet: f32, wet: bool, shape: Shape) -> Result<Solved, Miss> {
         let (mut best, mut short): (Option<Solved>, bool) = (None, true);
         let mut settle = |this: &mut Self, a: Attempt| match this.land(start, a) {
-            Ok(a) => {
+            Ok(mut a) => {
                 short = false;
+                a.ctl = a.ctl.anchored(&a.bodies, a.takeoff);
                 this.judge(start, a)
             }
             Err(s) => {
@@ -170,11 +163,34 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
                 None
             }
         };
-        let jumps = wet || !falls_too_far(start, feet);
-        for &yaw in shape.yaws {
+        let jumps = wet || shape.climb || !falls_too_far(start, feet);
+        let ([tx, tz], [sx, _, sz]) = (centre(target), start.st.pos);
+        let len = (tx - sx).hypot(tz - sz).max(1e-3);
+        let along = |s: &Solved| ((s.end.pos[0] - sx) * (tx - sx) + (s.end.pos[2] - sz) * (tz - sz)) / len;
+        let mut far: Option<(f32, Solved)> = None;
+        let variants: Vec<(f32, Option<Neo>)> = match shape.neo {
+            Some(n) => NEO_VIAS.iter().map(|&(ahead, lean, out, past)| (0.0, Some(Neo { ahead, lean, out, past, ..n }))).collect(),
+            None => shape.yaws.iter().map(|&y| (y, None)).collect(),
+        };
+        for (yaw, neo) in variants {
             let mut ctl = LeapCtl::new(target, feet, JumpAt::Never, None, Aim::new(self.profile, AIM_SEED));
-            (ctl.wet, ctl.yaw_off, ctl.air_aim) = (wet, yaw, shape.air_aim);
-            // The air time barely depends on the takeoff, so the earliest takeoff that lands is the fastest.
+            (ctl.wet, ctl.climb, ctl.yaw_off, ctl.air_aim, ctl.neo, ctl.overhang) = (wet, shape.climb, yaw, shape.air_aim, neo, shape.far);
+            if neo.is_some() {
+                // Only takeoffs at the wall clear its corner (`tests::neos`); earlier ones leave a Human's late jump room.
+                ctl.jump = JumpAt::Edge;
+                let a = self.attempt(start, ctl);
+                let Some(edge) = a.takeoff else { continue };
+                keep_faster(&mut best, settle(self, a));
+                for k in (edge.saturating_sub(NEO_EARLY)..edge).rev() {
+                    let mut c = ctl;
+                    c.jump = JumpAt::Tick(k as u8);
+                    let a = self.attempt(start, c);
+                    keep_faster(&mut best, settle(self, a));
+                }
+                continue;
+            }
+            // The air time barely depends on the takeoff, so the earliest takeoff that lands is the fastest. The
+            // later ones that land go on to the farthest ([`Shape::far`]).
             let (mut jumped, mut last) = (None, None);
             let reaching = if jumps { self.first_reaching(start, ctl) } else { None };
             let (first, mut known) = reaching.unwrap_or((MAX_TAKEOFF + 1, None));
@@ -187,9 +203,14 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
                 if last.replace(takeoff) == Some(takeoff) {
                     continue;
                 }
-                jumped = settle(self, a);
-                if jumped.is_some() {
-                    break;
+                let Some(s) = settle(self, a) else { continue };
+                if jumped.is_none() {
+                    jumped = Some(s);
+                    if !shape.far {
+                        break;
+                    }
+                } else if far.as_ref().is_none_or(|(d, _)| along(&s) > *d) {
+                    far = Some((along(&s), s));
                 }
             }
             let dropped = if shape.drop {
@@ -198,10 +219,12 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
             } else {
                 None
             };
-            for s in [jumped, dropped].into_iter().flatten() {
-                if best.as_ref().is_none_or(|b| (s.ticks, -s.margin) < (b.ticks, -b.margin)) {
-                    best = Some(s);
-                }
+            keep_faster(&mut best, jumped);
+            keep_faster(&mut best, dropped);
+        }
+        if let (Some(b), Some((d, f))) = (&mut best, far) {
+            if d >= along(b) + FAR_GAIN {
+                b.far = Some(Box::new(f));
             }
         }
         best.ok_or(if short { Miss::Short } else { Miss::Other })
@@ -221,57 +244,14 @@ impl<W: WorldView + ?Sized> Solver<'_, W> {
         let a = self.attempt(start, ctl);
         if a.clean { self.judge(start, a) } else { None }
     }
-    /// The earliest takeoff tick whose jump is not short of the target, `None` if even the jump at the edge
-    /// is. A later takeoff has more run-up nearer the gap, so it flies farther: bisection finds it.
-    /// Also returns that takeoff's attempt when the bisection ran it.
-    pub(super) fn first_reaching(&mut self, start: &Rollout, ctl: LeapCtl) -> Option<(u8, Option<Attempt>)> {
-        let reaches = |this: &mut Self, jump: JumpAt| {
-            let mut c = ctl;
-            c.jump = jump;
-            let a = this.attempt(start, c);
-            let reached = a.clean || !short(start, &a);
-            (a, reached)
-        };
-        let (edge, reached) = reaches(self, JumpAt::Edge);
-        // No edge ahead (a wall or a long run-up): try every takeoff.
-        let Some(edge) = edge.takeoff else { return Some((0, None)) };
-        if !reached {
-            return None;
-        }
-        let (mut lo, mut hi, mut at_hi) = (0, edge.min(u16::from(MAX_TAKEOFF)) as u8, None);
-        while lo < hi {
-            let mid = (lo + hi) / 2;
-            match reaches(self, JumpAt::Tick(mid)) {
-                (a, false) if a.takeoff.is_some() => lo = mid + 1,
-                (a, _) => (hi, at_hi) = (mid, Some(a)),
-            }
-        }
-        Some((lo, at_hi))
-    }
+}
 
-    /// `a` if it landed, else the coast that lands it when it went long (binary search: a later coast
-    /// flies farther). `Err(true)`: it fell short.
-    pub(super) fn land(&mut self, start: &Rollout, a: Attempt) -> Result<Attempt, bool> {
-        if a.clean {
-            return Ok(a);
+/// Replaces `best` with `s` if it lands sooner, or as soon with more margin.
+fn keep_faster(best: &mut Option<Solved>, s: Option<Solved>) {
+    if let Some(s) = s {
+        if best.as_ref().is_none_or(|b| (s.ticks, -s.margin) < (b.ticks, -b.margin)) {
+            *best = Some(s);
         }
-        let ctl = a.ctl;
-        let short = |b: &Attempt| short(start, b);
-        if short(&a) {
-            return Err(true);
-        }
-        let (mut lo, mut hi) = (0, i32::from(MAX_COAST));
-        while lo <= hi {
-            let mid = (lo + hi) / 2;
-            let mut c = ctl;
-            c.coast = Some(mid as u8);
-            let b = self.attempt(start, c);
-            if b.clean {
-                return Ok(b);
-            }
-            if short(&b) { lo = mid + 1 } else { hi = mid - 1 }
-        }
-        Err(false)
     }
 }
 
@@ -283,16 +263,3 @@ fn falls_too_far(start: &Rollout, feet: f32) -> bool {
     e.levitation.is_none() && !e.slow_falling && start.st.pos[1] - feet + JUMP_RISE - LAST_TICK_FALL > MAX_SAFE_FALL
 }
 
-/// The attempt came down over half a block short of its target's centre, along the line from `start`.
-fn short(start: &Rollout, a: &Attempt) -> bool {
-    let from = [start.st.pos[0], start.st.pos[2]];
-    let end = a.last();
-    along(from, a.ctl.target, [end.pos[0], end.pos[2]]) < along(from, a.ctl.target, centre(a.ctl.target)) - 0.5
-}
-
-/// How far along the line from `from` to `target`'s centre `at` lies (blocks).
-fn along(from: [f32; 2], target: BlockPos, at: [f32; 2]) -> f32 {
-    let [tx, tz] = centre(target);
-    let (sx, sz) = (tx - from[0], tz - from[1]);
-    ((at[0] - from[0]) * sx + (at[1] - from[1]) * sz) / sx.hypot(sz).max(1e-3)
-}

@@ -68,11 +68,11 @@ pub fn search_cached<B: Blocks>(t: &Terrain<B>, live: &PlayerState, goal: &Goal,
     let entry = match live.on_ground {
         false => Entry::Air,
         true if live.vel[0].hypot(live.vel[2]) < AT_REST => Entry::Rest,
-        true => run_entry(live.vel),
+        true => run_entry(live.vel, live.pos, start),
     };
     let start = NodeKey { entry, ..NodeKey::rest(start) };
     let speed = opts.speed();
-    let mut front = Frontier::new(Rec::start(start, spot, Momentum::snap(live, start.pos)), goal, speed, opts.favour.as_deref(), opts.hazards.as_deref());
+    let mut front = Frontier::new(Rec::start(start, spot, Momentum::snap(live, start.pos)), goal, (speed, opts.partial_paces()), opts.favour.as_deref(), opts.hazards.as_deref());
     let mut edges: Vec<Edge> = Vec::with_capacity(32);
     let (mut visited, mut leaps) = (0, 0usize);
     let macros = opts.macros.then(|| Macros {
@@ -102,9 +102,11 @@ pub fn search_cached<B: Blocks>(t: &Terrain<B>, live: &PlayerState, goal: &Goal,
                 let (Some(m), r) = (&ctx.macros, front.recs[l.parent as usize]) else { continue };
                 // From the search's start, the bot's real facing (it may face away); other nodes face their leap.
                 match macros::leap(t, r.key.pos, &r.mom, l.cand, l.parent == 0, m) {
-                    Ok(e) => {
-                        debug_assert!(e.cost >= l.floor - 1e-3, "leap {:?} -> {:?} cost {} under its floor {}", r.key.pos, e.pos, e.cost, l.floor);
-                        front.relax(l.parent, &e)
+                    Ok(es) => {
+                        for e in es {
+                            debug_assert!(e.cost >= l.floor - 1e-3, "leap {:?} -> {:?} cost {} under its floor {}", r.key.pos, e.pos, e.cost, l.floor);
+                            front.relax(l.parent, &e);
+                        }
                     }
                     Err(Miss::Short) => front.fell_short(&l),
                     Err(Miss::Other) => {}
@@ -148,7 +150,7 @@ pub fn search_cached<B: Blocks>(t: &Terrain<B>, live: &PlayerState, goal: &Goal,
     // Back off a dead end to the last node on the way that still leads somewhere.
     while pick != 0 {
         let r = front.recs[pick as usize];
-        if has_exit(t, r.key.pos, r.spot, opts, r.placed) {
+        if r.key.entry == Entry::Afloat || has_exit(t, r.key.pos, r.spot, opts, r.placed) {
             break;
         }
         pick = r.parent;

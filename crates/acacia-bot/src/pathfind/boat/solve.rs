@@ -75,6 +75,11 @@ impl<V: WorldView + ?Sized> Course<'_, '_, V> {
     pub fn arrived(&self, st: &BoatState, world: &V) -> bool {
         self.stop.is_some_and(|a| dist([st.pos[0], st.pos[2]], self.line.end()) < REST_REACH && a.rests_for(st, world))
     }
+
+    /// Stopping the boat where it is would be arriving.
+    fn lands_here(&self, st: &BoatState, world: &V) -> bool {
+        self.stop.is_some_and(|a| dist([st.pos[0], st.pos[2]], self.line.end()) < REST_REACH && a.lands_from(st, world))
+    }
 }
 
 /// The bow's direction in radians, as `atan2(x, z)` of where it points.
@@ -94,7 +99,7 @@ pub(crate) fn forward_speed(st: &BoatState) -> f32 {
 
 /// Pure pursuit with an approach: steer for the point `look` blocks ahead; near the stop, hold the speed under a
 /// ramp down to it (S over the ramp, W under it).
-pub(crate) fn policy<V: WorldView + ?Sized>(st: &BoatState, seg: &mut usize, look: f32, course: &Course<'_, '_, V>) -> Keys {
+pub(crate) fn policy<V: WorldView + ?Sized>(st: &BoatState, seg: &mut usize, look: f32, course: &Course<'_, '_, V>, world: &V) -> Keys {
     let p = [st.pos[0], st.pos[2]];
     let place = course.line.locate(p, *seg, WINDOW);
     *seg = place.seg;
@@ -112,7 +117,8 @@ pub(crate) fn policy<V: WorldView + ?Sized>(st: &BoatState, seg: &mut usize, loo
             return if -v > ramp { NONE } else if stern.abs() < STRAIGHT { S } else { [stern.signum(), -1.0] };
         }
         return match e {
-            _ if to_end < ARRIVED => if v > STOPPED { S } else { NONE },
+            // The stop lies against its bank: aiming for the point itself, the boat bumped the bank and slid along it.
+            _ if to_end < ARRIVED || course.lands_here(st, world) => if v > STOPPED { S } else { NONE },
             _ if v > ramp + RAMP_SLACK => S,
             e if e.abs() > PIVOT / 2.0 => [e.signum(), 0.0],
             _ if v >= ramp => NONE,
@@ -163,7 +169,7 @@ impl Driver {
         Self { plan, follow, lag, keys: plan.held, next: follow, due: None }
     }
 
-    fn keys<V: WorldView + ?Sized>(&mut self, t: u32, b: &BoatState, seg: &mut usize, course: &Course<'_, '_, V>) -> Keys {
+    fn keys<V: WorldView + ?Sized>(&mut self, t: u32, b: &BoatState, seg: &mut usize, course: &Course<'_, '_, V>, world: &V) -> Keys {
         let p = self.plan;
         if t < p.prefix {
             return p.held;
@@ -175,7 +181,7 @@ impl Driver {
         if t == self.next && self.due.is_none() {
             // A follow plan's own first choice is the candidate, pressed once the prefix is over.
             let lag = if p.first.is_none() && t == self.follow { 0 } else { self.lag };
-            self.due = Some((t + lag, policy(b, seg, p.look, course)));
+            self.due = Some((t + lag, policy(b, seg, p.look, course, world)));
         }
         if let Some((_, keys)) = self.due.filter(|&(at, _)| t >= at) {
             (self.keys, self.due, self.next) = (keys, None, t + hold_for(keys, p.holds));
@@ -193,7 +199,7 @@ pub(crate) fn score<V: WorldView + ?Sized>(st: &BoatState, seg: usize, plan: Pla
     let contact = if course.grid.clear(st.pos[0], st.pos[2], CONTACT_PAD) { CONTACT_PAD } else { 0.0 };
     let mut driver = Driver::new(plan, course.lag);
     for t in 0..ROLLOUT_TICKS {
-        let keys = driver.keys(t, &b, &mut seg, course);
+        let keys = driver.keys(t, &b, &mut seg, course, world);
         if t == plan.prefix {
             chosen = Some(keys);
         }

@@ -93,6 +93,9 @@ pub(crate) fn offset(p: BlockPos, dx: i32, dy: i32, dz: i32) -> BlockPos {
 }
 
 pub(crate) fn successors<B: Blocks>(t: &Terrain<B>, p: BlockPos, from: Spot, at: (Entry, &Momentum), ctx: &Ctx, out: &mut Vec<Edge>) {
+    if at.0 == Entry::Afloat {
+        return;
+    }
     let first = out.len();
     expand(t, p, from, at, ctx, out);
     if let Some(k) = ctx.no_body {
@@ -123,6 +126,11 @@ fn expand<B: Blocks>(t: &Terrain<B>, p: BlockPos, from: Spot, at: (Entry, &Momen
     if let Some(b) = ctx.boats {
         b.edges(t, p, from, at.0, out);
     }
+    // Plain moves assume a body that can stop in the block; one landed on its overhang slides off unless a simulated
+    // move takes it on (live chained corner: a sideways walk after a far landing fell).
+    if at.1.overhangs() {
+        return;
+    }
     for (dx, dz) in DIRS {
         let start = out.len();
         let side = offset(p, dx, 0, dz);
@@ -151,7 +159,7 @@ fn expand<B: Blocks>(t: &Terrain<B>, p: BlockPos, from: Spot, at: (Entry, &Momen
 /// Walking on along the direction of a run keeps the run's momentum (one block on): a running player
 /// cannot stop dead, and leaps from the next cell start from that speed.
 fn carry_run(edges: &mut [Edge], (entry, mom): (Entry, &Momentum), dir: (i32, i32)) {
-    let Entry::Run(d, _) = entry else { return };
+    let Entry::Run(d, ..) = entry else { return };
     if DIRS[usize::from(d)] != dir {
         return;
     }

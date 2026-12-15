@@ -1,8 +1,10 @@
-//! Terrain heights a flight keeps clear of: the top non-air block of each column.
+//! Terrain heights a flight keeps clear of: the top non-air block of each column; under a roof ([`Under`]), the
+//! floor below a height.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_physics::BlockPos;
 use acacia_world::{BlockAccess, BlockRegistry, Chunk, ChunkView, ColumnHeights};
 
 pub trait Surface {
@@ -10,8 +12,18 @@ pub trait Surface {
     /// sections is unknown.
     fn top(&mut self, x: i32, z: i32) -> Option<i32>;
 
-    /// The column's top block is a floor to land on: solid, no liquid, nothing that hurts.
-    fn landable(&mut self, x: i32, z: i32) -> bool;
+    /// The block at `p` is a floor to land on: solid, no liquid, nothing that hurts.
+    fn floor_ok(&mut self, p: BlockPos) -> bool;
+
+    /// The column's top block is a floor to land on.
+    fn landable(&mut self, x: i32, z: i32) -> bool {
+        self.top(x, z).filter(|&y| y != i32::MIN).is_some_and(|y| self.floor_ok([x, y, z]))
+    }
+
+    /// Whether `p` can be flown through (air; not lava), `None` while unknown. Above the column top by default.
+    fn open(&mut self, p: BlockPos) -> Option<bool> {
+        self.top(p[0], p[2]).map(|t| p[1] > t)
+    }
 }
 
 /// Floors a landing must not end on, by name fragment.
@@ -45,11 +57,25 @@ impl Surface for ChunkSurface<'_> {
         Some(if above == *min_y { i32::MIN } else { above - 1 })
     }
 
-    fn landable(&mut self, x: i32, z: i32) -> bool {
-        let Some(y) = self.top(x, z).filter(|&y| y != i32::MIN) else { return false };
+    fn floor_ok(&mut self, [x, y, z]: BlockPos) -> bool {
         let ids = (self.view.block(x, y, z), self.view.liquid(x, y, z));
         let (Some(s), Some(l)) = (self.registry.get(ids.0), self.registry.get(ids.1)) else { return false };
         s.is_solid() && !s.is_liquid() && l.is_air() && !HURTS.iter().any(|h| s.name.contains(h))
+    }
+
+    fn open(&mut self, [x, y, z]: BlockPos) -> Option<bool> {
+        let chunk = self.view.chunk(x >> 4, z >> 4)?;
+        let chunk = chunk.read();
+        let dim = chunk.dimension();
+        let section = usize::try_from((y - dim.min_y) >> 4).ok().filter(|&i| i < chunk.section_count());
+        // Out of the world's height: open below the floor would be a hole, above the roof is sky.
+        let Some(section) = section else { return Some(y >= dim.min_y) };
+        if !chunk.section_known(section) {
+            return None;
+        }
+        drop(chunk);
+        let (block, liquid) = (self.view.block(x, y, z), self.view.liquid(x, y, z));
+        Some(self.registry.get(block).is_some_and(|s| s.is_air()) && self.registry.get(liquid).is_none_or(|l| l.is_air()))
     }
 }
 
@@ -57,6 +83,33 @@ impl Surface for ChunkSurface<'_> {
 fn heights(chunk: &Chunk) -> Option<(i32, Box<ColumnHeights>)> {
     let dim = chunk.dimension();
     (0..chunk.section_count()).all(|i| chunk.section_known(i)).then(|| (dim.min_y, Box::new(chunk.column_heights(&|id| id != dim.air))))
+}
+
+/// A surface under a roof: a column's top is its highest closed block at or below `below`.
+pub struct Under<'a> {
+    pub inner: &'a mut dyn Surface,
+    pub below: i32,
+    /// Lowest height scanned; under it a column has no top.
+    pub floor: i32,
+}
+
+impl Surface for Under<'_> {
+    fn top(&mut self, x: i32, z: i32) -> Option<i32> {
+        for y in (self.floor..=self.below).rev() {
+            if !self.inner.open([x, y, z])? {
+                return Some(y);
+            }
+        }
+        Some(i32::MIN)
+    }
+
+    fn floor_ok(&mut self, p: BlockPos) -> bool {
+        self.inner.floor_ok(p)
+    }
+
+    fn open(&mut self, p: BlockPos) -> Option<bool> {
+        self.inner.open(p)
+    }
 }
 
 /// Blocks between corridor samples: narrower than any spire worth flying around is wide, at cruise height.

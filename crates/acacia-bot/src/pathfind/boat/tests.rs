@@ -101,11 +101,14 @@ struct Paddled {
 }
 
 fn paddle(w: &TestWorld, start: Vec3, target: BlockPos, profile: MovementProfile, seed: u64) -> Paddled {
-    let leg = plan_leg(w, start, target, [0.0; 3], profile).expect("leg");
+    paddle_from(w, BoatState::new(start, 0.0), target, profile, seed)
+}
+
+fn paddle_from(w: &TestWorld, mut st: BoatState, target: BlockPos, profile: MovementProfile, seed: u64) -> Paddled {
+    let leg = plan_leg(w, st.pos, target, [0.0; 3], profile).expect("leg");
     let exit = leg.exit.expect("a stop by the target");
     let stop = *leg.route.points.last().expect("route points");
     let mut pilot = BoatPilot::new(&leg, [0.0; 3], profile, 20 * 60 * 5, seed);
-    let mut st = BoatState::new(start, 0.0);
     let mut c = Controls::default();
     let grid = WaterGrid::new(w, Y);
     let (mut contacts, mut recent, mut near_at) = (0, VecDeque::new(), None);
@@ -181,4 +184,14 @@ fn a_two_wide_canal_then_a_square_turn() {
         let p = paddle(&w, [3.0, FLOAT_Y, 1.0], [44, Y + 1, 38], profile, 3);
         check(&p, [44, Y + 1, 38], 900);
     }
+}
+
+#[test]
+fn a_boat_at_rest_just_short_of_a_bank_stop_reaches_it() {
+    // The live lake drill (a=150), Optimal seed 33: the boat came to rest 0.9 from a stop 0.1 off the bank and
+    // waited there 200 ticks, every way of reaching the stop scoring worse than waiting.
+    let w = land([-20, -50], [170, 50], &[([1, -40], [150, 40])]);
+    let target = [151, Y + 1, 0];
+    let p = paddle_from(&w, BoatState::new([149.47879, FLOAT_Y, 0.9733576], 22.079483), target, MovementProfile::Optimal, 33);
+    check(&p, target, 60);
 }

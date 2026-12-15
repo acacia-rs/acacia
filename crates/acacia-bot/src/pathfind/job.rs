@@ -11,6 +11,7 @@ use super::cache::RolloutCache;
 use super::goal::Goal;
 use super::snapshot::WorldBlocks;
 use super::terrain::{Blocks, Terrain};
+use crate::world::ChunkCache;
 
 /// A search's result, once it is done.
 pub type Answer = oneshot::Receiver<Path>;
@@ -32,12 +33,12 @@ impl SearchJob {
         search_cached(t, &self.from, &self.goal, &self.opts, &self.cache)
     }
 
-    /// Runs on tokio's blocking pool against `world` as it is while it runs.
-    pub fn spawn_blocking(self, world: Arc<World>, registry: Arc<BlockRegistry>) -> Answer {
+    /// Runs on tokio's blocking pool against `world` as it is while it runs, and `cache` where it has no chunk.
+    pub fn spawn_blocking(self, (world, cache): (Arc<World>, Option<Arc<ChunkCache>>), registry: Arc<BlockRegistry>) -> Answer {
         let (tx, rx) = oneshot::channel();
         tokio::task::spawn_blocking(move || {
             // The receiver is gone when the goto was dropped or re-planned meanwhile.
-            let terrain = Terrain::new(WorldBlocks::new(world), &registry).with_hazards(self.opts.hazards.clone());
+            let terrain = Terrain::new(WorldBlocks::new(world).with_cache(cache), &registry).with_hazards(self.opts.hazards.clone());
             let _ = tx.send(self.run(&terrain));
         });
         rx

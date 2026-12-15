@@ -22,11 +22,14 @@ pub enum Entry {
     /// Standing (classic and work moves end here).
     #[default]
     Rest,
-    /// Running along direction index 0..8 ([`DIRS`]) in a horizontal speed bin ([`speed_bin`]), so a
-    /// faster later arrival is not pruned by a slower earlier one.
-    Run(u8, u8),
+    /// Running along direction index 0..8 ([`DIRS`]) in a horizontal speed bin ([`speed_bin`]), and with the feet
+    /// at the cell's front edge along it or not ([`EDGE_REACH`]), so a faster or farther later arrival is not pruned
+    /// by an earlier one.
+    Run(u8, u8, bool),
     /// In the air; the search start only.
     Air,
+    /// In a boat at the edge of the loaded water ([`Step::SailOn`](super::work::Step::SailOn)): a partial path's end.
+    Afloat,
 }
 
 /// The A* key: a block position with how the player is there.
@@ -56,14 +59,21 @@ pub fn speed_bin(h_speed: f32) -> u8 {
 /// Horizontal directions, indexed by `Entry::Run`.
 pub(crate) const DIRS: [(i32, i32); 8] = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
-/// The `Entry::Run` of moving at `vel`: the nearest of [`DIRS`] and the speed's bin.
-pub(crate) fn run_entry(vel: Vec3) -> Entry {
+/// Feet this far (blocks) or more past the cell's centre along the run are at its front edge: a jump from there
+/// clears a gap one from the middle does not (a four-gap off a one-block stone, `tests::momentum_chains`).
+pub(crate) const EDGE_REACH: f32 = 0.3;
+
+/// The `Entry::Run` of moving at `vel` with the feet at `feet` in cell `at`: the nearest of [`DIRS`], the speed's bin
+/// and whether the feet are at the front edge.
+pub(crate) fn run_entry(vel: Vec3, feet: Vec3, at: BlockPos) -> Entry {
     let speed = vel[0].hypot(vel[2]);
     // sin 22.5°: inside the 45° sector around an axis, the other axis reads 0.
     let axis = |v: f32| if v > 0.383 * speed { 1 } else if v < -0.383 * speed { -1 } else { 0 };
     let d = (axis(vel[0]), axis(vel[2]));
     let dir = DIRS.iter().position(|&x| x == d).unwrap_or(0);
-    Entry::Run(dir as u8, speed_bin(speed))
+    let (ox, oz) = (feet[0] - at[0] as f32 - 0.5, feet[2] - at[2] as f32 - 0.5);
+    let along = (ox * d.0 as f32 + oz * d.1 as f32) / (d.0 as f32).hypot(d.1 as f32).max(1.0);
+    Entry::Run(dir as u8, speed_bin(speed), along >= EDGE_REACH)
 }
 
 pub(crate) type KeyMap<V> = HashMap<NodeKey, V, BuildHasherDefault<PosHasher>>;
@@ -74,12 +84,14 @@ const OFF_Q: f32 = 1024.0;
 const VEL_Q: f32 = 4096.0;
 const YAW_Q: f32 = 65536.0 / 360.0;
 
-const ON_GROUND: u8 = 1;
-const SPRINTING: u8 = 1 << 1;
-const SNEAKING: u8 = 1 << 2;
-const PRESSING_JUMP: u8 = 1 << 3;
-/// `jump_delay` lives in the high nibble.
-const DELAY_SHIFT: u8 = 4;
+const ON_GROUND: u16 = 1;
+const SPRINTING: u16 = 1 << 1;
+const SNEAKING: u16 = 1 << 2;
+const PRESSING_JUMP: u16 = 1 << 3;
+/// `jump_delay` lives in bits 4..8.
+const DELAY_SHIFT: u16 = 4;
+/// A sprint start is blocked next tick (`PlayerState::sprint_movement_blocked`: the live bot stood still).
+const STALLED: u16 = 1 << 8;
 
 /// The motion a node is reached with: feet offset from the node's block corner, velocity, yaw and the
 /// flags the next tick reads.
@@ -88,7 +100,7 @@ pub struct Momentum {
     pub off: [i16; 3],
     pub vel: [i16; 3],
     pub yaw_q: u16,
-    pub flags: u8,
+    pub flags: u16,
 }
 
 fn q(v: f32, scale: f32) -> i16 {
@@ -99,12 +111,13 @@ impl Momentum {
     /// The motion of `st`, with feet measured from block `at`.
     pub fn snap(st: &PlayerState, at: BlockPos) -> Self {
         let off = [0, 1, 2].map(|i| q(st.pos[i] - at[i] as f32, OFF_Q));
-        let delay = st.jump_delay.min(JUMP_DELAY_TICKS) as u8;
-        let bit = |on: bool, flag: u8| if on { flag } else { 0 };
+        let delay = st.jump_delay.min(JUMP_DELAY_TICKS) as u16;
+        let bit = |on: bool, flag: u16| if on { flag } else { 0 };
         let flags = bit(st.on_ground, ON_GROUND)
             | bit(st.sprinting, SPRINTING)
             | bit(st.sneaking, SNEAKING)
             | bit(st.pressing_jump, PRESSING_JUMP)
+            | bit(st.sprint_movement_blocked, STALLED)
             | (delay << DELAY_SHIFT);
         Self { off, vel: st.vel.map(|v| q(v, VEL_Q)), yaw_q: (st.yaw.rem_euclid(360.0) * YAW_Q) as u16, flags }
     }
@@ -119,12 +132,18 @@ impl Momentum {
         [0, 1, 2].map(|i| at[i] as f32 + self.off[i] as f32 / OFF_Q)
     }
 
+    /// On the ground with the feet past the block and moving on away from it: landed on its overhang
+    /// (`LeapCtl::overhang`), not on the near edge.
+    pub fn overhangs(&self) -> bool {
+        self.has(ON_GROUND) && [0, 2].iter().any(|&i| (self.off[i] >= OFF_Q as i16 && self.vel[i] > 0) || (self.off[i] < 0 && self.vel[i] < 0))
+    }
+
     /// Blocks per tick.
     pub fn velocity(&self) -> Vec3 {
         self.vel.map(|v| v as f32 / VEL_Q)
     }
 
-    pub fn has(&self, flag: u8) -> bool {
+    pub fn has(&self, flag: u16) -> bool {
         self.flags & flag != 0
     }
 
@@ -142,7 +161,8 @@ impl Momentum {
             st.size[1] = SNEAKING_PLAYER_HEIGHT;
         }
         st.pressing_jump = self.has(PRESSING_JUMP);
-        st.jump_delay = u64::from(self.flags >> DELAY_SHIFT);
+        st.sprint_movement_blocked = self.has(STALLED);
+        st.jump_delay = u64::from((self.flags >> DELAY_SHIFT) & 0xF);
         st.effects = base.effects;
         st.equipment = base.equipment;
         st.flight = base.flight;

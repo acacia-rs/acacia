@@ -93,7 +93,8 @@ impl Input {
             forward >= SPRINT_MIN_IMPULSE
         };
         // The sprint before the jump-in-water rule: it decides a swim start (vanilla capture 6-1).
-        let wanted = self.sprint && enough && !st.sprint_movement_blocked;
+        let fed = !st.hungry || st.flight.may_fly;
+        let wanted = self.sprint && enough && fed && !st.sprint_movement_blocked;
         // A jump held last tick in water then ends that sprint or cancels its start (StartSprinting and
         // StopSprinting on one tick).
         let jump_in_water = in_water && !st.swimming && st.pressing_jump;

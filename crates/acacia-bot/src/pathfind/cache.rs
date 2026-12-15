@@ -110,8 +110,8 @@ pub(crate) struct Counts {
 }
 
 /// Leap key beyond the momentum: landing offset, feet height relative to the node (1/1024), into water, from the
-/// momentum's own facing.
-pub(crate) type LeapKey = ((i32, i32, i32), i16, bool, bool);
+/// momentum's own facing, a neo's open side.
+pub(crate) type LeapKey = ((i32, i32, i32), i16, bool, bool, (i8, i8), i8);
 
 /// A hop's landing cell, its spot and the leap.
 pub(crate) type Hopped = (BlockPos, Spot, Solved);

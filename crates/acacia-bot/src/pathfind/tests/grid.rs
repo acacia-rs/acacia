@@ -10,8 +10,6 @@ use crate::world::PhysicsWorld;
 
 /// Chunks -R..=R on both axes are loaded (x, z in -32..48 for R = 2).
 const R: i32 = 2;
-/// Sub-chunk version 8 with no storages: an empty (all air) section.
-const EMPTY_SECTION: &[u8] = &[8, 0];
 
 pub struct Grid {
     pub view: ChunkView,
@@ -29,7 +27,8 @@ impl Grid {
         let mut view = ChunkView::new(World::new(registry.clone(), 0, BlockIds::Runtime));
         for cx in -r..=r {
             for cz in -r..=r {
-                view.insert_sub_chunk(cx, 0, cz, EMPTY_SECTION).expect("empty section");
+                // Every section known air: an unknown one reads as unloaded (`terrain::known_ids`).
+                view.insert_sub_chunk_limit(cx, cz, 0);
             }
         }
         Self { view, registry }

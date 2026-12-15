@@ -29,6 +29,11 @@ impl ChunkView {
         Ok(how)
     }
 
+    /// Adds a chunk decoded elsewhere (a chunk cache's copy), for offline reads of recorded terrain.
+    pub fn insert_chunk(&mut self, x: i32, z: i32, chunk: Arc<SharedChunk>) {
+        self.chunks.insert((x, z), chunk);
+    }
+
     pub fn insert_sub_chunk(&mut self, x: i32, section_y: i32, z: i32, payload: &[u8]) -> Result<(), Error> {
         let c = self.world.insert_sub_chunk_by(self.id, x, section_y, z, payload)?;
         self.chunks.insert((x, z), c);
@@ -77,6 +82,10 @@ impl ChunkView {
 
     pub fn chunk(&self, x: i32, z: i32) -> Option<&Arc<SharedChunk>> {
         self.chunks.get(&(x, z))
+    }
+
+    pub fn positions(&self) -> impl Iterator<Item = (i32, i32)> + '_ {
+        self.chunks.keys().copied()
     }
 
     pub fn len(&self) -> usize {

@@ -24,7 +24,8 @@ pub const DEFAULT_SWIM_SPEED_MULTIPLIER: f32 = 1.0;
 pub(crate) const GLIDE_FALL_DISTANCE_VELOCITY_THRESHOLD: f32 = -0.5;
 /// Air acceleration picked by the sprint flag alone; it never scales with the movement attribute.
 pub const WALK_AIR_SPEED: f32 = 0.02;
-pub const SPRINT_AIR_SPEED: f32 = 0.026;
+/// One ulp under 0.026 (Java's literal): read live from Linux BDS's move-relative (DESIGN.md "Off-axis ulp corrections").
+pub const SPRINT_AIR_SPEED: f32 = 0.025999999;
 pub const WATER_DRAG: f32 = 0.8;
 pub const DEFAULT_MOVEMENT_SPEED: f32 = 0.1;
 pub const SPRINT_SPEED_MULTIPLIER: f32 = 1.3;

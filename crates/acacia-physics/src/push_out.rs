@@ -12,6 +12,33 @@ fn overlaps(a: &Aabb, b: &Aabb) -> bool {
     (0..3).all(|i| a.min[i] < b.max[i] && b.min[i] < a.max[i])
 }
 
+impl PlayerState {
+    /// Moves the box flush out of `solid`, an entity box that moved into it, along the horizontal axis it overlaps
+    /// least: BDS carries a player standing against a drifting empty boat along with it (live 2026-11-11). The box
+    /// is moved, not rebuilt. False when they do not overlap.
+    pub fn push_out_of(&mut self, solid: &Aabb) -> bool {
+        let bb = self.bounding_box();
+        if !overlaps(&bb, solid) {
+            return false;
+        }
+        let shift = |axis: usize| {
+            let (up, down) = (solid.max[axis] - bb.min[axis], solid.min[axis] - bb.max[axis]);
+            if up < -down { up } else { down }
+        };
+        let mut step = [0.0; 3];
+        let (x, z) = (shift(0), shift(2));
+        if x.abs() <= z.abs() {
+            step[0] = x;
+        } else {
+            step[2] = z;
+        }
+        let bb = bb.translate(step);
+        self.pos = [(bb.min[0] + bb.max[0]) * 0.5, self.pos[1], (bb.min[2] + bb.max[2]) * 0.5];
+        self.remember_box(bb);
+        true
+    }
+}
+
 impl<W: WorldView + ?Sized> Sim<'_, W> {
     /// After a tick whose sweep found the box inside a collider: pins the x/z velocity at 0.1 away from the
     /// overlapped boxes' mean centre (+x+z when centred), each axis turned or dropped where the next block is taken.

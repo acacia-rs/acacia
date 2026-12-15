@@ -13,6 +13,8 @@ const DOUBLE_TAP_TICKS: u32 = 7;
 pub(crate) struct KeyLatch {
     /// Ticks left in which pressing forward again starts a sprint (double tap).
     sprint_trigger: u32,
+    /// This tick's press opened the tap window; [`KeyLatch::close_tap_if_sprinting`] may still close it.
+    opened_tap: bool,
     prev_impulse: bool,
     /// The sprint outlives the (unheld) sprint key: a double tap started it, or a mouse client's key did.
     latched_sprint: bool,
@@ -31,20 +33,22 @@ impl KeyLatch {
         // rule on the raw key flags, so the simulation must too. A press is the forward impulse reaching
         // full strength: sneaking scales it down on land (not in water, where it means sink), so releasing
         // sneak there with forward held counts. Presses while sneaking never count, and only presses on
-        // the ground or in water do (vanilla client captures, strict BDS fuzz). A press with the sprint key
-        // held starts no tap window (as in Java's `aiStep`).
+        // the ground or in water do (vanilla client captures, strict BDS fuzz). A press sent sprinting starts no
+        // tap window (`close_tap_if_sprinting`).
         let forward = key(c.forward) > 0.0;
         let in_water = physics::touching_water(st, world);
         let sneaking = c.sneak || st.sneaking;
         let impulse = forward && !(sneaking && !in_water);
         self.sprint_trigger = self.sprint_trigger.saturating_sub(1);
+        self.opened_tap = false;
         let mut double_tap = false;
         let grounded = st.on_ground || in_water;
         if impulse && !self.prev_impulse && !sneaking && grounded {
             if self.sprint_trigger > 0 {
                 double_tap = true;
-            } else if !c.sprint {
+            } else {
                 self.sprint_trigger = DOUBLE_TAP_TICKS;
+                self.opened_tap = true;
             }
         }
         self.prev_impulse = impulse;
@@ -63,6 +67,15 @@ impl KeyLatch {
             using_item,
             glide: c.glide,
             ..Input::default()
+        }
+    }
+
+    /// Closes the tap window this tick's press opened if the packet carries `Sprinting`. BDS judges the press by
+    /// that flag, not the sprint key: a press with the key held but the sprint not yet started (after a turn)
+    /// still opens one, and a one-tick release then sprints (strict BDS, Human course U-turns).
+    pub(crate) fn close_tap_if_sprinting(&mut self, sprinting: bool) {
+        if self.opened_tap && sprinting {
+            self.sprint_trigger = 0;
         }
     }
 }

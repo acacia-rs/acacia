@@ -141,6 +141,15 @@ impl History {
         self.freezes.at(tick)
     }
 
+    /// Moves the kept states onto the server's firework boost of `ticks` from input `tick`: a rewind restores a
+    /// kept state, and one still holding the predicted length ends the boost early (live: a correction every tick
+    /// for the rest of the rocket).
+    pub(super) fn glide_boost(&mut self, tick: u64, ticks: i64) {
+        for e in self.entries.iter_mut().filter(|e| e.tick >= tick) {
+            e.after.glide_boost_ticks = (ticks - (e.tick - tick) as i64).max(0);
+        }
+    }
+
     pub(super) fn effects(&mut self, tick: u64, effects: Effects) {
         self.effects.push(tick, effects, self.entries.front().map_or(0, |e| e.tick));
     }
