@@ -19,10 +19,20 @@ pub const WRITABLE_BOOK_CONTENT: i32 = 56;
 pub const WRITTEN_BOOK_CONTENT: i32 = 57;
 pub const TRIM: i32 = 58;
 pub const PROFILE: i32 = 72;
+pub const INSTRUMENT: i32 = 63;
+pub const OMINOUS_BOTTLE_AMPLIFIER: i32 = 65;
+pub const FIREWORK_EXPLOSION: i32 = 70;
+pub const FIREWORKS: i32 = 71;
 pub const BANNER_PATTERNS: i32 = 74;
+pub const BASE_COLOR: i32 = 75;
 
 /// The ids kept as raw values when a patch is read.
-pub(super) const CAPTURED: [i32; 13] = [
+pub(super) const CAPTURED: [i32; 18] = [
+    INSTRUMENT,
+    OMINOUS_BOTTLE_AMPLIFIER,
+    FIREWORK_EXPLOSION,
+    FIREWORKS,
+    BASE_COLOR,
     ITEM_NAME,
     LORE,
     ATTRIBUTE_MODIFIERS,
@@ -107,6 +117,8 @@ macro_rules! component_value {
 
 mod rich;
 pub use rich::*;
+mod fireworks;
+pub use fireworks::*;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemName(pub Component);

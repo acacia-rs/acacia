@@ -129,6 +129,26 @@ fn dyed_color_bytes_are_one_big_endian_int() {
 }
 
 #[test]
+fn firework_components_round_trip_and_bytes_follow_the_codecs() {
+    let star = FireworkExplosion { shape: 2, colors: vec![0x11_2233], fade_colors: vec![], trail: true, twinkle: false };
+    one(star.clone());
+    one(Fireworks { flight_duration: 2, explosions: vec![star.clone(), FireworkExplosion::default()] });
+    one(InstrumentHolder(4));
+    one(OminousBottleAmplifier(3));
+    one(BaseColor(11));
+    let mut out = Vec::new();
+    star.write_value(&mut out);
+    assert_eq!(out, [2, 1, 0, 0x11, 0x22, 0x33, 0, 1, 0]);
+    let mut out = Vec::new();
+    Fireworks { flight_duration: 1, explosions: vec![FireworkExplosion::default()] }.write_value(&mut out);
+    assert_eq!(out, [1, 1, 0, 0, 0, 0, 0]);
+    let mut out = Vec::new();
+    InstrumentHolder(0).write_value(&mut out);
+    assert_eq!(out, [1], "holders write id + 1");
+    assert!(InstrumentHolder::read_value(&mut &[0u8][..]).is_err());
+}
+
+#[test]
 fn inline_holders_and_partial_profiles_are_refused() {
     assert!(Trim::read_value(&mut &[0u8, 1][..]).is_err());
     assert!(Profile::read_value(&mut &[0u8][..]).is_err());
