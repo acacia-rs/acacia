@@ -19,6 +19,10 @@ pub struct ItemStack {
     pub lore: Vec<String>,
     /// The full item NBT, when it has any.
     pub nbt: Option<Nbt>,
+    /// Block names this may be placed on in adventure mode.
+    pub can_place_on: Vec<String>,
+    /// Block names this may break in adventure mode (`can_destroy` on the wire).
+    pub can_destroy: Vec<String>,
 }
 
 pub(super) static EMPTY: ItemStack = ItemStack {
@@ -30,6 +34,8 @@ pub(super) static EMPTY: ItemStack = ItemStack {
     custom_name: None,
     lore: Vec::new(),
     nbt: None,
+    can_place_on: Vec::new(),
+    can_destroy: Vec::new(),
 };
 
 impl ItemStack {
@@ -95,7 +101,8 @@ impl ItemStack {
         }
     }
 
-    fn with_nbt(mut self, nbt: Option<Nbt>) -> Self {
+    /// `self` with `nbt` and the name and lore it carries.
+    pub fn with_nbt(mut self, nbt: Option<Nbt>) -> Self {
         let display = nbt.as_ref().and_then(|n| n.value.get("display"));
         self.custom_name = match display.and_then(|d| d.get("Name")) {
             Some(Value::String(name)) => Some(name.to_string()),
@@ -122,9 +129,10 @@ impl From<ItemV4> for ItemStack {
         if item.network_id == 0 {
             return ItemStack::default();
         }
-        let nbt = match item.extra {
-            ItemV4Extra::Default(extra) => extra.and_then(|e| e.nbt).map(|n| n.nbt),
-            ItemV4Extra::ShieldItemID(extra) => extra.and_then(|e| e.nbt).map(|n| n.nbt),
+        let (nbt, can_place_on, can_destroy) = match item.extra {
+            ItemV4Extra::Default(Some(e)) => (e.nbt.map(|n| n.nbt), e.can_place_on, e.can_destroy),
+            ItemV4Extra::ShieldItemID(Some(e)) => (e.nbt.map(|n| n.nbt), e.can_place_on, e.can_destroy),
+            _ => (None, Vec::new(), Vec::new()),
         };
         let stack = ItemStack {
             network_id: item.network_id.into(),
@@ -132,6 +140,8 @@ impl From<ItemV4> for ItemStack {
             metadata: item.metadata,
             block_runtime_id: item.block_runtime_id,
             stack_network_id: item.stack_id,
+            can_place_on,
+            can_destroy,
             ..ItemStack::default()
         };
         stack.with_nbt(nbt)

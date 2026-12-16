@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use acacia_client::proto::packets::{InventoryContent, InventorySlot, InventoryTransaction, ItemStackResponse, MobEquipment, PlayerHotbar};
 use acacia_client::proto::types::{
     ContainerSlotType, ItemStackResponsesItemContainersItemSlotsItem as ResponseSlot, ItemStackResponsesItemStatus,
@@ -39,6 +41,8 @@ pub struct Inventory {
     pub selected_hotbar_slot: u8,
     /// See [`Inventory::version`].
     pub(crate) version: u64,
+    /// Contents of item containers (bundles) by their dynamic container id, the item's `bundle_id`.
+    pub(crate) dynamic: HashMap<u32, Vec<ItemStack>>,
 }
 
 impl Default for Inventory {
@@ -50,6 +54,7 @@ impl Default for Inventory {
             ui: vec![ItemStack::default(); Self::UI_SLOTS],
             selected_hotbar_slot: 0,
             version: 0,
+            dynamic: HashMap::new(),
         }
     }
 }
@@ -76,6 +81,11 @@ impl Inventory {
         self.version
     }
 
+    /// The slots of the item container `id`, empty ones included; `None` before the server has sent them.
+    pub fn dynamic_container(&self, id: u32) -> Option<&[ItemStack]> {
+        self.dynamic.get(&id).map(Vec::as_slice)
+    }
+
     /// Notes a change made through the public fields.
     pub(crate) fn touch(&mut self) {
         self.version += 1;
@@ -87,7 +97,9 @@ impl Inventory {
             InventoryContent::ID => {
                 let p: InventoryContent = packet.decode()?;
                 tracing::trace!(window = ?p.window_id, "inventory content");
-                if let Some(window) = self.window_mut(p.window_id.to_raw() as i32) {
+                if let Some(id) = p.container.dynamic_container_id {
+                    self.dynamic.insert(id, p.input.into_iter().map(ItemStack::from).collect());
+                } else if let Some(window) = self.window_mut(p.window_id.to_raw() as i32) {
                     for (dst, src) in window.iter_mut().zip(p.input) {
                         *dst = src.into();
                     }
@@ -96,7 +108,12 @@ impl Inventory {
             InventorySlot::ID => {
                 let p: InventorySlot = packet.decode()?;
                 tracing::trace!(window = ?p.window_id, slot = p.slot, id = p.item.network_id, count = p.item.count, "inventory slot");
-                if let Some(dst) = self.window_mut(p.window_id.to_raw() as i32).and_then(|w| w.get_mut(p.slot as usize)) {
+                let slot = p.slot as usize;
+                let dst = match p.container.as_ref().and_then(|c| c.dynamic_container_id) {
+                    Some(id) => self.dynamic.entry(id).or_default().get_mut(slot),
+                    None => self.window_mut(p.window_id.to_raw() as i32).and_then(|w| w.get_mut(slot)),
+                };
+                if let Some(dst) = dst {
                     *dst = p.item.into();
                 }
             }
