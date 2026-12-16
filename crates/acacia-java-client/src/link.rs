@@ -22,7 +22,7 @@ pub struct Packet {
 }
 
 /// What the reader hands over: a play packet, or one of a reconfiguration (already answered).
-pub(crate) enum Received {
+pub enum Received {
     Play(Packet),
     Configuration(i32, Vec<u8>),
 }
@@ -74,11 +74,11 @@ impl Link {
     }
 
     /// The next packet; `None` after the connection has ended and its last error was delivered. Cancel-safe.
-    pub(crate) async fn recv(&mut self) -> Option<Result<Received, Error>> {
+    pub async fn recv(&mut self) -> Option<Result<Received, Error>> {
         self.events.recv().await
     }
 
-    pub(crate) fn try_recv(&mut self) -> Option<Result<Received, Error>> {
+    pub fn try_recv(&mut self) -> Option<Result<Received, Error>> {
         self.events.try_recv().ok()
     }
 }

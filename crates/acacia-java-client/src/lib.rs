@@ -60,7 +60,7 @@ pub use mount_data::MountData;
 pub use frame::{Connection, Error};
 pub use inventory::Inventory;
 pub use join::{Client, Pose, offline_uuid};
-pub use link::{Link, Packet};
+pub use link::{Link, Packet, Received};
 pub use messages::{Message, MessageKind};
 pub use movement::Movement;
 pub use riding::Riding;
