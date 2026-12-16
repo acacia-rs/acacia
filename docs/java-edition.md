@@ -81,7 +81,13 @@ Each step ships on its own; Bedrock behaviour stays unchanged throughout.
    `acacia-java-physics` `Placement::teleported`, `ROTATE_DELTA` included. Elytra flight too: a jump in the air
    with a usable elytra worn starts the glide (`START_FALL_FLYING`), and each firework rocket attached to the
    player (entity data 9) boosts the physics after the player's tick (example `java_elytra`: two boosts, ~930
-   blocks, 0 alerts). Dialogs answer as forms (see "Forms" below). Item use in the air came 2026-11-10: eating (`consume`, auto-eat) with the using-item slowdown, health and food from `SetHealth`; example
+   blocks, 0 alerts). `fly_to` flies the shared pilot on the Java player (`pathfind/flight/java.rs`): a rocket counts
+   as pushing from its use until its entity has come and gone, a glide start returns at the server's echo of the
+   flag, and `UseItem` carries the rotation of the tick it is sent in (Grim BadPacketsJ). `boat_to` paddles the
+   shared boat pilot through the `Hull` trait (`pathfind/boat/java.rs`); Java's server steps a rider out the side
+   it faces (`boat/exit.rs`), so a stop carries the yaw to get off with. A boat is placed by a plain use looking at
+   the water, from the bank cell next to it, and boarded once it has settled: Grim flags the first ticks of a boat
+   boarded while it still sinks onto the water. Dialogs answer as forms (see "Forms" below). Item use in the air came 2026-11-10: eating (`consume`, auto-eat) with the using-item slowdown, health and food from `SetHealth`; example
    `java_eat`, 0 alerts while walking. Threat perception too: the Java client's entities mirror into
    `state.entities` each tick (Bedrock kind names; proto `entity_types.rs` from `tools/gen_entity_types.mjs`), and
    Java goto perceives hazards from them (example `java_avoid` swerves 4 blocks round a zombie, 0 alerts).
@@ -173,7 +179,8 @@ Example `java_dialogs` runs the four dialogs in `tools/gate-datapack`, 0 alerts.
   misses), hold_mine (`start_mining` on dirt, let go halfway, mine again), fish (a Lure III cast to a catch), and sign and sign_place (write
   a clicked or a just-placed sign, read back with `tellraw`) and destroy (refused in survival, then
   creative deletes read back from the server) and book (write, move by clicks with 0 hash misses, edit a page,
-  sign; the server's copy read back);
+  sign; the server's copy read back), fly (`fly_to` 120 blocks from the ground, landing within the radius), and boat and boat_human (`boat_to` across
+  a 23-block channel from the hotbar, the boat picked back up);
   powder_snow_fall, shulker_push and shulker_box_push run only by name: the server pushes
   the player too and `isEntityCollidingWithAnythingNew` teleports it back when its push leads, 1-3 setbacks a run). Grim tolerates a missing push, so the size drills check the push (or its absence) themselves. `DRILL_TRACE=1` prints the player
   every tick with a UTC clock to match Grim's log; `RUST_LOG=acacia_bot::bot::java=debug` logs each setback.

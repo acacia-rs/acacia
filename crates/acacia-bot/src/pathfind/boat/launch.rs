@@ -4,13 +4,15 @@
 use std::time::Duration;
 
 use acacia_client::proto::types::Vec3f;
-use acacia_physics::BlockPos;
+use acacia_physics::{BlockPos, Vec3, WorldView};
 
 use super::BoatSource;
 use super::grid::WaterGrid;
 use crate::human::{BOAT_PUNCH, HOTBAR_SWITCH};
 use crate::interact::Face;
 use crate::pathfind::Terrain;
+#[cfg(feature = "java")]
+use crate::pathfind::{Goal, GotoOpts};
 use crate::state::{ITEM_KIND, Inventory};
 use crate::{ActionError, Bot};
 
@@ -23,6 +25,18 @@ const PLACE_REACH: i32 = 3;
 const PLAYER_CLEAR: f32 = 1.1;
 /// How long the server has to show a placed boat, or a broken one's drop.
 const SHOW_TIMEOUT: Duration = Duration::from_secs(2);
+/// Ticks a placed boat must hold its height for to count as at rest (the server can hold back a boat's first moves
+/// for a few ticks), and the most waited for that.
+#[cfg(feature = "java")]
+const REST_TICKS: u32 = 10;
+#[cfg(feature = "java")]
+const REST_MAX_TICKS: u32 = 60;
+/// Blocks (horizontal) from the launch cell's centre the bot places from on Java: the next bank cell.
+#[cfg(feature = "java")]
+const LAUNCH_STAND: f32 = 2.2;
+/// A drifting boat is boarded before it leaves `ENTITY_REACH` (2.8, to its hitbox).
+#[cfg(feature = "java")]
+const REST_REACH: f32 = 2.75;
 /// Hits before a boat that will not break is left.
 const MAX_HITS: u32 = 12;
 
@@ -47,8 +61,12 @@ impl Bot {
             self.pause(delay).await?;
         }
         let water = self.launch_water(toward).ok_or_else(|| ActionError::NotPossible("no open water beside the bot to launch a boat on".into()))?;
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            self.step_up_to(water).await;
+        }
         let before: Vec<u64> = self.boats().map(|(id, _)| id).collect();
-        self.place_block(water, Face::Up).await?;
+        self.place_boat(water).await?;
         let near = Vec3f { x: water[0] as f32 + 0.5, y: water[1] as f32 + 1.0, z: water[2] as f32 + 0.5 };
         let placed = move |bot: &Bot, _: &_| bot.boats().find(|(id, e)| !before.contains(id) && e.distance_sq(&near) < 9.0).map(|(id, _)| id);
         let id = match self.wait_until(SHOW_TIMEOUT, placed).await {
@@ -59,8 +77,47 @@ impl Bot {
             }
             other => other?,
         };
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            self.wait_for_rest(id).await?;
+        }
         self.mount(id).await?;
         Ok(id)
+    }
+
+    /// Walks up to the bank by launch cell `water` when it is far: a Java boat sinks as it settles, out of reach from
+    /// where a boat placed from two blocks back was.
+    #[cfg(feature = "java")]
+    async fn step_up_to(&mut self, water: BlockPos) {
+        let Some((feet, _)) = self.backend.feet() else { return };
+        if (water[0] as f32 + 0.5 - feet[0]).hypot(water[2] as f32 + 0.5 - feet[2]) <= LAUNCH_STAND {
+            return;
+        }
+        let spot = [water[0], water[1] + 1, water[2]];
+        if let Err(e) = self.goto_with(Goal::Near(spot, LAUNCH_STAND), GotoOpts::default()).await {
+            tracing::debug!(error = %e, ?spot, "stepping up to the launch water");
+        }
+    }
+
+    /// Waits for boat `id` to stop moving, or to drift to the edge of reach: Grim predicts the first ticks of a boat
+    /// boarded while it still drops onto the water from a stale state, and flags them.
+    #[cfg(feature = "java")]
+    async fn wait_for_rest(&mut self, id: u64) -> Result<(), ActionError> {
+        let (mut last, mut still) = (None, 0);
+        for _ in 0..REST_MAX_TICKS {
+            let (Some(boat), Some(distance)) = (self.state.entities.get(id), self.entity_distance(id)) else { break };
+            if distance > REST_REACH {
+                break;
+            }
+            let y = boat.position.y;
+            still =if last.is_some_and(|a: f32| (a - y).abs() < 1e-3) { still + 1 } else { 0 };
+            if still >= REST_TICKS {
+                break;
+            }
+            last = Some(y);
+            self.next_tick(|_, _| false).await?;
+        }
+        Ok(())
     }
 
     /// After getting off: hits the boat until it breaks, then walks to what it dropped until a boat is back in the
@@ -137,28 +194,48 @@ impl Bot {
     /// The still-water cell a block below the feet, with room for a boat that clears the bot, nearest the bot
     /// (ties: nearest `toward`). BDS refused every placement 3.5 blocks out and took one at 2.6 (2026-10-28).
     fn launch_water(&self, toward: BlockPos) -> Option<BlockPos> {
-        let feet = self.backend.movement()?.position()?;
+        let (feet, _) = self.backend.feet()?;
+        #[cfg(feature = "java")]
+        if let crate::bot::Backend::Java(java) = &self.backend {
+            return launch_cell(&Terrain::new(java.client.world.chunks(), acacia_world::BlockRegistry::java()), feet, toward);
+        }
         let world = self.backend.world()?;
         let (view, registry) = (world.view()?, world.registry()?);
-        let terrain = Terrain::new(view, registry.as_ref());
-        let y = feet[1].floor() as i32 - 1;
-        let grid = WaterGrid::new(&terrain, y);
-        let (fx, fz) = (feet[0].floor() as i32, feet[2].floor() as i32);
-        let mut best: Option<((f32, f32), BlockPos)> = None;
-        for x in fx - PLACE_REACH..=fx + PLACE_REACH {
-            for z in fz - PLACE_REACH..=fz + PLACE_REACH {
-                let (cx, cz) = (x as f32 + 0.5, z as f32 + 0.5);
-                // BDS refuses a boat whose box overlaps an entity, the placing player included.
-                let clears_bot = (cx - feet[0]).abs() >= PLAYER_CLEAR || (cz - feet[2]).abs() >= PLAYER_CLEAR;
-                if !clears_bot || !grid.clear(cx, cz, 0.0) {
-                    continue;
-                }
-                let key = ((cx - feet[0]).hypot(cz - feet[2]), ((toward[0] - x) as f32).hypot((toward[2] - z) as f32));
-                if best.is_none_or(|(b, _)| key < b) {
-                    best = Some((key, [x, y, z]));
-                }
+        launch_cell(&Terrain::new(view, registry.as_ref()), feet, toward)
+    }
+
+    /// Puts the held boat on `water`: BDS takes a click on the water's top; Java's server casts the player's look
+    /// through fluids from a plain use, so the bot looks at it first.
+    async fn place_boat(&mut self, water: BlockPos) -> Result<(), ActionError> {
+        #[cfg(feature = "java")]
+        if self.java().is_some() {
+            self.look_at([water[0] as f32 + 0.5, water[1] as f32 + 0.9, water[2] as f32 + 0.5]).await?;
+            self.use_item();
+            return Ok(());
+        }
+        self.place_block(water, Face::Up).await
+    }
+}
+
+/// See [`Bot::launch_water`].
+fn launch_cell<W: WorldView>(terrain: &W, feet: Vec3, toward: BlockPos) -> Option<BlockPos> {
+    let y = feet[1].floor() as i32 - 1;
+    let grid = WaterGrid::new(terrain, y);
+    let (fx, fz) = (feet[0].floor() as i32, feet[2].floor() as i32);
+    let mut best: Option<((f32, f32), BlockPos)> = None;
+    for x in fx - PLACE_REACH..=fx + PLACE_REACH {
+        for z in fz - PLACE_REACH..=fz + PLACE_REACH {
+            let (cx, cz) = (x as f32 + 0.5, z as f32 + 0.5);
+            // BDS refuses a boat whose box overlaps an entity, the placing player included.
+            let clears_bot = (cx - feet[0]).abs() >= PLAYER_CLEAR || (cz - feet[2]).abs() >= PLAYER_CLEAR;
+            if !clears_bot || !grid.clear(cx, cz, 0.0) {
+                continue;
+            }
+            let key = ((cx - feet[0]).hypot(cz - feet[2]), ((toward[0] - x) as f32).hypot((toward[2] - z) as f32));
+            if best.is_none_or(|(b, _)| key < b) {
+                best = Some((key, [x, y, z]));
             }
         }
-        best.map(|(_, p)| p)
     }
+    best.map(|(_, p)| p)
 }

@@ -68,14 +68,25 @@ impl Bot {
         Ok(())
     }
 
+    /// Distance from the eye to the entity's hitbox, as reach is judged; `None` when it is not tracked.
+    #[cfg(feature = "java")]
+    pub(crate) fn entity_distance(&self, runtime_id: u64) -> Option<f32> {
+        let (min, max) = self.reach_box(runtime_id)?;
+        Some(distance_to_box(self.eye_position(), min, max))
+    }
+
+    fn reach_box(&self, runtime_id: u64) -> Option<([f32; 3], [f32; 3])> {
+        let entity = self.state.entities.get(runtime_id)?;
+        Some(self.entity_bounds(runtime_id).unwrap_or_else(|| entity_box(entity)))
+    }
+
     /// An aim point the eye sees on the entity, and where the ray towards it enters the hitbox, if it is
     /// tracked and within reach.
     fn entity_in_reach(&self, runtime_id: u64) -> Result<([f32; 3], [f32; 3]), ActionError> {
-        let entity = self.state.entities.get(runtime_id).ok_or_else(|| {
+        let (min, max) = self.reach_box(runtime_id).ok_or_else(|| {
             ActionError::NotPossible(format!("entity {runtime_id} is not tracked (is Trackers::entities on?)"))
         })?;
         let eye = self.eye_position();
-        let (min, max) = self.entity_bounds(runtime_id).unwrap_or_else(|| entity_box(entity));
         let distance = distance_to_box(eye, min, max);
         if distance > ENTITY_REACH {
             return Err(ActionError::NotPossible(format!("entity {runtime_id} is {distance:.2} blocks away")));

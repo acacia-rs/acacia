@@ -5,9 +5,9 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 use std::f32::consts::SQRT_2;
 
-use acacia_physics::{BlockPos, Vec3};
+use acacia_physics::BlockPos;
 
-use super::grid::{WaterGrid, water_level};
+use super::grid::WaterGrid;
 use crate::movement::Envelope;
 use crate::pathfind::goal::Goal;
 use crate::pathfind::terrain::{Blocks, Spot, SpotKind, Terrain};
@@ -91,11 +91,12 @@ pub(crate) fn survey<B: Blocks>(t: &Terrain<B>, start: BlockPos, goal: &Goal, en
     Some(Survey { y, cells, bank, frontier })
 }
 
-/// [`survey`] of the body a boat at `boat` floats on, from the nearest cell its box could be centred in.
-pub(crate) fn survey_around<B: Blocks>(t: &Terrain<B>, boat: Vec3, goal: &Goal, env: &'static Envelope) -> Option<Survey> {
-    let (x, z, y) = (boat[0].floor() as i32, boat[2].floor() as i32, water_level(boat[1]));
+/// [`survey`] of the body a boat at `boat` (x, z) floats on at water level `y`, from the nearest cell its box could
+/// be centred in.
+pub(crate) fn survey_around<B: Blocks>(t: &Terrain<B>, boat: [f32; 2], y: i32, goal: &Goal, env: &'static Envelope) -> Option<Survey> {
+    let (x, z) = (boat[0].floor() as i32, boat[1].floor() as i32);
     let mut near: Vec<(i32, i32)> = (-1..=1).flat_map(|dx| (-1..=1).map(move |dz| (x + dx, z + dz))).collect();
-    let off = |c: &(i32, i32)| (c.0 as f32 + 0.5 - boat[0]).hypot(c.1 as f32 + 0.5 - boat[2]);
+    let off = |c: &(i32, i32)| (c.0 as f32 + 0.5 - boat[0]).hypot(c.1 as f32 + 0.5 - boat[1]);
     near.sort_by(|a, b| off(a).total_cmp(&off(b)));
     near.into_iter().find_map(|(cx, cz)| survey(t, [cx, y, cz], goal, env))
 }

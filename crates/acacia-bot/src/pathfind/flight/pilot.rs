@@ -1,14 +1,16 @@
 //! One flight, tick by tick, network-free: sets the controls and says which action the bot takes this tick.
 
-use acacia_physics::{BlockPos, Vec3, WorldView};
+use acacia_physics::{BlockPos, Vec3};
 
+use super::glider::Glider;
 use super::solve::{Line, MAX_SINK, glide_reach, skid, solve};
 use super::cave_pilot::Cave;
 use super::orbit::Orbit;
+use super::spot::find_spot;
 use super::surface::{Surface, corridor, corridor_top, known_ahead};
 use super::FlyOpts;
 use crate::cadence::splitmix;
-use crate::movement::{Controls, Rollout};
+use crate::movement::Controls;
 use crate::pathfind::profile::{Aim, MovementProfile};
 
 /// What the bot does this tick besides holding the controls.
@@ -68,6 +70,7 @@ pub struct FlightPilot {
     rng: u64,
     pub(super) tick: u64,
     pub(super) rocket_at: Option<u64>,
+    pub(super) rocketed_at: Option<u64>,
     cruise_y: f32,
     pub(super) pitch: f32,
     opens: u32,
@@ -76,6 +79,8 @@ pub struct FlightPilot {
     pub(super) cave: Option<Cave>,
     pub(super) orbit: Option<Orbit>,
     pub(super) orbited: bool,
+    /// On the ground at the last tick.
+    on_ground: bool,
 }
 
 impl FlightPilot {
@@ -83,10 +88,9 @@ impl FlightPilot {
         let mut rng = seed;
         let (yaw_aim, pitch_aim) = (Aim::new(opts.profile, splitmix(&mut rng)), Aim::new(opts.profile, splitmix(&mut rng)));
         let cave = opts.cavern.map(|_| Cave::default());
-        Self { target, spot: None, opts, phase: Phase::Ground, yaw_aim, pitch_aim, rng, tick: 0, rocket_at: None, cruise_y: f32::MIN, pitch: 0.0, opens: 0, reach_checked: false, cave, orbit: None, orbited: false }
+        Self { target, spot: None, opts, phase: Phase::Ground, yaw_aim, pitch_aim, rng, tick: 0, rocket_at: None, rocketed_at: None, cruise_y: f32::MIN, pitch: 0.0, opens: 0, reach_checked: false, cave, orbit: None, orbited: false, on_ground: false }
     }
 
-    /// Feet of the landing spot, once one is found.
     /// Lands at `target` instead (e.g. short of the original one, the elytra wearing out).
     pub fn retarget(&mut self, target: BlockPos) {
         (self.target, self.spot, self.orbit, self.orbited) = (target, None, None, false);
@@ -95,17 +99,23 @@ impl FlightPilot {
         }
     }
 
+    /// Feet of the landing spot, once one is found.
     pub fn spot(&self) -> Option<Vec3> {
         self.spot
     }
 
+    /// Ticks since the last [`Order::Rocket`].
+    pub fn since_rocket(&self) -> Option<u64> {
+        self.rocketed_at.map(|t| self.tick - t)
+    }
+
     /// Sets `c` for the tick after `r` (the live simulation forked) with `rockets` in the hotbar.
-    pub fn tick(&mut self, r: &Rollout, w: &(impl WorldView + ?Sized), s: &mut dyn Surface, rockets: u32, c: &mut Controls) -> Order {
+    pub fn tick<W: ?Sized>(&mut self, r: &impl Glider<W>, w: &W, s: &mut dyn Surface, rockets: u32, c: &mut Controls) -> Order {
         self.tick += 1;
         if self.tick > self.opts.max_ticks {
             return Order::Fail(format!("no landing after {} ticks", self.opts.max_ticks));
         }
-        let st = &r.st;
+        let st = &r.glide();
         let yaw = self.yaw_aim.turn(st.yaw, self.course_yaw(st.pos));
         match self.phase {
             Phase::Ground if st.gliding => self.phase = Phase::Gliding,
@@ -150,8 +160,10 @@ impl FlightPilot {
             }
             Phase::Gliding | Phase::Landed => {}
         }
+        let grounded = std::mem::replace(&mut self.on_ground, st.on_ground);
         if !st.gliding {
-            if st.on_ground {
+            // Java's glide ends a tick after touching down, and a body with no fall left reads airborne for that tick.
+            if st.on_ground || grounded {
                 tracing::debug!(tick = self.tick, pos = ?st.pos, phase = ?self.phase, "landed");
                 self.phase = Phase::Landed;
                 c.stop();
@@ -163,11 +175,11 @@ impl FlightPilot {
         self.glide(r, w, s, rockets, yaw, c)
     }
 
-    fn glide(&mut self, r: &Rollout, w: &(impl WorldView + ?Sized), s: &mut dyn Surface, rockets: u32, yaw: f32, c: &mut Controls) -> Order {
+    fn glide<W: ?Sized, G: Glider<W>>(&mut self, r: &G, w: &W, s: &mut dyn Surface, rockets: u32, yaw: f32, c: &mut Controls) -> Order {
         if let Some(order) = self.cave_glide(r, w, s, rockets, yaw, c) {
             return order;
         }
-        let st = &r.st;
+        let st = &r.glide();
         let pos = st.pos;
         // Re-picked until the landing starts: a block can change under it, and blocks around the target arrive late.
         let hz = st.vel[0].hypot(st.vel[2]);
@@ -201,9 +213,9 @@ impl FlightPilot {
         let known = known_ahead(s, [pos[0], pos[2]], dir, (speed * HORIZON_TICKS).max(48.0));
         let horizon = known >= (speed * HORIZON_TICKS).max(48.0) || known >= d;
         let low = pos[1] < line.height_at(d) - 4.0;
-        let want = !landing && st.glide_boost_ticks == 0 && horizon && (low || speed < CRUISE_SPEED) && d > landing_dist;
+        let want = !landing && !st.boosted && horizon && (low || speed < CRUISE_SPEED) && d > landing_dist;
         // Short of the spot's height near it, a reserve rocket saves the landing.
-        let save = st.glide_boost_ticks == 0 && landing && pos[1] < target[1] + 1.0 && d > 8.0;
+        let save = !st.boosted && landing && pos[1] < target[1] + 1.0 && d > 8.0;
         // Just off the ground (the takeoff) a rocket must come quickly; one into the ground is not boosted by the server.
         let low_down = pos[1] - (corridor_top(s, [pos[0], pos[2]], [pos[0], pos[2]], 0.0).0 + 1) as f32;
         let takeoff = low_down < TAKEOFF_HEIGHT;
@@ -213,11 +225,14 @@ impl FlightPilot {
         if !wanted {
             self.rocket_at = None;
         }
+        if order == Order::Rocket {
+            self.rocketed_at = Some(self.tick);
+        }
         // The pitch is solved with this tick's rocket (or one about to come) already pushing.
         let boosted;
         let from = if order == Order::Rocket || self.rocket_at.is_some() {
             let mut b = r.clone();
-            b.st.glide_boost_ticks = ROCKET_TICKS;
+            b.set_boost(ROCKET_TICKS);
             boosted = b;
             &boosted
         } else {
@@ -228,7 +243,9 @@ impl FlightPilot {
         // The landing rollouts' sink limit, flown for real (`solve::MAX_SINK`).
         let aim = if landing && st.vel[1] < -MAX_SINK { self.pitch.min(0.0) } else { self.pitch };
         let pitch = self.pitch_aim.turn(st.pitch, aim).clamp(-90.0, 90.0);
-        *c = Controls { forward: 1.0, glide: true, yaw, pitch, ..Controls::default() };
+        // Keys held on the ground act on the tick the server ends the glide, where Grim judges a walk it didn't expect.
+        let forward = if st.on_ground { 0.0 } else { 1.0 };
+        *c = Controls { forward, glide: true, yaw, pitch, ..Controls::default() };
         order
     }
 
@@ -250,42 +267,4 @@ impl FlightPilot {
         let to = aim.or(self.spot.map(|s| [s[0], s[2]])).unwrap_or([self.target[0] as f32 + 0.5, self.target[2] as f32 + 0.5]);
         (pos[0] - to[0]).atan2(to[1] - pos[2]).to_degrees()
     }
-}
-
-/// The landable column nearest `target` within `radius`, feet on its top block; `None` until the target's own column
-/// is known (before, only the near edge of the radius may be).
-pub(super) fn find_spot(s: &mut dyn Surface, target: BlockPos, radius: i32) -> Option<Vec3> {
-    s.top(target[0], target[2])?;
-    let mut best: Option<(i32, Vec3)> = None;
-    let reach = radius + INLAND_REACH;
-    for dx in -reach..=reach {
-        for dz in -reach..=reach {
-            let (x, z) = (target[0] + dx, target[2] + dz);
-            let d2 = dx * dx + dz * dz;
-            if d2 > reach * reach || best.is_some_and(|(b, _)| b <= d2) || !s.landable(x, z) {
-                continue;
-            }
-            let Some(top) = s.top(x, z) else { continue };
-            let cost = match inland(s, x, z, top) {
-                true => d2,
-                false if d2 <= radius * radius => d2 + EDGE_COST,
-                false => continue,
-            };
-            if best.is_none_or(|(b, _)| cost < b) {
-                best = Some((cost, [x as f32 + 0.5, (top + 1) as f32, z as f32 + 0.5]));
-            }
-        }
-    }
-    best.map(|(_, p)| p)
-}
-
-/// Spot cost of a column on an edge: any inland column in the radius beats it (fly_sim: a brink spot next to a target
-/// over the Nether's lava sea, and a touchdown a block long slid off it).
-const EDGE_COST: i32 = 1000;
-/// Blocks past the landing radius an inland column is still taken over an edge.
-const INLAND_REACH: i32 = 2;
-
-/// The columns round `x, z` are floor within a block of `top`.
-fn inland(s: &mut dyn Surface, x: i32, z: i32, top: i32) -> bool {
-    (-1..=1).all(|dx| (-1..=1).all(|dz| s.landable(x + dx, z + dz) && s.top(x + dx, z + dz).is_some_and(|t| (t - top).abs() <= 1)))
 }

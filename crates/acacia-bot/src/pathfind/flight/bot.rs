@@ -42,14 +42,15 @@ enum Leg {
 
 impl Bot {
     /// Flies to `target` by elytra (worn, or put on from the inventory) and lands within `opts.land_radius` of it,
-    /// on the top surface of the column (physics bots only). Rockets are used from the hotbar; when they run down to
-    /// `opts.rocket_reserve`, the bot lands and restocks from the inventory or a carried shulker box or ender chest.
+    /// on the top surface of the column (physics bots only). Rockets are used from the hotbar. Bedrock only: when
+    /// they run down to `opts.rocket_reserve`, the bot lands and restocks from the inventory or a carried shulker box
+    /// or ender chest; elytras are swapped and mended; the Nether is flown as a cavern.
     pub async fn fly_to(&mut self, target: BlockPos, mut opts: FlyOpts) -> Result<(), ActionError> {
-        if opts.cavern.is_none() && self.state.player.dimension == NETHER {
-            opts.cavern = Some(NETHER_CAVERN);
-        }
-        if self.backend.require("elytra flight")?.movement.as_ref().is_none_or(|m| !m.is_started()) {
+        if self.backend.feet().is_none() {
             return Err(ActionError::NotPossible("flying needs a physics bot (BotConfig.physics)".into()));
+        }
+        if opts.cavern.is_none() && self.backend.bedrock().is_some() && self.state.player.dimension == NETHER {
+            opts.cavern = Some(NETHER_CAVERN);
         }
         if let Some(station) = &opts.xp_station {
             self.mend_for(target, station).await?;
@@ -104,7 +105,13 @@ impl Bot {
                 tracing::debug!(held = self.state.inventory.held().network_id, "rockets out of hand on the ground");
                 self.hold_fireworks().await?;
             }
-            let order = {
+            #[cfg(feature = "java")]
+            let java = self.java_flight_order(&mut pilot, rockets);
+            #[cfg(not(feature = "java"))]
+            let java = None;
+            let order = if let Some(order) = java {
+                order
+            } else {
                 let Some((world, movement)) = self.backend.physics_mut() else { return Err(ActionError::Disconnected) };
                 match (world.view(), world.registry(), movement.fork()) {
                     (Some(view), Some(registry), Some(fork)) => {
@@ -135,7 +142,7 @@ impl Bot {
         if let Some(leg) = short {
             return Ok(leg);
         }
-        let Some(feet) = self.backend.movement().and_then(|m| m.position()) else { return Ok(Leg::Arrived) };
+        let Some((feet, _)) = self.backend.feet() else { return Ok(Leg::Arrived) };
         let off = (target[0] as f32 + 0.5 - feet[0]).hypot(target[2] as f32 + 0.5 - feet[2]);
         if off > TOUCHDOWN_SHORT {
             tracing::info!(?feet, off, "touched down short");
@@ -153,11 +160,11 @@ impl Bot {
     /// [`LAND_AHEAD`] on) when the elytra wears out with no spare, or the hotbar's rockets are down to `reserve`
     /// with more to restock from.
     async fn land_short(&mut self, pilot: &mut FlightPilot, target: BlockPos, reserve: u32) -> Result<Option<Leg>, ActionError> {
+        let Some(feet) = self.backend.movement().and_then(|m| m.position()) else { return Ok(None) };
         let left = self.elytra_left();
         if left.is_some_and(|l| l <= SWAP_AT) && self.swap_elytra(SWAP_AT).await? {
             tracing::info!(?left, now = ?self.elytra_left(), "elytra swapped");
         }
-        let Some(feet) = self.backend.movement().and_then(|m| m.position()) else { return Ok(None) };
         let (dx, dz) = (target[0] as f32 + 0.5 - feet[0], target[2] as f32 + 0.5 - feet[2]);
         let d = dx.hypot(dz);
         if d <= LAND_AHEAD {

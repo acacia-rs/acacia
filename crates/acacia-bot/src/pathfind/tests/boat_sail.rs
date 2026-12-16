@@ -3,11 +3,12 @@
 
 use super::grid::{Grid, search};
 use super::search::{ORIGIN, kinds, opts};
-use crate::pathfind::boat::{BoatSource, land_leg, sail_leg};
+use crate::pathfind::boat::{BoatSource, Rider, land_leg, sail_leg};
 use crate::pathfind::{Entry, Goal, MoveKind, MovementProfile, SearchOpts};
 
-/// A floating boat's wire height on water whose top block is at y 0.
-const FLOAT_Y: f32 = 0.96;
+/// The river's top water block.
+const WATER_Y: i32 = 0;
+const RIDER: Rider = Rider::Bedrock { seat: [0.0; 3] };
 const FAR_EAST: Goal = Goal::Block([200, 1, 0]);
 
 /// Stone to y 0 (feet at 1) over z -10..=10 from x -32, and a river 7 wide (z -3..=3) from x 5 to `end` (inclusive),
@@ -36,7 +37,7 @@ fn a_river_into_unloaded_chunks_ends_the_path_afloat() {
 #[test]
 fn a_stalled_sail_lands_on_the_best_bank_known() {
     let g = river(2, 47);
-    let land = land_leg(&g.terrain(), [40.5, FLOAT_Y, 0.5], &FAR_EAST, [0.0; 3], MovementProfile::Human).expect("landing leg");
+    let land = land_leg(&g.terrain(), [40.5, 0.5], WATER_Y, &FAR_EAST, RIDER, MovementProfile::Human).expect("landing leg");
     assert!(land.route.complete && land.exit.is_some() && land.target[0] >= 40 && land.target[2].abs() == 4, "{land:?}");
 }
 
@@ -46,7 +47,7 @@ fn a_column_whose_sections_are_still_awaited_is_unknown_water() {
     // and a side bank was landed on.
     let mut g = river(2, 47);
     g.view.insert_sub_chunk(3, 10, 0, &[8, 0]).expect("one high section");
-    let leg = sail_leg(&g.terrain(), [30.5, FLOAT_Y, 0.5], &FAR_EAST, [0.0; 3], MovementProfile::Optimal).expect("partial leg");
+    let leg = sail_leg(&g.terrain(), [30.5, 0.5], WATER_Y, &FAR_EAST, RIDER, MovementProfile::Optimal).expect("partial leg");
     assert!(!leg.route.complete && leg.exit.is_none(), "{leg:?}");
 }
 
@@ -56,7 +57,7 @@ fn a_bank_nearer_the_goal_than_the_unknown_is_landed_on() {
     let goal = Goal::Block([30, 1, 8]);
     let p = search(&g.terrain(), ORIGIN, &goal, &carried());
     assert!(p.nodes.iter().all(|n| n.entry != Entry::Afloat), "{:?}", kinds(&p));
-    let leg = sail_leg(&g.terrain(), [10.5, FLOAT_Y, 0.5], &goal, [0.0; 3], MovementProfile::Optimal).expect("leg");
+    let leg = sail_leg(&g.terrain(), [10.5, 0.5], WATER_Y, &goal, RIDER, MovementProfile::Optimal).expect("leg");
     assert!(leg.route.complete && leg.exit.is_some(), "{leg:?}");
 }
 
@@ -64,12 +65,12 @@ fn a_bank_nearer_the_goal_than_the_unknown_is_landed_on() {
 fn afloat_the_leg_sails_on_then_lands_once_the_river_ends_in_sight() {
     for profile in [MovementProfile::Optimal, MovementProfile::Human] {
         let g = river(2, 47);
-        let on = sail_leg(&g.terrain(), [10.5, FLOAT_Y, 0.5], &FAR_EAST, [0.0; 3], profile).expect("partial leg");
+        let on = sail_leg(&g.terrain(), [10.5, 0.5], WATER_Y, &FAR_EAST, RIDER, profile).expect("partial leg");
         let end = on.route.points.last().expect("points");
         assert!(!on.route.complete && on.exit.is_none() && end[0] >= 40.0, "{profile:?}: {on:?}");
         // More chunks loaded: the river ends at x 70, under the goal's line.
         let g = river(4, 70);
-        let land = sail_leg(&g.terrain(), [end[0], FLOAT_Y, end[1]], &FAR_EAST, [0.0; 3], profile).expect("landing leg");
+        let land = sail_leg(&g.terrain(), *end, WATER_Y, &FAR_EAST, RIDER, profile).expect("landing leg");
         assert!(land.route.complete && land.target[0] >= 70, "{profile:?}: {land:?}");
     }
 }

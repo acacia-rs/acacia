@@ -4,13 +4,14 @@
 
 use std::f32::consts::TAU;
 
-use acacia_physics::{Vec3, WorldView};
+use acacia_physics::Vec3;
 
+use super::glider::Glider;
 use super::pilot::{FlightPilot, LANDING_DIST, Order};
 use super::solve::{Line, best_pitch};
 use super::surface::Surface;
-use super::tube::{Route, tube_score};
-use crate::movement::{Controls, Rollout};
+use super::tube::Route;
+use crate::movement::Controls;
 
 /// Blocks over the line a glide must be, with no crest ahead, to spiral down instead.
 const EXCESS: f32 = 10.0;
@@ -33,8 +34,11 @@ pub(super) struct Orbit {
 
 impl FlightPilot {
     /// The order while spiralling down onto `line`; `None` when not spiralling (once per landing).
-    pub(super) fn orbit_glide(&mut self, r: &Rollout, w: &(impl WorldView + ?Sized), s: &mut dyn Surface, line: &Line, yaw: f32, c: &mut Controls) -> Option<Order> {
-        let st = &r.st;
+    pub(super) fn orbit_glide<W: ?Sized, G: Glider<W>>(&mut self, r: &G, w: &W, s: &mut dyn Surface, line: &Line, yaw: f32, c: &mut Controls) -> Option<Order> {
+        if !G::TUBES {
+            return None;
+        }
+        let st = &r.glide();
         let d = line.dist(st.pos);
         if self.orbit.is_none() && !self.orbited && !line.landing && line.hold.is_empty() && st.pos[1] > line.height_at(d) + EXCESS {
             let floor = circle_floor(s, line.target, self.opts.cruise_margin as f32 / 2.0);
@@ -53,7 +57,7 @@ impl FlightPilot {
         }
         orbit.aim = orbit.route.at(along + AHEAD);
         let route = &orbit.route;
-        self.pitch = best_pitch(self.pitch, -90.0, |p| tube_score(r, yaw, p, route, w, false));
+        self.pitch = best_pitch(self.pitch, -90.0, |p| r.tube_score(yaw, p, route, w, false));
         self.rocket_at = None;
         let pitch = self.pitch_aim.turn(st.pitch, self.pitch).clamp(-90.0, 90.0);
         *c = Controls { forward: 1.0, glide: true, yaw, pitch, ..Controls::default() };

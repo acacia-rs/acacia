@@ -4,16 +4,21 @@
 mod bot;
 mod cave_pilot;
 mod cavern;
+mod glider;
+#[cfg(feature = "java")]
+mod java;
 mod pilot;
 mod orbit;
 mod restock;
 pub mod sim;
 mod solve;
+mod spot;
 mod surface;
 #[cfg(test)]
 mod tests;
 mod tube;
 
+pub use glider::{Glide, Glider};
 pub use pilot::{FlightPilot, Order};
 pub use surface::{ChunkSurface, Surface, TopCache};
 #[cfg(test)]
@@ -28,7 +33,7 @@ pub struct FlyOpts {
     /// Blocks kept between the feet and the highest terrain under the corridor while cruising.
     pub cruise_margin: i32,
     /// Landing spots up to this far (blocks, horizontal) from the target are taken; a little farther for one inland
-    /// when all in it are on an edge (`pilot::find_spot`).
+    /// when all in it are on an edge (`spot::find_spot`).
     pub land_radius: i32,
     /// Rockets kept back for the landing and for climbing over terrain found late.
     pub rocket_reserve: u32,

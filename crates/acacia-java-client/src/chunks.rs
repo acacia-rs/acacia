@@ -59,6 +59,19 @@ impl Chunks {
         self.columns.get(&(x >> 4, z >> 4)).map(|c| self.min_y + c.len() as i32 * 16)
     }
 
+    /// Y of the highest non-air block in column `(x, z)`, `i32::MIN` when it is all air; `None` unloaded.
+    pub fn top(&self, x: i32, z: i32) -> Option<i32> {
+        let column = self.columns.get(&(x >> 4, z >> 4))?;
+        for (i, section) in column.iter().enumerate().rev().filter(|(_, s)| s.non_empty != 0) {
+            let base = self.min_y + i as i32 * 16;
+            let index = |y: i32| Section::index((x & 15) as usize, y as usize, (z & 15) as usize);
+            if let Some(y) = (0..16).rev().find(|&y| !is_air(section.blocks.get(index(y)))) {
+                return Some(base + y);
+            }
+        }
+        Some(i32::MIN)
+    }
+
     /// Copies the column first when a snapshot still holds it. Returns the old state; keeps the non-air count.
     pub(crate) fn set_block(&mut self, pos: [i32; 3], state: u32) -> Option<u32> {
         let (section, index) = self.locate(pos)?;
