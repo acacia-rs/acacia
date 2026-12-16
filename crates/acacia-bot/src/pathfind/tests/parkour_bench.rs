@@ -5,19 +5,20 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Instant;
 
-use super::drive::{PROFILES, Style, drive, macro_opts, seeds, standing};
+use super::drive::{PROFILES, Style, drive, macro_opts, plan, seeds, standing};
 use super::grid::Grid;
 use super::parkour_scenes::{SCENES, Scene};
 use crate::movement::{Rollout, Sim};
 use crate::pathfind::costs::macro_ticks_per_block;
 use crate::pathfind::MovementProfile::{self, Human, Optimal};
-use crate::pathfind::{Goal, search_from};
+use crate::pathfind::Goal;
 
 /// Scenes with no route yet, (name, profile): targets, not regressions. A scene leaving this list must stay out.
-/// `Optimal`: the long drop and the three-gap climb need a takeoff at hop speed, the double neo a neo from a run.
-/// `Human` refuses what one perturbation misses.
-const OPEN: [(&str, MovementProfile); 11] = [
-    ("long drop", Optimal),
+/// The double neo needs a neo from a two-cell run; the three-gap climb's first stone is reached (off a hopped
+/// run-up), its second from that landing is not. `Human` refuses a neo's one-tick takeoff (`tests::neos`), and gets
+/// neither hopped run-ups (long drop, gap 4) nor unlike arrivals kept (chain 2/4/3, turn chain): with them it
+/// crossed all four here, and ran off a pad elsewhere (`Solver::solve`, `Frontier::alts`).
+const OPEN: [(&str, MovementProfile); 10] = [
     ("double neo", Optimal),
     ("up chain 3", Optimal),
     ("chain 2/4/3", Human),
@@ -53,7 +54,7 @@ fn bound(s: &Scene, profile: MovementProfile) -> f32 {
 fn measure(s: &Scene, g: &Grid, profile: MovementProfile) -> Row {
     let (opts, goal) = (macro_opts(profile), Goal::Block(s.goal));
     let t0 = Instant::now();
-    let path = search_from(&g.terrain(), &Rollout::new(standing(s.from).state().expect("started").clone()), &goal, &opts);
+    let path = plan(g, &standing(s.from), &goal, &opts);
     let ms = t0.elapsed().as_secs_f32() * 1000.0;
     let mut row = Row { name: s.name, profile, planned: path.complete, cost: path.cost, ms, rollout_ticks: path.macro_stats.ticks, clean: (0, 0), ticks: None, bound: bound(s, profile) };
     if !path.complete {

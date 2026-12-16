@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use acacia_physics::{Aabb, BlockPhysics, BlockPos, WorldView};
 
+use super::cell::Rect;
 use super::costs::{DANGER_NEAR, HUMAN_JUMP};
 use super::leap::MAX_LEAP_TICKS;
 use super::leap_moves::LeapCand;
@@ -34,6 +35,9 @@ impl WorldView for Flat {
         if pos[1] < 0 { BlockPhysics::solid(self.0) } else { BlockPhysics::AIR }
     }
 }
+
+/// No sprint-jumping is faster (blocks per tick): a jump every tick settles at (sprint 0.13 + push 0.2) / (1 - 0.546).
+const HEAD_HIT_VMAX: f32 = 0.73;
 
 /// Ticks of sprinting before holding jump that the reach tries (`None`: never jump).
 const JUMP_AFTER: [Option<usize>; 7] = [None, Some(0), Some(1), Some(2), Some(3), Some(5), Some(8)];
@@ -90,7 +94,11 @@ pub(crate) fn leap_floor<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, mom: &M
     let (lo, hi) = ([c.q[0] as f32, c.q[2] as f32], [c.q[0] as f32 + 1.0, c.q[2] as f32 + 1.0]);
     let d = (lo[0] - x).max(x - hi[0]).max(0.0).hypot((lo[1] - z).max(z - hi[1]).max(0.0));
     // Other floors (ice) carry more speed than the flat run assumes.
-    let ticks = if t.friction([p[0], p[1] - 1, p[2]]) > env.friction {
+    // Under a ceiling a jump cuts short, hops come faster than in the open, and each adds its push.
+    let low = !t.body_clear(p, Rect::FOOT, mom.feet(p)[1] + env.jump_rise);
+    let ticks = if low {
+        d / HEAD_HIT_VMAX
+    } else if t.friction([p[0], p[1] - 1, p[2]]) > env.friction {
         d / (env.leap_vmax * (base.traits().speed / env.movement_speed).max(1.0))
     } else {
         (reach.ticks(d) - 1.0).max(0.0)

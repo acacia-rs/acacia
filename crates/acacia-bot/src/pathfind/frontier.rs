@@ -12,7 +12,7 @@ use super::goal::{Goal, Speed};
 use super::leap_moves::{LeapCand, Line};
 use super::mac::Macro;
 use super::moves::{Edge, MoveKind};
-use super::node::{Entry, KeyMap, Momentum, NodeKey};
+use super::node::{Entry, KeyMap, MAX_ALT, Momentum, NodeKey};
 use super::terrain::Spot;
 use super::work::Work;
 
@@ -104,6 +104,9 @@ pub(super) struct Frontier<'s> {
     paces: [Speed; 2],
     favour: Option<&'s Favour>,
     hazards: Option<&'s Hazards>,
+    /// Keep leap landings that move unlike the one already at their node ([`NodeKey::alt`]).
+    /// TODO: for Human too: its extra routes land narrow leaps the live aim misses (`tests::corner_runs`, off the pad).
+    pub alts: bool,
 }
 
 impl<'s> Frontier<'s> {
@@ -113,7 +116,7 @@ impl<'s> Frontier<'s> {
         let h = goal.estimate(start.key.pos, paces[0], start.key.entry == Entry::Rest);
         let (open, recs) = (BinaryHeap::from([Open { f: 0.0, g: 0.0, index: 0, lazy: NONE }]), vec![start]);
         let (works, macs, lazies, shorts) = Default::default();
-        Self { recs, index, open, works, macs, lazies, shorts, best: [0; 7], best_score: [h; 7], goal, speed, paces, favour, hazards }
+        Self { recs, index, open, works, macs, lazies, shorts, best: [0; 7], best_score: [h; 7], goal, speed, paces, favour, hazards, alts: false }
     }
 
     /// The next node to expand or leap to solve, skipping those a cheaper path made stale.
@@ -156,22 +159,31 @@ impl<'s> Frontier<'s> {
         let rec = self.recs[i as usize];
         let threat = self.hazards.map_or(0.0, |h| h.edge(rec.key.pos, e.pos));
         let g = rec.g + self.favour.map_or(e.cost, |f| f.cost(rec.key.pos, e.pos, e.cost, self.speed)) + threat;
-        let key = NodeKey { pos: e.pos, entry: e.entry, ..rec.key };
+        let mut key = NodeKey { pos: e.pos, entry: e.entry, alt: 0, ..rec.key };
         let (placed, raw) = (rec.placed + e.work.places(), rec.raw + e.cost);
         let mut next = Rec { key, spot: e.spot, kind: e.kind, parent: i, g, raw, placed, work: NONE, mac: NONE, mom: e.mom };
-        let j = match self.index.entry(key) {
-            Slot::Occupied(o) => {
-                let j = *o.get();
-                if self.recs[j as usize].g <= g {
-                    return;
+        let j = loop {
+            match self.index.entry(key) {
+                Slot::Occupied(o) => {
+                    let j = *o.get();
+                    let old = &self.recs[j as usize];
+                    // Leap landings only: on open ground every arrival runs on alike, and tripling them tripled searches.
+                    if self.alts && e.kind == MoveKind::Parkour && key.alt < MAX_ALT && old.mom.unlike(&e.mom) {
+                        key.alt += 1;
+                        next.key = key;
+                        continue;
+                    }
+                    if old.g <= g {
+                        return;
+                    }
+                    break j;
                 }
-                j
-            }
-            Slot::Vacant(v) => {
-                let j = self.recs.len() as u32;
-                self.recs.push(next);
-                v.insert(j);
-                j
+                Slot::Vacant(v) => {
+                    let j = self.recs.len() as u32;
+                    self.recs.push(next);
+                    v.insert(j);
+                    break j;
+                }
             }
         };
         if !e.work.is_empty() {

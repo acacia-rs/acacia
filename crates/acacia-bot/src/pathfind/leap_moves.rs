@@ -17,8 +17,11 @@ use super::solve::{Miss, Solved, Solver};
 use super::terrain::{Blocks, Spot, SpotKind, Terrain};
 use crate::movement::{Sim, SimWorld};
 
-/// Farthest cardinal leap (blocks to the landing cell): from rest a 4-gap needs a two-block run-up.
-const MAX_CARDINAL: i32 = 7;
+/// Farthest cardinal leap (blocks to the landing cell): the widest gap with a run-up long enough to hop along
+/// ([`LeapCtl::hops`](super::leap::LeapCtl::hops): a hop is about four blocks).
+const MAX_CARDINAL: i32 = 11;
+/// Farthest landing off the axes, along its longer side.
+const MAX_OFF_AXIS: i32 = 7;
 /// Widest gap (blocks between the two cells) of an off-axis landing offered: what a jump onto the lowest dry floor
 /// spans. Which of them a node's jump reaches is the arc's to say ([`JumpArc::spans`]).
 const MAX_DIAGONAL_GAP: f32 = 6.0;
@@ -52,7 +55,7 @@ fn gcd(a: i32, b: i32) -> i32 {
 
 /// Every offset, nearest first, so a blocked cell is found before the targets it shadows.
 static OFFSETS: LazyLock<Vec<Offset>> = LazyLock::new(|| {
-    let diagonals = (2..=MAX_CARDINAL).flat_map(|a| (1..=a).map(move |b| (a, b))).filter(|&(a, b)| ((a - 1) as f32).hypot((b - 1) as f32) <= MAX_DIAGONAL_GAP);
+    let diagonals = (2..=MAX_OFF_AXIS).flat_map(|a| (1..=a).map(move |b| (a, b))).filter(|&(a, b)| ((a - 1) as f32).hypot((b - 1) as f32) <= MAX_DIAGONAL_GAP);
     let mut tos: Vec<(i32, i32)> = (2..=MAX_CARDINAL).map(|k| (k, 0)).chain(diagonals).collect();
     tos = tos.iter().flat_map(|&(a, b)| [(a, b), (b, a)]).flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).collect();
     tos.sort_by_key(|&(a, b)| (a * a + b * b, a, b));

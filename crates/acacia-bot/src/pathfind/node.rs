@@ -38,11 +38,17 @@ pub struct NodeKey {
     pub pos: BlockPos,
     pub mode: Mode,
     pub entry: Entry,
+    /// Which of the arrivals kept under one entry this is ([`Momentum::unlike`]): a cheaper arrival does not prune
+    /// one moving unlike it, which may make a leap the cheaper one misses.
+    pub alt: u8,
 }
+
+/// Arrivals kept per entry besides the first.
+pub(crate) const MAX_ALT: u8 = 2;
 
 impl NodeKey {
     pub fn rest(pos: BlockPos) -> Self {
-        Self { pos, mode: Mode::Ground, entry: Entry::Rest }
+        Self { pos, mode: Mode::Ground, entry: Entry::Rest, alt: 0 }
     }
 }
 
@@ -135,6 +141,12 @@ impl Momentum {
     /// (`LeapCtl::overhang`), not on the near edge.
     pub fn overhangs(&self) -> bool {
         self.has(ON_GROUND) && [0, 2].iter().any(|&i| (self.off[i] >= OFF_Q as i16 && self.vel[i] > 0) || (self.off[i] < 0 && self.vel[i] < 0))
+    }
+
+    /// Moving unlike `other` for the next leap's reach: over a tenth of a block apart, or 0.01 blocks a tick.
+    pub fn unlike(&self, other: &Self) -> bool {
+        let far = |a: i16, b: i16, most: f32| (f32::from(a) - f32::from(b)).abs() > most;
+        [0, 2].iter().any(|&i| far(self.off[i], other.off[i], 0.1 * OFF_Q) || far(self.vel[i], other.vel[i], 0.01 * VEL_Q))
     }
 
     /// Blocks per tick.

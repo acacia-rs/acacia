@@ -30,7 +30,10 @@ impl<W: ?Sized> Solver<'_, W> {
 
 /// The start and controller of one perturbed execution.
 fn perturbed<S: Sim>(start: &S, mut ctl: LeapCtl, takeoff: Option<u16>, p: &Perturbation) -> (S, LeapCtl) {
-    if let Some(k) = takeoff.filter(|_| p.jump != 0) {
+    if let Some(h) = ctl.hops {
+        // A landing sets each later jump: only the first is early or late.
+        ctl.hops = Some((i32::from(h) + i32::from(p.jump)).clamp(0, i32::from(u8::MAX)) as u8);
+    } else if let Some(k) = takeoff.filter(|_| p.jump != 0) {
         ctl.jump = JumpAt::Tick((i32::from(k) + i32::from(p.jump)).clamp(0, i32::from(u8::MAX)) as u8);
     }
     ctl.aim.bias = p.yaw;

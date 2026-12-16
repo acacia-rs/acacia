@@ -5,7 +5,10 @@ use acacia_physics::BlockPos;
 
 use super::control::centre;
 use super::leap::{JumpAt, LeapCtl};
-use super::solve::{Attempt, MAX_COAST, MAX_TAKEOFF, Solver};
+use super::solve::{Attempt, MAX_COAST, MAX_TAKEOFF, Solved, Solver};
+
+/// Last tick the hopping of a run-up is started on: a hop's length in ticks, so every landing place is tried.
+pub(super) const HOP_PHASES: u8 = 12;
 use crate::movement::{Sim, StepIn};
 
 impl<W: ?Sized> Solver<'_, W> {
@@ -35,6 +38,24 @@ impl<W: ?Sized> Solver<'_, W> {
             }
         }
         Some((lo, at_hi))
+    }
+
+    /// The fastest leap that sprint-jumps along its run-up ([`LeapCtl::hops`]), over the tick the hopping starts on:
+    /// that sets where the last landing before the gap falls, and only one near the edge crosses.
+    pub(super) fn hopped<S: StepIn<W>>(&mut self, start: &S, mut ctl: LeapCtl) -> Option<Solved> {
+        let mut best: Option<Solved> = None;
+        for k in 0..=HOP_PHASES {
+            (ctl.jump, ctl.hops) = (JumpAt::Never, Some(k));
+            let a = self.attempt(start, ctl);
+            let hops = a.bodies.windows(2).filter(|w| w[0].on_ground && !w[1].on_ground).count();
+            // One jump is a plain leap, which the takeoff search covers.
+            if let Some(s) = (a.clean && hops > 1).then(|| self.judge(start, a)).flatten() {
+                if best.as_ref().is_none_or(|b| s.ticks < b.ticks) {
+                    best = Some(s);
+                }
+            }
+        }
+        best
     }
 
     /// `a` if it landed, else the coast that lands it when it went long (binary search: a later coast

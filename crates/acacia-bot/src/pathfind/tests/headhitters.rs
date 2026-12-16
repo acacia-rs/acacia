@@ -1,9 +1,9 @@
 //! Head-hitters: leaps under a ceiling, which bump it and come down sooner.
 
-use super::drive::{PROFILES, macro_opts, plan, standing};
+use super::drive::{PROFILES, Style, assert_arrived, drive, macro_opts, plan, standing};
 use super::grid::Grid;
 use super::leaps::{gap_course, leap_and_follow};
-use crate::pathfind::{Aim, Goal, JumpAt, LeapCtl, MoveKind, run};
+use crate::pathfind::{Aim, Goal, JumpAt, LeapCtl, Macro, MoveKind, MovementProfile, PathNode, run};
 
 const START: [f32; 3] = [-0.5, 1.0, 0.5];
 
@@ -80,12 +80,18 @@ fn strafing_at_forty_five_degrees_gains_nothing() {
     assert!(strafed < straight && strafed > straight * 0.8, "straight {straight}, strafed {strafed}");
 }
 
-/// A ceiling two blocks up cuts every jump short of a 2-gap: no leap is planned under it.
+/// A ceiling two blocks up cuts every single jump short of a 2-gap. Hopping along the run-up under it comes faster
+/// than in the open (each bump lands at once, each jump pushes again) and crosses: `Optimal` only (`Solver::hopped`).
 #[test]
-fn no_two_gap_under_a_ceiling_two_up() {
+fn a_two_gap_under_a_ceiling_two_up_takes_a_hopped_run_up() {
     let g = under_ceiling(2, 2);
-    for profile in PROFILES {
-        let path = plan(&g, &standing(START), &Goal::Block([6, 1, 0]), &macro_opts(profile));
-        assert!(!path.complete && path.nodes.iter().all(|n| n.kind != MoveKind::Parkour), "{profile:?}: {:?}", path.nodes);
-    }
+    let human = plan(&g, &standing(START), &Goal::Block([6, 1, 0]), &macro_opts(MovementProfile::Human));
+    assert!(!human.complete && human.nodes.iter().all(|n| n.kind != MoveKind::Parkour), "{:?}", human.nodes);
+    let (opts, goal) = (macro_opts(MovementProfile::Optimal), Goal::Block([6, 1, 0]));
+    let path = plan(&g, &standing(START), &goal, &opts);
+    let hopped = |n: &PathNode| matches!(n.mac, Some(Macro::Leap(l)) if l.hops.is_some());
+    assert!(path.complete && path.nodes.iter().any(hopped), "{:?}", path.nodes.iter().map(|n| (n.kind, n.pos)).collect::<Vec<_>>());
+    // TODO: it arrives after two re-plans; under a ceiling the hops are not yet followed exactly as planned.
+    let o = drive(&g, &mut standing(START), path.nodes, &goal, &opts, Style::default(), |_, _| {});
+    assert_arrived(&o, [6, 1, 0]);
 }

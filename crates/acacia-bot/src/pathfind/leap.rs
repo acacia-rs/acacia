@@ -9,6 +9,8 @@ use crate::movement::Controls;
 
 /// Ticks a leap may take, run-up included.
 pub(crate) const MAX_LEAP_TICKS: u16 = 40;
+/// Ticks a leap off a hopped run-up ([`LeapCtl::hops`]) may take.
+pub(super) const MAX_HOPPED_TICKS: u16 = 64;
 /// Below the target's floor by this much, a leap has failed.
 const FELL: f32 = 1.5;
 
@@ -98,6 +100,9 @@ pub struct LeapCtl {
     /// Down at the target's floor height with the box over its cell counts, the feet past it: a full-speed landing on
     /// the front edge of a one-block stone ([`Shape::far`](super::shape::Shape::far)).
     pub overhang: bool,
+    /// Sprint-jump along the run-up from this tick on, each landing short of the target going straight into the next
+    /// jump: the one that crosses takes off at hop speed (`Solver::hopped` searches the tick that puts it at the edge).
+    pub hops: Option<u8>,
     pub aim: Aim,
     t: u16,
     air: u16,
@@ -110,7 +115,7 @@ pub struct LeapCtl {
 impl LeapCtl {
     pub fn new(target: BlockPos, feet: f32, jump: JumpAt, coast: Option<u8>, aim: Aim) -> Self {
         let (t, air, grounded, jumped, origin, takeoff) = (0, 0, false, false, None, None);
-        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, aim, t, air, grounded, jumped, origin, takeoff }
+        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, aim, t, air, grounded, jumped, origin, takeoff }
     }
 
     /// The tick the jump was pressed on, once it was.
@@ -178,13 +183,18 @@ impl Controller for LeapCtl {
         }
         // Landed elsewhere, or a jump pressed on the ground did not lift off.
         if b.on_ground && (self.air > 0 || self.jumped) {
+            if self.hops.is_none() {
+                return Phase::Failed;
+            }
+            (self.air, self.jumped) = (0, false);
+        }
+        let cap = if self.hops.is_some() { MAX_HOPPED_TICKS } else { MAX_LEAP_TICKS };
+        if self.t >= cap || b.pos[1] < self.feet - FELL {
             return Phase::Failed;
         }
-        if self.t >= MAX_LEAP_TICKS || b.pos[1] < self.feet - FELL {
-            return Phase::Failed;
-        }
-        // Falling below a dry target's floor in the air, it can no longer be reached.
-        if !self.wet && self.air > 0 && b.vel[1] < 0.0 && b.pos[1] < self.feet - LAND_EPS {
+        // Falling below a dry target's floor in the air, it can no longer be reached (a hop of a run-up comes down
+        // below a higher one).
+        if !self.wet && self.hops.is_none() && self.air > 0 && b.vel[1] < 0.0 && b.pos[1] < self.feet - LAND_EPS {
             return Phase::Failed;
         }
         let tick = self.t;
@@ -217,7 +227,7 @@ impl Controller for LeapCtl {
                 JumpAt::Along(x) => self.along(origin, b) >= x,
                 JumpAt::Within(d) => self.to_target(b) <= d,
                 JumpAt::Never => false,
-            };
+            } || self.hops.is_some_and(|k| tick >= u16::from(k));
             if c.jump {
                 (self.jumped, self.takeoff) = (true, Some(tick));
             }
