@@ -1,11 +1,12 @@
-//! Which leaps a node offers: landing cells around it (cardinal up to 7 blocks, the diagonals (2,1) (2,2)
-//! (3,1) (3,2) (4,1)), each over at least one gap cell, through a corridor that is clear at jump height, onto
-//! a dry floor one up to three down or into water deeper below.
+//! Which leaps a node offers: landing cells around it (up to 7 blocks along an axis, any cell off it the open-air
+//! jump arc spans), each over at least one gap cell, through a corridor that is clear at jump height, onto a dry
+//! floor one up to three down or into water deeper below.
 
 use std::sync::LazyLock;
 
 use acacia_physics::BlockPos;
 
+use super::arc::JumpArc;
 use super::cache::{Counts, Store, feet_key};
 use super::cell::Rect;
 use super::moves::offset;
@@ -14,11 +15,16 @@ use super::rollout::PlanSim;
 use super::shape::{CORNER, STRAIGHT, Shape, WIDE, neo};
 use super::solve::{Miss, Solved, Solver};
 use super::terrain::{Blocks, Spot, SpotKind, Terrain};
-use crate::movement::Sim;
+use crate::movement::{Sim, SimWorld};
 
 /// Farthest cardinal leap (blocks to the landing cell): from rest a 4-gap needs a two-block run-up.
 const MAX_CARDINAL: i32 = 7;
-const DIAGONALS: [(i32, i32); 5] = [(2, 1), (2, 2), (3, 1), (3, 2), (4, 1)];
+/// Widest gap (blocks between the two cells) of an off-axis landing offered: what a jump onto the lowest dry floor
+/// spans. Which of them a node's jump reaches is the arc's to say ([`JumpArc::spans`]).
+const MAX_DIAGONAL_GAP: f32 = 6.0;
+/// Offsets (longer side first) the corner fan is tried for: it costs about 17 leaps' rollouts, and offered for every
+/// offset it starved a neo's search of its budget (`tests::neos`).
+const CORNERS: [(i32, i32); 5] = [(2, 1), (2, 2), (3, 1), (3, 2), (4, 1)];
 /// Dry landings from one up to three down.
 const DRY_DY: [i32; 5] = [1, 0, -1, -2, -3];
 /// Farthest neo (cells to the landing): round a wall three thick with a two-cell run-up. Flat, only walls one and
@@ -28,9 +34,6 @@ const MAX_NEO: i32 = 6;
 const HEAD_HITTER_RISE: f32 = 0.15;
 /// Deepest drop scanned for a water landing.
 const MAX_WATER_DROP: i32 = 16;
-/// Widest gap a sprint-jump clears onto a floor no lower than the takeoff, without speed or jump effects
-/// (`tests::leaps`: four lands, five never does).
-const MAX_FLAT_GAP: usize = 4;
 /// Horizontal speed (blocks per tick) from which a node counts as running (`node::speed_bin` 1 and up).
 pub(super) const RUNNING: f32 = 0.12;
 
@@ -49,7 +52,8 @@ fn gcd(a: i32, b: i32) -> i32 {
 
 /// Every offset, nearest first, so a blocked cell is found before the targets it shadows.
 static OFFSETS: LazyLock<Vec<Offset>> = LazyLock::new(|| {
-    let mut tos: Vec<(i32, i32)> = (2..=MAX_CARDINAL).map(|k| (k, 0)).chain(DIAGONALS).collect();
+    let diagonals = (2..=MAX_CARDINAL).flat_map(|a| (1..=a).map(move |b| (a, b))).filter(|&(a, b)| ((a - 1) as f32).hypot((b - 1) as f32) <= MAX_DIAGONAL_GAP);
+    let mut tos: Vec<(i32, i32)> = (2..=MAX_CARDINAL).map(|k| (k, 0)).chain(diagonals).collect();
     tos = tos.iter().flat_map(|&(a, b)| [(a, b), (b, a)]).flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).collect();
     tos.sort_by_key(|&(a, b)| (a * a + b * b, a, b));
     tos.dedup();
@@ -135,7 +139,7 @@ impl LeapCand {
 }
 
 /// The leap targets from `p` (standing at `from`, starting as `start`) that pass the geometric prefilters.
-pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: Spot, start: &S) -> Vec<LeapCand> {
+pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: Spot, start: &S, arc: &JumpArc) -> Vec<LeapCand> {
     let mut found = Vec::new();
     // Per crossed cell: no floor at the start's level; per cell and lane shape: body clear at takeoff and jump height.
     const W: i32 = 2 * MAX_CARDINAL + 1;
@@ -152,8 +156,8 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
         // Risen a little, not a full jump: a head-hitter under a ceiling two up still clears a gap (`tests::headhitters`).
         *clears[at((dx, dz))][usize::from(diagonal)].get_or_insert_with(|| t.body_clear(q, rect, from.feet) && t.body_clear(q, rect, from.feet + HEAD_HITTER_RISE))
     };
-    let traits = start.traits();
-    let plain = !traits.jump_boost && traits.speed <= S::envelope().movement_speed;
+    // The arc is flown off default ground: a slicker floor (ice) carries more speed than it assumes.
+    let bounded = t.friction([p[0], p[1] - 1, p[2]]) <= S::envelope().friction;
     let [vx, _, vz] = start.body().vel;
     let running = vx.hypot(vz) >= RUNNING;
     for (i, off) in OFFSETS.iter().enumerate() {
@@ -161,6 +165,9 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
         if running && vx * off.to.0 as f32 + vz * off.to.1 as f32 <= 0.0 {
             continue;
         }
+        // The jump may leave from the last floor cell of a run-up along the line; a way round a wall is no shorter.
+        let edge = off.crossed.iter().take_while(|&&c| !gap(c)).last().copied().unwrap_or((0, 0));
+        let fits = |to: &Spot| !bounded || arc.spans((off.to.0 - edge.0, off.to.1 - edge.1), to.feet - from.feet);
         let k = off.to.0.abs().max(off.to.1.abs());
         // Crossed cells of a cardinal lane are its steps 1..k in order.
         let blocked: Vec<i32> = if off.diagonal { Vec::new() } else { (1..k).filter(|&i| !clear(off.crossed[i as usize - 1], false)).collect() };
@@ -173,7 +180,7 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
                         let (s, wall) = ((side.0 as i8, side.1 as i8), (w0 as u8, w1 as u8));
                         for across in 0..=1 {
                             let column = offset(p, off.to.0 + across * side.0, 0, off.to.1 + across * side.1);
-                            let dry = landings(t, column).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])));
+                            let dry = landings(t, column).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && fits(to));
                             found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: s, wall, across: across as i8, corner: false }));
                         }
                     }
@@ -188,15 +195,15 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
         let open = off.crossed.iter().filter(|&&c| clear(c, off.diagonal)).count();
         if open < off.crossed.len() {
             // A diagonal clipping a corner, not walled all along: the corner fan may curve round it.
-            if off.diagonal && open > 0 {
-                let dry = landings(t, offset(p, off.to.0, 0, off.to.1)).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])));
+            let (a, b) = (off.to.0.abs(), off.to.1.abs());
+            if open > 0 && CORNERS.contains(&(a.max(b), a.min(b))) {
+                let dry = landings(t, offset(p, off.to.0, 0, off.to.1)).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && fits(to));
                 found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner: true }));
             }
             continue;
         }
-        let too_wide = !off.diagonal && plain && widest_gap(&off.crossed, &mut gap) > MAX_FLAT_GAP;
         for (q, to) in landings(t, offset(p, off.to.0, 0, off.to.1)) {
-            if !(too_wide && !to.wet && q[1] >= p[1]) {
+            if fits(&to) {
                 found.push(LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner: false });
             }
         }
@@ -227,16 +234,6 @@ pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom,
         // Turning off the line adds no reach: a leap that fell short straight falls short wide too.
         if off.diagonal && matches!(solved, Err(Miss::Other)) { solver.solve(&start, q, to.feet, to.wet, wide) } else { solved }
     })
-}
-
-/// Most gap cells in a row along `crossed`.
-fn widest_gap(crossed: &[(i32, i32)], gap: &mut impl FnMut((i32, i32)) -> bool) -> usize {
-    let (mut run, mut widest) = (0, 0);
-    for &c in crossed {
-        run = if gap(c) { run + 1 } else { 0 };
-        widest = widest.max(run);
-    }
-    widest
 }
 
 /// `start` turned towards `(dx, dz)` if it stands still: a standing player faces where it goes next (a `Human`

@@ -2,12 +2,13 @@
 //! (`docs/pathfind-plan.md` "Macro moves"), cached across nodes ([`RolloutCache`]) and capped by a rollout
 //! tick budget.
 
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 use std::sync::Arc;
 use std::time::Instant;
 
 use acacia_physics::BlockPos;
 
+use super::arc::JumpArc;
 use super::cache::{Counts, Store};
 use super::cell::AVOID;
 use super::costs::{DANGER_NEAR, HUMAN_JUMP, RISK, RISK_MARGIN};
@@ -21,7 +22,7 @@ use super::profile::MovementProfile;
 use super::solve::{Miss, Solved, Solver};
 use super::terrain::{Blocks, Spot, SpotKind, Terrain};
 use super::rollout::PlanSim;
-use crate::movement::{Controls, Motion, Sim};
+use crate::movement::{Controls, Motion};
 
 /// Macro rollouts may take this share (1/n) of a search's time budget. The default tick budget alone takes about the
 /// whole budget, so a slowed search ran out of time just after it, and the partial path it fell back to led into the
@@ -58,6 +59,8 @@ pub(crate) struct Macros<'a, S> {
     /// No rollouts after this: the rest of the search's time is for classic moves (see [`MACRO_TIME_SHARE`]).
     pub deadline: Instant,
     pub stats: Cell<MacroStats>,
+    /// The base's open-air jump, measured when the first leap is looked for.
+    pub arc: OnceCell<JumpArc>,
 }
 
 /// Macro moves start standing dry on a node the search did not change.
@@ -110,12 +113,12 @@ pub(crate) fn successors<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, 
 }
 
 /// Leap targets from `p`, to be solved when the search reaches them.
-pub(crate) fn leap_candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: Spot, (entry, mom): (Entry, &Momentum), m: &Macros<S>) -> Vec<LeapCand> {
+pub(crate) fn leap_candidates<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, from: Spot, (entry, mom): (Entry, &Momentum), m: &Macros<S>) -> Vec<LeapCand> {
     let stats = m.stats.get();
     if !m.leaps || !can_start(entry, from) || stats.exhausted {
         return Vec::new();
     }
-    leap_moves::candidates(t, p, from, &mom.synth(p, m.base))
+    leap_moves::candidates(t, p, from, &mom.synth(p, m.base), m.arc.get_or_init(|| JumpArc::new(m.base)))
 }
 
 /// The leap from `p` to `c` as edges (the fastest, and the farthest landing if it differs), if it lands;

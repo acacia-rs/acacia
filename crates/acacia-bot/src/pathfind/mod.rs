@@ -14,6 +14,7 @@
 //! blocking thread for long searches) or a synthetic grid in tests.
 
 mod alter;
+mod arc;
 mod astar;
 pub mod boat;
 mod bot_goto;

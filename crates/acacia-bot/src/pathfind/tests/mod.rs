@@ -1,5 +1,6 @@
 mod alter;
 mod alter_sim;
+mod arc;
 mod boat_legs;
 mod boat_sail;
 mod chunk_cache;
@@ -35,6 +36,8 @@ mod headhitters;
 mod keyed;
 mod live_noise;
 mod neos;
+mod parkour_bench;
+mod parkour_scenes;
 mod partials;
 mod surfaces;
 mod macro_start;

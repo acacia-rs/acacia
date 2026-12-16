@@ -14,7 +14,7 @@ use super::terrain::{Blocks, Terrain};
 use crate::movement::{Controls, Sim, SimWorld, StepIn};
 
 /// A floor under y 0 of the given friction, air above.
-pub struct Flat(f32);
+pub struct Flat(pub(super) f32);
 
 #[cfg(feature = "java")]
 impl Flat {
