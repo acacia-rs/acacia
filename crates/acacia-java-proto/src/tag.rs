@@ -96,9 +96,17 @@ impl Tag {
             }
             Tag::String(s) => write_string(s, out),
             Tag::List(items) => {
-                out.push(items.first().map_or(TAG_END, Tag::kind));
+                let element = list_element_kind(items);
+                out.push(element);
                 (items.len() as i32).write(out);
-                items.iter().for_each(|t| t.write_payload(out));
+                for item in items {
+                    let plain_compound = matches!(item, Tag::Compound(entries) if !is_wrapper(entries));
+                    if element == TAG_COMPOUND && !plain_compound {
+                        Tag::Compound(vec![(String::new(), item.clone())]).write_payload(out);
+                    } else {
+                        item.write_payload(out);
+                    }
+                }
             }
             Tag::Compound(entries) => {
                 for (key, value) in entries {
@@ -120,15 +128,75 @@ impl Tag {
     }
 }
 
-// Modified UTF-8 matches UTF-8 except for NUL and supplementary characters, which the bot's payloads avoid.
+/// `ListTag.identifyRawElementType`: a mixed list is written as compounds, each non-compound element wrapped as `{"": e}`.
+fn list_element_kind(items: &[Tag]) -> u8 {
+    let first = items.first().map_or(TAG_END, Tag::kind);
+    if items.iter().all(|t| t.kind() == first) { first } else { TAG_COMPOUND }
+}
+
+fn is_wrapper(entries: &[(String, Tag)]) -> bool {
+    matches!(entries, [(key, _)] if key.is_empty())
+}
+
+/// `ListTag.tryUnwrap`: the inverse of the mixed-list wrapping.
+fn unwrap_element(tag: Tag) -> Tag {
+    match tag {
+        Tag::Compound(mut entries) if is_wrapper(&entries) => entries.remove(0).1,
+        other => other,
+    }
+}
+
+/// `DataOutput.writeUTF`: modified UTF-8, which writes NUL as C0 80 and a supplementary character as its two surrogates
+/// of three bytes each. Cut at a character boundary when longer than the u16 length allows.
+pub(crate) fn mutf8(s: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(s.len());
+    for c in s.chars() {
+        let mark = out.len();
+        let mut units = [0u16; 2];
+        for &unit in c.encode_utf16(&mut units).iter() {
+            match unit {
+                0 => out.extend([0xC0, 0x80]),
+                1..=0x7F => out.push(unit as u8),
+                0x80..=0x7FF => out.extend([0xC0 | (unit >> 6) as u8, 0x80 | (unit & 0x3F) as u8]),
+                _ => out.extend([0xE0 | (unit >> 12) as u8, 0x80 | ((unit >> 6) & 0x3F) as u8, 0x80 | (unit & 0x3F) as u8]),
+            }
+        }
+        if out.len() > usize::from(u16::MAX) {
+            out.truncate(mark);
+            break;
+        }
+    }
+    out
+}
+
+/// `DataInputStream.readUTF`'s decoding; a malformed sequence reads as U+FFFD.
+fn from_mutf8(bytes: &[u8]) -> String {
+    let mut units = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        let cont = |at: usize| bytes.get(at).filter(|c| *c & 0xC0 == 0x80).map(|c| u16::from(c & 0x3F));
+        let (unit, used) = match b {
+            0..=0x7F => (Some(u16::from(b)), 1),
+            0xC0..=0xDF => (cont(i + 1).map(|c| u16::from(b & 0x1F) << 6 | c), 2),
+            0xE0..=0xEF => (cont(i + 1).zip(cont(i + 2)).map(|(c1, c2)| u16::from(b & 0x0F) << 12 | c1 << 6 | c2), 3),
+            _ => (None, 1),
+        };
+        units.push(unit.unwrap_or(0xFFFD));
+        i += used;
+    }
+    String::from_utf16_lossy(&units)
+}
+
 fn write_string(s: &str, out: &mut Vec<u8>) {
-    (s.len().min(usize::from(u16::MAX)) as u16).write(out);
-    out.extend_from_slice(&s.as_bytes()[..s.len().min(usize::from(u16::MAX))]);
+    let bytes = mutf8(s);
+    (bytes.len() as u16).write(out);
+    out.extend_from_slice(&bytes);
 }
 
 fn read_string(input: &mut &[u8]) -> Result<String, Error> {
     let len = usize::from(u16::read(input)?);
-    Ok(String::from_utf8_lossy(take(input, len)?).into_owned())
+    Ok(from_mutf8(take(input, len)?))
 }
 
 fn read_len(input: &mut &[u8]) -> Result<usize, Error> {
@@ -163,7 +231,8 @@ fn read_payload(kind: u8, input: &mut &[u8], depth: u32) -> Result<Tag, Error> {
             if count > input.len() {
                 return Err(Error::Invalid("NBT list length"));
             }
-            Tag::List((0..count).map(|_| read_payload(element, input, depth + 1)).collect::<Result<_, _>>()?)
+            let items = (0..count).map(|_| read_payload(element, input, depth + 1)).collect::<Result<Vec<_>, _>>()?;
+            Tag::List(if element == TAG_COMPOUND { items.into_iter().map(unwrap_element).collect() } else { items })
         }
         TAG_COMPOUND => {
             let mut entries = Vec::new();
@@ -208,6 +277,33 @@ mod tests {
         let mut input = &out[..];
         assert_eq!(Tag::read_root(&mut input), Ok(Some(tag)));
         assert!(input.is_empty());
+    }
+
+    #[test]
+    fn mixed_lists_are_wrapped_like_vanilla() {
+        let mixed = Tag::List(vec![Tag::String("a".into()), Tag::Compound(vec![("k".into(), Tag::Byte(1))])]);
+        let mut out = Vec::new();
+        mixed.write_root(&mut out);
+        // list of compounds, 2 elements; the string rides in {"": "a"}
+        assert_eq!(&out[..6], &[9, 10, 0, 0, 0, 2]);
+        assert_eq!(&out[6..], &[8, 0, 0, 0, 1, b'a', 0, 1, 0, 1, b'k', 1, 0]);
+        assert_eq!(Tag::read_root(&mut &out[..]), Ok(Some(mixed)));
+    }
+
+    #[test]
+    fn strings_are_modified_utf8() {
+        // NUL is C0 80; U+1F600 is its surrogates D83D DE00 as three bytes each (`DataOutput.writeUTF`)
+        let mut out = Vec::new();
+        Tag::String("a\0\u{e9}\u{1F600}".into()).write_root(&mut out);
+        assert_eq!(out, [8, 0, 11, b'a', 0xC0, 0x80, 0xC3, 0xA9, 0xED, 0xA0, 0xBD, 0xED, 0xB8, 0x80]);
+        assert_eq!(Tag::read_root(&mut &out[..]), Ok(Some(Tag::String("a\0\u{e9}\u{1F600}".into()))));
+    }
+
+    #[test]
+    fn a_long_string_is_cut_at_a_character() {
+        let mut out = Vec::new();
+        Tag::String("\u{20AC}".repeat(30_000)).write_root(&mut out);
+        assert_eq!(u16::from_be_bytes([out[1], out[2]]), 65_535 / 3 * 3);
     }
 
     #[test]

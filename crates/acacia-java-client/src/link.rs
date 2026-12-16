@@ -22,7 +22,7 @@ pub struct Packet {
 }
 
 /// What the reader hands over: a play packet, or one of a reconfiguration (already answered).
-pub(crate) enum Received {
+pub enum Received {
     Play(Packet),
     Configuration(i32, Vec<u8>),
 }
@@ -51,7 +51,10 @@ pub struct Link {
 }
 
 impl Link {
-    pub(crate) fn spawn(connection: Connection, cookies: Cookies) -> Link {
+    /// Takes over a connection that has finished configuration, for callers that do their own login (a login
+    /// plugin query answer) and want the raw packets without [`crate::Client`]'s world tracking. `cookies` seeds
+    /// the cookie store the configuration phase answers from; pass an empty map when there are none.
+    pub fn spawn(connection: Connection, cookies: Cookies) -> Link {
         let (reader, writer) = connection.into_halves();
         let (commands, outgoing) = mpsc::unbounded_channel();
         let (deliver, events) = mpsc::unbounded_channel();
@@ -71,11 +74,11 @@ impl Link {
     }
 
     /// The next packet; `None` after the connection has ended and its last error was delivered. Cancel-safe.
-    pub(crate) async fn recv(&mut self) -> Option<Result<Received, Error>> {
+    pub async fn recv(&mut self) -> Option<Result<Received, Error>> {
         self.events.recv().await
     }
 
-    pub(crate) fn try_recv(&mut self) -> Option<Result<Received, Error>> {
+    pub fn try_recv(&mut self) -> Option<Result<Received, Error>> {
         self.events.try_recv().ok()
     }
 }

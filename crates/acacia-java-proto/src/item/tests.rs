@@ -256,10 +256,28 @@ fn decoded_components_round_trip() {
         book_pages: Some(vec!["page".into()]),
         removed: vec![12, 18],
         unread: false,
+        extra: vec![],
     };
     let mut out = Vec::new();
     components.write(&mut out);
-    assert_eq!(Components::read(&mut &out[..]), Ok(components));
+    let back = Components::read(&mut &out[..]).unwrap();
+    assert_eq!((back.potion, &back.book_pages), (components.potion, &components.book_pages));
+    let mut again = Vec::new();
+    back.write(&mut again);
+    assert_eq!(again, out, "an unedited read writes the same bytes");
+}
+
+#[test]
+fn an_edited_typed_field_beats_the_raw_bytes_read_with_it() {
+    let mut out = Vec::new();
+    Components { book_pages: Some(vec!["a".into()]), ..Components::default() }.write(&mut out);
+    let mut edited = Components::read(&mut &out[..]).unwrap();
+    edited.book_pages = Some(vec!["b".into()]);
+    let mut written = Vec::new();
+    edited.write(&mut written);
+    let back = Components::read(&mut &written[..]).unwrap();
+    assert_eq!(back.book_pages, Some(vec!["b".into()]));
+    assert_eq!(back.extra.len(), 1, "one writable_book_content entry, not two");
 }
 
 #[test]
