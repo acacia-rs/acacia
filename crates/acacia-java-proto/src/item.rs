@@ -7,6 +7,9 @@ mod composites;
 pub mod potions;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_typed;
+pub mod typed;
 
 use crate::wire::read_len;
 use crate::{Error, VarInt, Wire, nbt, read_varint, write_varint};
@@ -62,6 +65,8 @@ pub struct Components {
     pub removed: Vec<i32>,
     /// A component was read past without being kept: writing this patch back would lose it.
     pub unread: bool,
+    /// Raw values of the components [`typed`] encodes, by type id; use [`Components::set`] and [`Components::get`].
+    pub extra: Vec<(i32, Vec<u8>)>,
 }
 
 impl Components {
@@ -168,12 +173,20 @@ impl Components {
         if let Some(id) = self.map_id {
             put(MAP_ID, &|out| write_varint(id, out));
         }
-        if let Some(id) = self.potion {
+        // A typed field is written only when it differs from the raw bytes read alongside it (an edit); unedited,
+        // the raw bytes go out, so rich values survive.
+        let raw = |id: i32| self.extra.iter().find(|(i, _)| *i == id).map(|(_, v)| v.as_slice());
+        let potion_edited = self.potion.is_some() && !raw(POTION_CONTENTS).is_some_and(|r| potions::read_plain(&mut &r[..]).ok().flatten() == self.potion);
+        let pages_edited = self.book_pages.is_some() && !raw(WRITABLE_BOOK_CONTENT).is_some_and(|r| books::read_pages(&mut &r[..]).is_ok_and(|(pages, _)| Some(pages) == self.book_pages));
+        if let Some(id) = self.potion.filter(|_| potion_edited) {
             put(POTION_CONTENTS, &|out| potions::write_plain(id, out));
         }
-        if let Some(pages) = &self.book_pages {
+        if let Some(pages) = self.book_pages.as_ref().filter(|_| pages_edited) {
             put(WRITABLE_BOOK_CONTENT, &|out| books::write_pages(pages, out));
         }
+        let shadowed = |id: i32| (id == POTION_CONTENTS && potion_edited) || (id == WRITABLE_BOOK_CONTENT && pages_edited);
+        added.extend(self.extra.iter().filter(|(id, _)| !shadowed(*id)).cloned());
+        added.sort_by_key(|&(id, _)| id);
         added
     }
 }
@@ -214,15 +227,18 @@ fn read_component(id: i32, input: &mut &[u8], depth: u32, components: &mut Compo
             }
         }
         MAP_ID => components.map_id = Some(read_varint(input)?),
+        // The typed field is the bots' view; the raw bytes stay in `extra` so rich values survive (see `added`).
         POTION_CONTENTS => {
-            components.potion = potions::read_plain(input)?;
-            components.unread |= components.potion.is_none();
+            let mut plain = *input;
+            typed::capture(id, input, depth, components)?;
+            components.potion = potions::read_plain(&mut plain)?;
         }
         WRITABLE_BOOK_CONTENT => {
-            let (pages, filtered) = books::read_pages(input)?;
-            components.book_pages = Some(pages);
-            components.unread |= filtered;
+            let mut plain = *input;
+            typed::capture(id, input, depth, components)?;
+            components.book_pages = Some(books::read_pages(&mut plain)?.0);
         }
+        id if typed::CAPTURED.contains(&id) => typed::capture(id, input, depth, components)?,
         _ => {
             components::skip(id, input, depth)?;
             components.unread = true;
