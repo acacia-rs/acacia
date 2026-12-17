@@ -16,6 +16,10 @@
 mod alter;
 mod arc;
 mod astar;
+mod detour;
+mod keyed;
+mod keys;
+mod offsets;
 pub mod boat;
 mod bot_goto;
 mod cache;

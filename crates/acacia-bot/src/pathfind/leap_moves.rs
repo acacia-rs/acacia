@@ -2,37 +2,39 @@
 //! jump arc spans), each over at least one gap cell, through a corridor that is clear at jump height, onto a dry
 //! floor one up to three down or into water deeper below.
 
-use std::sync::LazyLock;
+use std::cell::OnceCell;
 
 use acacia_physics::BlockPos;
 
 use super::arc::JumpArc;
 use super::cache::{Counts, Store, feet_key};
 use super::cell::Rect;
+use super::detour::Detour;
 use super::moves::offset;
 use super::node::Momentum;
+use super::offsets::{MAX_CARDINAL, OFFSETS};
+use super::profile::MovementProfile;
 use super::rollout::PlanSim;
 use super::shape::{CORNER, STRAIGHT, Shape, WIDE, neo};
 use super::solve::{Miss, Solved, Solver};
 use super::terrain::{Blocks, Spot, SpotKind, Terrain};
 use crate::movement::{Sim, SimWorld};
 
-/// Farthest cardinal leap (blocks to the landing cell): the widest gap with a run-up long enough to hop along
-/// ([`LeapCtl::hops`](super::leap::LeapCtl::hops): a hop is about four blocks).
-const MAX_CARDINAL: i32 = 11;
-/// Farthest landing off the axes, along its longer side.
-const MAX_OFF_AXIS: i32 = 7;
-/// Widest gap (blocks between the two cells) of an off-axis landing offered: what a jump onto the lowest dry floor
-/// spans. Which of them a node's jump reaches is the arc's to say ([`JumpArc::spans`]).
-const MAX_DIAGONAL_GAP: f32 = 6.0;
 /// Offsets (longer side first) the corner fan is tried for: it costs about 17 leaps' rollouts, and offered for every
 /// offset it starved a neo's search of its budget (`tests::neos`).
 const CORNERS: [(i32, i32); 5] = [(2, 1), (2, 2), (3, 1), (3, 2), (4, 1)];
+/// Reach (blocks) a quarter turn in the air costs a leap round a wall, and the most its way may turn in all: air
+/// steering is a tenth of the takeoff speed a tick. Fitted to the neos that land (`tests::neos::neo_reach_by_rollout`:
+/// flat, walls one and two thick, whose ways turn a quarter).
+const TURN_COST: f32 = 1.3;
+const MAX_TURN: f32 = 135.0;
 /// Dry landings from one up to three down.
 const DRY_DY: [i32; 5] = [1, 0, -1, -2, -3];
 /// Farthest neo (cells to the landing): round a wall three thick with a two-cell run-up. Flat, only walls one and
 /// two thick are in reach; three needs a lower landing (`tests::neos::neo_reach_by_rollout`).
 const MAX_NEO: i32 = 6;
+/// Farthest walled diagonal (cells along its longer side) the tick-level search is asked for.
+const MAX_KEYED: i32 = 5;
 /// Height a leap's corridor is checked at besides the feet: under the 0.2 a ceiling two up leaves.
 const HEAD_HITTER_RISE: f32 = 0.15;
 /// Deepest drop scanned for a water landing.
@@ -40,46 +42,10 @@ const MAX_WATER_DROP: i32 = 16;
 /// Horizontal speed (blocks per tick) from which a node counts as running (`node::speed_bin` 1 and up).
 pub(super) const RUNNING: f32 = 0.12;
 
-/// A landing column relative to the node and the cells the straight line to it crosses.
-struct Offset {
-    to: (i32, i32),
-    /// `to` divided by its components' greatest common divisor: offsets on one line share it.
-    unit: (i32, i32),
-    crossed: Vec<(i32, i32)>,
-    diagonal: bool,
-}
-
-fn gcd(a: i32, b: i32) -> i32 {
-    if b == 0 { a.abs() } else { gcd(b, a % b) }
-}
-
-/// Every offset, nearest first, so a blocked cell is found before the targets it shadows.
-static OFFSETS: LazyLock<Vec<Offset>> = LazyLock::new(|| {
-    let diagonals = (2..=MAX_OFF_AXIS).flat_map(|a| (1..=a).map(move |b| (a, b))).filter(|&(a, b)| ((a - 1) as f32).hypot((b - 1) as f32) <= MAX_DIAGONAL_GAP);
-    let mut tos: Vec<(i32, i32)> = (2..=MAX_CARDINAL).map(|k| (k, 0)).chain(diagonals).collect();
-    tos = tos.iter().flat_map(|&(a, b)| [(a, b), (b, a)]).flat_map(|(a, b)| [(a, b), (-a, b), (a, -b), (-a, -b)]).collect();
-    tos.sort_by_key(|&(a, b)| (a * a + b * b, a, b));
-    tos.dedup();
-    tos.into_iter()
-        .map(|to| {
-            let g = gcd(to.0, to.1);
-            Offset { to, unit: (to.0 / g, to.1 / g), crossed: crossed(to), diagonal: to.0 != 0 && to.1 != 0 }
-        })
-        .collect()
-});
-
-/// Cells (besides both ends) the segment between the two cell centres passes through.
-fn crossed((a, b): (i32, i32)) -> Vec<(i32, i32)> {
-    let steps = 16 * (a.abs() + b.abs());
-    let mut out: Vec<(i32, i32)> = Vec::new();
-    for i in 1..steps {
-        let f = i as f32 / steps as f32;
-        let c = ((0.5 + a as f32 * f).floor() as i32, (0.5 + b as f32 * f).floor() as i32);
-        if c != (0, 0) && c != (a, b) && !out.contains(&c) {
-            out.push(c);
-        }
-    }
-    out
+/// No body passes the cell `(dx, dz)` from `at` at any height of a jump from `feet` that rises `apex`.
+pub(crate) fn walled<B: Blocks>(t: &Terrain<B>, at: BlockPos, (dx, dz): (i32, i32), feet: f32, apex: f32) -> bool {
+    let (q, whole) = (offset(at, dx, 0, dz), Rect::lane(1, 1));
+    !t.body_clear(q, whole, feet) && !t.body_clear(q, whole, feet + apex)
 }
 
 /// Where a leap into column `c` can land: dry floors near the start's height, else the first water below.
@@ -121,6 +87,8 @@ pub(crate) struct LeapCand {
     across: i8,
     /// A diagonal whose straight line clips a corner: solved over the [`CORNER`] fan only.
     corner: bool,
+    /// A walled diagonal no shape is tried for: the tick-level search only (`Solver::keyed`).
+    keyed: bool,
 }
 
 impl LeapCand {
@@ -130,7 +98,7 @@ impl LeapCand {
         // Neos get lines of their own: a straight leap falling short says nothing about one around a wall.
         let (sx, sz) = (i32::from(self.side.0), i32::from(self.side.1));
         let a = 1 + i32::from(self.across);
-        let corner = 64 * i32::from(self.corner);
+        let corner = 64 * i32::from(self.corner || self.keyed);
         ((dx + 16 * a * sx + corner, dz + 16 * a * sz), self.q[1] - p[1])
     }
 
@@ -161,6 +129,13 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
     };
     // The arc is flown off default ground: a slicker floor (ice) carries more speed than it assumes.
     let bounded = t.friction([p[0], p[1] - 1, p[2]]) <= S::envelope().friction;
+    let detour = OnceCell::new();
+    // A walled line is leapt round: the way round, less the run-up over floor, must be within a jump.
+    let rounds = |to: (i32, i32), edge: (i32, i32), spot: &Spot| {
+        let way = detour.get_or_init(|| Detour::new(|c| walled(t, p, c, from.feet, arc.apex()))).to(to);
+        let run_up = (edge.0 as f32).hypot(edge.1 as f32);
+        !bounded || way.is_some_and(|w| w.turn <= MAX_TURN && arc.covers(w.len - run_up + TURN_COST * w.turn / 90.0, spot.feet - from.feet))
+    };
     let [vx, _, vz] = start.body().vel;
     let running = vx.hypot(vz) >= RUNNING;
     for (i, off) in OFFSETS.iter().enumerate() {
@@ -171,6 +146,7 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
         // The jump may leave from the last floor cell of a run-up along the line; a way round a wall is no shorter.
         let edge = off.crossed.iter().take_while(|&&c| !gap(c)).last().copied().unwrap_or((0, 0));
         let fits = |to: &Spot| !bounded || arc.spans((off.to.0 - edge.0, off.to.1 - edge.1), to.feet - from.feet);
+        let round = |to: &Spot| fits(to) && rounds(off.to, edge, to);
         let k = off.to.0.abs().max(off.to.1.abs());
         // Crossed cells of a cardinal lane are its steps 1..k in order.
         let blocked: Vec<i32> = if off.diagonal { Vec::new() } else { (1..k).filter(|&i| !clear(off.crossed[i as usize - 1], false)).collect() };
@@ -183,8 +159,9 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
                         let (s, wall) = ((side.0 as i8, side.1 as i8), (w0 as u8, w1 as u8));
                         for across in 0..=1 {
                             let column = offset(p, off.to.0 + across * side.0, 0, off.to.1 + across * side.1);
-                            let dry = landings(t, column).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && fits(to));
-                            found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: s, wall, across: across as i8, corner: false }));
+                            let to_column = (off.to.0 + across * side.0, off.to.1 + across * side.1);
+                            let dry = landings(t, column).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && fits(to) && rounds(to_column, edge, to));
+                            found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: s, wall, across: across as i8, corner: false, keyed: false }));
                         }
                     }
                 }
@@ -199,15 +176,19 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
         if open < off.crossed.len() {
             // A diagonal clipping a corner, not walled all along: the corner fan may curve round it.
             let (a, b) = (off.to.0.abs(), off.to.1.abs());
-            if open > 0 && CORNERS.contains(&(a.max(b), a.min(b))) {
-                let dry = landings(t, offset(p, off.to.0, 0, off.to.1)).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && fits(to));
-                found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner: true }));
+            let corner = open > 0 && CORNERS.contains(&(a.max(b), a.min(b)));
+            // Farther off, or walled all along its line: left to the tick-level search, if the line is over open air
+            // somewhere (else walking round does).
+            let keyed = !corner && k <= MAX_KEYED && off.crossed.iter().any(|&c| gap(c) && clear(c, true));
+            if corner || keyed {
+                let dry = landings(t, offset(p, off.to.0, 0, off.to.1)).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && round(to));
+                found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner, keyed }));
             }
             continue;
         }
         for (q, to) in landings(t, offset(p, off.to.0, 0, off.to.1)) {
             if fits(&to) {
-                found.push(LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner: false });
+                found.push(LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner: false, keyed: false });
             }
         }
     }
@@ -216,14 +197,27 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
 
 /// The leap to `c` from `p`, solved from `start` (or the cache); `real_yaw`: from the momentum's facing, not turned to
 /// the leap.
-pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom, real_yaw): (&Momentum, bool), start: &S, c: LeapCand, solver: &mut Solver<Terrain<B>>, (cache, n): (&Store, &mut Counts)) -> Result<Solved, Miss> {
+pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom, real_yaw): (&Momentum, bool), start: &S, c: LeapCand, keyed_apex: Option<f32>, solver: &mut Solver<Terrain<B>>, (cache, n): (&Store, &mut Counts)) -> Result<Solved, Miss> {
     let (off, q, to) = (&OFFSETS[usize::from(c.off)], c.q, c.to);
-    let key = (*mom, ((off.to.0, off.to.1, q[1] - p[1]), feet_key(to.feet, p), to.wet, real_yaw, c.side, c.across + 2 * i8::from(c.corner)));
+    let key = (*mom, ((off.to.0, off.to.1, q[1] - p[1]), feet_key(to.feet, p), to.wet, real_yaw, c.side, c.across + 2 * i8::from(c.corner) + 4 * i8::from(c.keyed) + 8 * i8::from(keyed_apex.is_some())));
     cache.leaps.get_or(t, p, key, n, || {
         let start = if real_yaw { start.clone() } else { facing(start, off.to.0 as f32, off.to.1 as f32) };
+        // No shape lands it: the tick-level search, round whatever walls the line.
+        // TODO: for Human too, once its keys are held to the profile's jitter (they are found for an exact aim).
+        // `keyed_apex` (the jump's rise) only where the momentum is exact: the keys are not found again live, so a
+        // start a classic move only guessed leaves the follower nothing but a re-plan.
+        // TODO: a search the follower can run over several ticks' budget, so a keyed leap may follow any move.
+        let keyed = |solver: &mut Solver<Terrain<B>>, missed: Miss| {
+            let Some(apex) = keyed_apex.filter(|_| solver.perturb && solver.profile == MovementProfile::Optimal) else { return Err(missed) };
+            let field = Detour::clear_of(|cell| walled(t, [q[0], p[1], q[2]], cell, mom.feet(p)[1], apex));
+            solver.keyed(&start, q, to.feet, &field).ok_or(missed)
+        };
+        if c.keyed {
+            return keyed(solver, Miss::Other);
+        }
         if c.side != (0, 0) {
             let (side, wall) = ((i32::from(c.side.0), i32::from(c.side.1)), (i32::from(c.wall.0), i32::from(c.wall.1)));
-            return solver.solve(&start, q, to.feet, false, neo(off.unit, side, (c.steps(), c.across), wall));
+            return solver.solve(&start, q, to.feet, false, neo(off.unit, side, (c.steps(), c.across), wall)).or_else(|m| keyed(solver, m));
         }
         // A dry landing with no floor beyond it along the leap: where on it the leap comes down sets the next one.
         let beyond = t.spot(offset(q, off.unit.0, 0, off.unit.1));
@@ -231,7 +225,7 @@ pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom,
         let straight = Shape { drop: to.wet || q[1] < p[1], climb: to.kind == SpotKind::Climb, far, ..STRAIGHT };
         let wide = Shape { drop: straight.drop, climb: straight.climb, far, ..WIDE };
         if c.corner {
-            return solver.solve(&start, q, to.feet, to.wet, Shape { yaws: CORNER.yaws, ..wide });
+            return solver.solve(&start, q, to.feet, to.wet, Shape { yaws: CORNER.yaws, ..wide }).or_else(|m| keyed(solver, m));
         }
         let solved = solver.solve(&start, q, to.feet, to.wet, straight);
         // Turning off the line adds no reach: a leap that fell short straight falls short wide too.

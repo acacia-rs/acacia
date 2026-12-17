@@ -40,6 +40,13 @@ pub(super) struct Rec {
 }
 
 impl Rec {
+    /// Reached by a macro move: its momentum is a simulated move's end, not a classic move's guess.
+    pub fn simulated(&self) -> bool {
+        self.mac != NONE
+    }
+}
+
+impl Rec {
     pub fn start(key: NodeKey, spot: Spot, mom: Momentum) -> Self {
         Self { key, spot, kind: MoveKind::Walk, parent: NONE, g: 0.0, raw: 0.0, placed: 0, work: NONE, mac: NONE, mom }
     }

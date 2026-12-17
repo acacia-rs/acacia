@@ -124,8 +124,9 @@ pub(crate) fn leap_candidates<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: Block
 /// The leap from `p` to `c` as edges (the fastest, and the farthest landing if it differs), if it lands;
 /// `Err(Miss::Other)` once the budget is spent. `real_yaw`: keep the momentum's facing (the live start) rather than
 /// face the leap.
-pub(crate) fn leap<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, mom: &Momentum, c: LeapCand, real_yaw: bool, m: &Macros<S>) -> Result<Vec<Edge>, Miss> {
-    let solved = simulate(t, p, mom, m, |start, solver, cache| leap_moves::solve(t, p, (mom, real_yaw), start, c, solver, cache)).unwrap_or(Err(Miss::Other))?;
+pub(crate) fn leap<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, mom: &Momentum, c: LeapCand, (real_yaw, exact): (bool, bool), m: &Macros<S>) -> Result<Vec<Edge>, Miss> {
+    let apex = m.arc.get_or_init(|| JumpArc::new(m.base)).apex();
+    let solved = simulate(t, p, mom, m, |start, solver, cache| leap_moves::solve(t, p, (mom, real_yaw), start, c, exact.then_some(apex), solver, cache)).unwrap_or(Err(Miss::Other))?;
     let mut out = Vec::with_capacity(2);
     push_leap(t, &mut out, c.q, c.to, solved, MoveKind::Parkour, m.profile);
     Ok(out)

@@ -1,6 +1,8 @@
 mod alter;
 mod alter_sim;
 mod arc;
+mod detour;
+mod keyed_search;
 mod boat_legs;
 mod boat_sail;
 mod chunk_cache;

@@ -104,7 +104,9 @@ pub fn search_cached<S: PlanSim<B>, B: Blocks>(t: &Terrain<B>, live: &S, goal: &
                 }
                 let (Some(m), r) = (&ctx.macros, front.recs[l.parent as usize]) else { continue };
                 // From the search's start, the bot's real facing (it may face away); other nodes face their leap.
-                match macros::leap(t, r.key.pos, &r.mom, l.cand, l.parent == 0, m) {
+                // The momentum is what the bot will have there: simulated moves all the way from the live start.
+                let exact = std::iter::successors(Some(l.parent), |&i| (i != 0).then(|| front.recs[i as usize].parent)).all(|i| i == 0 || front.recs[i as usize].simulated());
+                match macros::leap(t, r.key.pos, &r.mom, l.cand, (l.parent == 0, exact), m) {
                     Ok(es) => {
                         for e in es {
                             debug_assert!(e.cost >= l.floor - 1e-3, "leap {:?} -> {:?} cost {} under its floor {}", r.key.pos, e.pos, e.cost, l.floor);

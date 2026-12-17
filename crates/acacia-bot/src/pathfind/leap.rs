@@ -3,6 +3,7 @@
 use acacia_physics::BlockPos;
 
 use super::control::{Controller, LAND_EPS, Phase, centre, standing_on, yaw_to};
+use super::keys::{Key, Keys};
 use super::profile::Aim;
 use super::rollout::Body;
 use crate::movement::Controls;
@@ -103,6 +104,8 @@ pub struct LeapCtl {
     /// Sprint-jump along the run-up from this tick on, each landing short of the target going straight into the next
     /// jump: the one that crosses takes off at hop speed (`Solver::hopped` searches the tick that puts it at the edge).
     pub hops: Option<u8>,
+    /// The yaw, jump and coast of every tick, for a leap no shape lands (`Solver::keyed`).
+    pub keys: Option<Keys>,
     pub aim: Aim,
     t: u16,
     air: u16,
@@ -115,12 +118,17 @@ pub struct LeapCtl {
 impl LeapCtl {
     pub fn new(target: BlockPos, feet: f32, jump: JumpAt, coast: Option<u8>, aim: Aim) -> Self {
         let (t, air, grounded, jumped, origin, takeoff) = (0, 0, false, false, None, None);
-        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, aim, t, air, grounded, jumped, origin, takeoff }
+        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, keys: None, aim, t, air, grounded, jumped, origin, takeoff }
     }
 
     /// The tick the jump was pressed on, once it was.
     pub fn takeoff(&self) -> Option<u16> {
         self.takeoff
+    }
+
+    /// Ticks it has run.
+    pub fn tick(&self) -> u16 {
+        self.t
     }
 
     /// Left the ground since the move started.
@@ -205,11 +213,14 @@ impl Controller for LeapCtl {
             self.air += 1;
         }
         (c.strafe, c.sneak, c.jump, c.pitch) = (0.0, false, false, 0.0);
-        let coasting = self.coast.is_some_and(|k| self.air >= u16::from(k));
+        let key = self.keys.map(|k| k.get(tick));
+        let coasting = self.coast.is_some_and(|k| self.air >= u16::from(k)) || key.is_some_and(Key::coast);
         if let Some(neo) = self.neo {
             if b.on_ground || !coasting {
                 c.yaw = self.aim.turn(b.yaw, yaw_to(b, neo.aim(b, self.target)));
             }
+        } else if let Some(k) = key {
+            c.yaw = self.aim.turn(b.yaw, yaw_to(b, centre(self.target)) + k.yaw_off());
         } else if b.on_ground {
             c.yaw = self.aim.turn(b.yaw, yaw_to(b, centre(self.target)) + self.yaw_off);
         } else if self.air_aim && !coasting {
@@ -227,7 +238,8 @@ impl Controller for LeapCtl {
                 JumpAt::Along(x) => self.along(origin, b) >= x,
                 JumpAt::Within(d) => self.to_target(b) <= d,
                 JumpAt::Never => false,
-            } || self.hops.is_some_and(|k| tick >= u16::from(k));
+            } || self.hops.is_some_and(|k| tick >= u16::from(k))
+                || key.is_some_and(Key::jump);
             if c.jump {
                 (self.jumped, self.takeoff) = (true, Some(tick));
             }

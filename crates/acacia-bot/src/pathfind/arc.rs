@@ -59,6 +59,12 @@ impl JumpArc {
         (self.apex() >= dy).then_some((k, self.pts[k].0))
     }
 
+    /// Whether any jump covers a way of `path` blocks from the takeoff block's centre to the landing block's, its
+    /// floor `dy` from the takeoff's.
+    pub fn covers(&self, path: f32, dy: f32) -> bool {
+        self.landing(dy).is_some_and(|(_, d)| path <= d + 1.0 + 2.0 * HALF_WIDTH)
+    }
+
     /// Whether any jump from a block lands on the block `(dx, dz)` cells away, its floor `dy` from the takeoff's.
     pub fn spans(&self, (dx, dz): (i32, i32), dy: f32) -> bool {
         let gap = ((dx.abs() - 1).max(0) as f32).hypot((dz.abs() - 1).max(0) as f32);

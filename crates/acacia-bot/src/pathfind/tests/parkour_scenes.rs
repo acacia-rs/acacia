@@ -130,7 +130,7 @@ fn posts() -> Grid {
     g
 }
 
-pub const SCENES: [Scene; 14] = [
+pub const SCENES: [Scene; 17] = [
     Scene { name: "chain 2/3/4/3", grid: chain_2343, from: START, goal: [18, 1, 0] },
     Scene { name: "chain 2/4/3", grid: chain_243, from: START, goal: [14, 1, 0] },
     Scene { name: "turn chain", grid: turn_chain, from: START, goal: [12, 1, 4] },
@@ -145,7 +145,32 @@ pub const SCENES: [Scene; 14] = [
     Scene { name: "up chain 3", grid: up_chain_3, from: START, goal: [18, 5, 0] },
     Scene { name: "fence posts", grid: posts, from: START, goal: [11, 1, 0] },
     Scene { name: "gap 4", grid: gap4, from: START, goal: [7, 1, 0] },
+    Scene { name: "far pillar", grid: far_pillar, from: START, goal: [5, 1, 3] },
+    Scene { name: "diagonal pillar", grid: diagonal_pillar, from: [-3.5, 1.0, -3.5], goal: [5, 1, 5] },
+    Scene { name: "pillar row", grid: pillar_row, from: START, goal: [9, 1, 0] },
 ];
+
+/// A pad two across from the lane with a pillar on the line to it: no straight leap, and too far for the corner fan.
+fn far_pillar() -> Grid {
+    let g = lane();
+    g.fill([4, 0, 2], [6, 0, 4], "stone").fill([2, 0, 1], [2, 3, 1], "stone");
+    g
+}
+
+/// A pad on the diagonal from a floor's corner, a pillar on the line between.
+fn diagonal_pillar() -> Grid {
+    let g = Grid::new();
+    g.fill([-6, 0, -6], [0, 0, 0], "stone").fill([3, 0, 3], [6, 0, 6], "stone").fill([2, 0, 2], [2, 3, 2], "stone");
+    g
+}
+
+/// Two pillars in the lane, each on a one-block stone with the next stone behind it: a neo from a neo's landing.
+fn pillar_row() -> Grid {
+    let g = lane();
+    stones(&g, &[[1, 0, 0], [2, 0, 0], [4, 0, 0], [5, 0, 0]]);
+    g.fill([1, 1, 0], [1, 3, 0], "stone").fill([4, 1, 0], [4, 3, 0], "stone").fill([7, 0, 0], [10, 0, 0], "stone");
+    g
+}
 
 fn gap4() -> Grid {
     let g = lane();

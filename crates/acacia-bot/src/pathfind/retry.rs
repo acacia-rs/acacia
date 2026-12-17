@@ -16,6 +16,8 @@ const SEARCH_ROLLOUTS: u64 = 6;
 const CLOSE_ENOUGH: u32 = 3;
 /// Degrees round an off-line leap's planned takeoff yaw tried first: a corner's landing window is a degree or two
 /// wide, finer than the fans (`tests::keyed`).
+/// Key steps a keyed leap that drifted is turned by, tried in order.
+const KEY_TURNS: [i32; 4] = [1, -1, 2, -2];
 const NEAR: [f32; 12] = [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0];
 
 /// The (takeoff yaw, air aim) pairs a live re-solve of `l` tries, in groups tried in order until one lands: as
@@ -23,7 +25,7 @@ const NEAR: [f32; 12] = [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 3.0, -3.0, 
 /// its own.
 pub(crate) fn retry_yaws(l: &LeapCtl) -> Vec<Vec<(f32, bool)>> {
     let mut planned = vec![(l.yaw_off, l.air_aim)];
-    if l.neo.is_some() || l.hops.is_some() || l.airborne() {
+    if l.neo.is_some() || l.hops.is_some() || l.keys.is_some() || l.airborne() {
         return vec![planned];
     }
     if l.yaw_off != 0.0 || l.air_aim {
@@ -57,6 +59,21 @@ impl<W: ?Sized> Solver<'_, W> {
         };
         let search = u64::from(MAX_LEAP_TICKS) * SEARCH_ROLLOUTS;
         let coasts = || [None].into_iter().chain((0..=MAX_COAST).map(Some));
+        if let Some(keys) = ctl.keys {
+            // Found for one start by a search too dear to run live: the same keys turned a step or two from here on.
+            for steps in KEY_TURNS {
+                if !self.affords(u64::from(MAX_LEAP_TICKS)) {
+                    break;
+                }
+                let mut c = *ctl;
+                c.keys = Some(keys.turned(usize::from(ctl.tick()), steps));
+                let a = self.attempt(live, c);
+                if a.clean && keep(a) {
+                    break;
+                }
+            }
+            return best.map(|(_, a)| a);
+        }
         if ctl.hops.is_some() {
             // From elsewhere a hopped run-up comes down elsewhere: another tick to start hopping on puts its last
             // landing back at the edge.

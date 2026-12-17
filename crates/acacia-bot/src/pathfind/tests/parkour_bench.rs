@@ -14,13 +14,20 @@ use crate::pathfind::MovementProfile::{self, Human, Optimal};
 use crate::pathfind::Goal;
 
 /// Scenes with no route yet, (name, profile): targets, not regressions. A scene leaving this list must stay out.
-/// The double neo needs a neo from a two-cell run; the three-gap climb's first stone is reached (off a hopped
-/// run-up), its second from that landing is not. `Human` refuses a neo's one-tick takeoff (`tests::neos`), and gets
-/// neither hopped run-ups (long drop, gap 4) nor unlike arrivals kept (chain 2/4/3, turn chain): with them it
-/// crossed all four here, and ran off a pad elsewhere (`Solver::solve`, `Frontier::alts`).
-const OPEN: [(&str, MovementProfile); 10] = [
+/// The double neo is crossed, after one re-plan: its first neo follows a classic walk, whose guessed momentum the
+/// neo's one-tick takeoff does not survive. The three-gap climb's first stone is reached (off a hopped run-up), its
+/// second from that landing is not. The far and diagonal pillars are the tick-level search's targets: no leap round
+/// them is found yet (nor known to exist). `Human` refuses a neo's one-tick takeoff (`tests::neos`), gets no keyed
+/// leaps (pillar row), and neither hopped run-ups (long drop, gap 4) nor unlike arrivals kept (chain 2/4/3, turn
+/// chain): with them it crossed all four here, and ran off a pad elsewhere (`Solver::solve`, `Frontier::alts`).
+const OPEN: [(&str, MovementProfile); 15] = [
     ("double neo", Optimal),
     ("up chain 3", Optimal),
+    ("far pillar", Optimal),
+    ("diagonal pillar", Optimal),
+    ("far pillar", Human),
+    ("diagonal pillar", Human),
+    ("pillar row", Human),
     ("chain 2/4/3", Human),
     ("turn chain", Human),
     ("zigzag", Human),
