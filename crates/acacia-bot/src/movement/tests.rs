@@ -1,4 +1,4 @@
-use acacia_client::proto::packets::{ChangeDimension, CorrectPlayerMovePrediction, CorrectPlayerMovePredictionPredictionType};
+use acacia_client::proto::packets::{ChangeDimension, CorrectPlayerMovePrediction, MovePlayer, MovePlayerMode,CorrectPlayerMovePredictionPredictionType};
 use acacia_client::proto::types::{Vec2f, Vec3f};
 use acacia_client::proto::RawPacket;
 
@@ -75,4 +75,49 @@ fn a_dimension_change_stops_the_simulation_until_it_starts_again_standing() {
     // In mid-air the first input falls one tick of gravity, as the server's does.
     let (y, fall) = (input.position.y - EYE_HEIGHT, input.delta.y);
     assert!((y - 69.9216).abs() < 1e-4 && (fall + 0.155232).abs() < 1e-6, "feet {y}, delta {fall}");
+}
+
+fn move_player(runtime_id: u64, feet: [f32; 3], yaw: f32, pitch: f32) -> RawPacket {
+    raw(&MovePlayer {
+        runtime_id: runtime_id as u32,
+        position: Vec3f { x: feet[0], y: feet[1] + EYE_HEIGHT, z: feet[2] },
+        pitch,
+        yaw,
+        head_yaw: yaw,
+        mode: MovePlayerMode::Teleport,
+        on_ground: true,
+        ridden_runtime_id: 0,
+        teleport: None,
+        tick: 0,
+    })
+}
+
+#[test]
+fn a_rotation_only_teleport_turns_the_next_input_and_other_moves_do_not() {
+    let world = acacia_physics::test_world::TestWorld::new();
+    let mut m = Movement::new();
+    m.start([0.5, -60.0, 0.5], 10.0, 5.0);
+    m.tick(&world).unwrap();
+    let look = |m: &mut Movement| {
+        let i = m.tick(&world).unwrap();
+        (i.yaw, i.pitch)
+    };
+    assert_eq!(look(&mut m), (10.0, 5.0));
+    // Another player's teleport and our own turn do not touch the look.
+    m.apply(&move_player(2, [0.5, -60.0, 0.5], 99.0, 40.0), &ME).unwrap();
+    assert_eq!(look(&mut m), (10.0, 5.0));
+    m.controls.yaw = 30.0;
+    assert_eq!(look(&mut m).0, 30.0);
+    // Same position, new rotation.
+    let at = m.position().unwrap();
+    m.apply(&move_player(ME.runtime_entity_id as u64, at, -120.0, 25.0), &ME).unwrap();
+    assert_eq!(look(&mut m), (-120.0, 25.0));
+    assert_eq!(look(&mut m), (-120.0, 25.0), "the turn sticks");
+}
+
+#[test]
+fn a_teleport_before_the_simulation_starts_sets_the_look_it_starts_with() {
+    let mut m = Movement::new();
+    m.apply(&move_player(ME.runtime_entity_id as u64, [0.5, -60.0, 0.5], 77.0, -12.0), &ME).unwrap();
+    assert_eq!((m.controls.yaw, m.controls.pitch), (77.0, -12.0));
 }

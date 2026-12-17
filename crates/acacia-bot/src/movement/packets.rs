@@ -67,7 +67,13 @@ impl Movement {
         }
         let Some(st) = &mut self.physics else {
             // A teleport before movement starts still needs HandledTeleport, or BDS drops our inputs.
-            self.ack_teleport |= packet.id == MovePlayer::ID && u64::from(packet.decode::<MovePlayer>()?.runtime_id) == me.runtime_entity_id;
+            if packet.id == MovePlayer::ID {
+                let m: MovePlayer = packet.decode()?;
+                if u64::from(m.runtime_id) == me.runtime_entity_id {
+                    self.ack_teleport = true;
+                    (self.controls.yaw, self.controls.pitch) = (m.yaw, m.pitch);
+                }
+            }
             return Ok(());
         };
         match packet.id {

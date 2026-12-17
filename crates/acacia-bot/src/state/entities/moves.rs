@@ -32,7 +32,8 @@ impl Entities {
         let to = Vec3f { x: p.x.unwrap_or(old.x), y: p.y.unwrap_or(old.y), z: p.z.unwrap_or(old.z) };
         relocate(e, to, now, false);
         if let Some(r) = p.rot_x {
-            e.pitch = r as f32 * BYTE_ROTATION;
+            // Signed like the spawn's pitch: 192 is -90, not 270.
+            e.pitch = f32::from(r as i8) * BYTE_ROTATION;
         }
         if let Some(r) = p.rot_y {
             e.yaw = r as f32 * BYTE_ROTATION;
