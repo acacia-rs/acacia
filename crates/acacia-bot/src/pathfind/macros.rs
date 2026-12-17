@@ -20,7 +20,7 @@ use super::moves::{Edge, MoveKind};
 use super::node::{Entry, Momentum, run_entry};
 use super::profile::MovementProfile;
 use super::solve::{Miss, Solved, Solver};
-use super::terrain::{Blocks, Spot, SpotKind, Terrain};
+use super::terrain::{Blocks, PLACED_FLOOR, Spot, SpotKind, Terrain};
 use super::rollout::PlanSim;
 use crate::movement::{Controls, Motion};
 
@@ -63,9 +63,10 @@ pub(crate) struct Macros<'a, S> {
     pub arc: OnceCell<JumpArc>,
 }
 
-/// Macro moves start standing dry on a node the search did not change.
+/// Macro moves start standing dry on a node the search did not carve or open; one it placed is shown to them
+/// (`overlay.rs`).
 fn can_start(entry: Entry, from: Spot) -> bool {
-    !matches!(entry, Entry::Air | Entry::Afloat) && from.kind == SpotKind::Stand && !from.wet && from.made == 0
+    !matches!(entry, Entry::Air | Entry::Afloat) && from.kind == SpotKind::Stand && !from.wet && from.made & !PLACED_FLOOR == 0
 }
 
 /// Runs `f` with a solver from `mom` at `p` and books what it simulated; `None` once the budget or time is spent.
@@ -95,7 +96,8 @@ fn simulate<B: Blocks, S: PlanSim<B>, R>(t: &Terrain<B>, p: BlockPos, mom: &Mome
 
 /// Runs and hops from `p`; leaps are offered lazily ([`leap_candidates`], [`leap`]).
 pub(crate) fn successors<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, from: Spot, (entry, mom): (Entry, &Momentum), m: &Macros<S>, out: &mut Vec<Edge>) {
-    if !can_start(entry, from) {
+    // On a placed block there is nothing to run or hop along.
+    if !can_start(entry, from) || from.made != 0 {
         return;
     }
     simulate(t, p, mom, m, |start, solver, (cache, n)| {
@@ -118,15 +120,21 @@ pub(crate) fn leap_candidates<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: Block
     if !m.leaps || !can_start(entry, from) || stats.exhausted {
         return Vec::new();
     }
-    leap_moves::candidates(t, p, from, &mom.synth(p, m.base), m.arc.get_or_init(|| JumpArc::new(m.base)))
+    let mut found = leap_moves::candidates(t, p, from, &mom.synth(p, m.base), m.arc.get_or_init(|| JumpArc::new(m.base)));
+    if from.made != 0 {
+        // Off a block the path placed, along the axes only: a bridge is built along one, and every other leap
+        // from every block of it (each solved from rest, run-ups and all) took the search's whole budget.
+        found.retain(|c| c.plain() && (c.q[0] == p[0] || c.q[2] == p[2]));
+    }
+    found
 }
 
 /// The leap from `p` to `c` as edges (the fastest, and the farthest landing if it differs), if it lands;
 /// `Err(Miss::Other)` once the budget is spent. `real_yaw`: keep the momentum's facing (the live start) rather than
-/// face the leap.
-pub(crate) fn leap<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, mom: &Momentum, c: LeapCand, (real_yaw, exact): (bool, bool), m: &Macros<S>) -> Result<Vec<Edge>, Miss> {
+/// face the leap. `back`: the bot stopped at `p`, and may back up for a run-up.
+pub(crate) fn leap<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, mom: &Momentum, c: LeapCand, (real_yaw, exact, back): (bool, bool, bool), m: &Macros<S>) -> Result<Vec<Edge>, Miss> {
     let apex = m.arc.get_or_init(|| JumpArc::new(m.base)).apex();
-    let solved = simulate(t, p, mom, m, |start, solver, cache| leap_moves::solve(t, p, (mom, real_yaw), start, c, exact.then_some(apex), solver, cache)).unwrap_or(Err(Miss::Other))?;
+    let solved = simulate(t, p, mom, m, |start, solver, cache| leap_moves::solve(t, p, (mom, real_yaw), start, c, (exact.then_some(apex), back), solver, cache)).unwrap_or(Err(Miss::Other))?;
     let mut out = Vec::with_capacity(2);
     push_leap(t, &mut out, c.q, c.to, solved, MoveKind::Parkour, m.profile);
     Ok(out)

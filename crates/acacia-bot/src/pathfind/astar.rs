@@ -106,7 +106,8 @@ pub fn search_cached<S: PlanSim<B>, B: Blocks>(t: &Terrain<B>, live: &S, goal: &
                 // From the search's start, the bot's real facing (it may face away); other nodes face their leap.
                 // The momentum is what the bot will have there: simulated moves all the way from the live start.
                 let exact = std::iter::successors(Some(l.parent), |&i| (i != 0).then(|| front.recs[i as usize].parent)).all(|i| i == 0 || front.recs[i as usize].simulated());
-                match macros::leap(t, r.key.pos, &r.mom, l.cand, (l.parent == 0, exact), m) {
+                let built = front.built(l.parent);
+                match t.with_placed(built.as_ref(), || macros::leap(t, r.key.pos, &r.mom, l.cand, (l.parent == 0, exact, built.is_some()), m)) {
                     Ok(es) => {
                         for e in es {
                             debug_assert!(e.cost >= l.floor - 1e-3, "leap {:?} -> {:?} cost {} under its floor {}", r.key.pos, e.pos, e.cost, l.floor);
@@ -131,7 +132,8 @@ pub fn search_cached<S: PlanSim<B>, B: Blocks>(t: &Terrain<B>, live: &S, goal: &
         }
         edges.clear();
         ctx.blocks_left = opts.kit.blocks.saturating_sub(rec.placed);
-        moves::successors(t, rec.key.pos, rec.spot, (rec.key.entry, &rec.mom), &ctx, &mut edges);
+        let built = if ctx.macros.is_some() { front.built(i) } else { None };
+        t.with_placed(built.as_ref(), || moves::successors(t, rec.key.pos, rec.spot, (rec.key.entry, &rec.mom), &ctx, &mut edges));
         if i == 0 && resting {
             // Classic moves from standing pay their run-up, as the simulated macro moves beside them do.
             let walks = |e: &&mut Edge| e.mac.is_none() && e.work.is_empty() && !e.spot.wet && matches!(e.kind, MoveKind::Walk | MoveKind::Ascend | MoveKind::Descend | MoveKind::Parkour);
@@ -139,7 +141,7 @@ pub fn search_cached<S: PlanSim<B>, B: Blocks>(t: &Terrain<B>, live: &S, goal: &
         }
         edges.iter().for_each(|e| front.relax(i, e));
         if let Some(m) = &ctx.macros {
-            for c in macros::leap_candidates(t, rec.key.pos, rec.spot, (rec.key.entry, &rec.mom), m) {
+            for c in t.with_placed(built.as_ref(), || macros::leap_candidates(t, rec.key.pos, rec.spot, (rec.key.entry, &rec.mom), m)) {
                 // Down into a basin with no way on (a pit floor): never on a path to the goal.
                 if c.q[1] < rec.key.pos[1] && !c.to.wet &&!exits.open::<S, B>(t, c.q, c.to, opts, goal) {
                     continue;

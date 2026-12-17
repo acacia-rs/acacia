@@ -68,6 +68,8 @@ pub(crate) struct Solver<'a, W: ?Sized> {
     pub budget: u64,
     /// A rollout was skipped for want of budget ([`Solver::affords`]).
     pub starved: bool,
+    /// The run-up of a leap that fell short is backed up for instead of hopped (`Solver::backed`).
+    pub backs: bool,
     /// Index of the perturbation that last failed a judgement.
     pub(super) fails_first: usize,
 }
@@ -94,7 +96,7 @@ impl<S> Attempt<S> {
 
 impl<'a, W: ?Sized> Solver<'a, W> {
     pub fn new(w: &'a W, avoid: &'a dyn Fn(BlockPos) -> bool, safe: &'a dyn Fn(BlockPos) -> bool, profile: MovementProfile, perturb: bool, held: Controls) -> Self {
-        Self { w, avoid, pad: profile.hazard_pad(), safe, profile, perturb, held, rollouts: 0, ticks: 0, budget: u64::MAX, starved: false, fails_first: 0 }
+        Self { w, avoid, pad: profile.hazard_pad(), safe, profile, perturb, held, rollouts: 0, ticks: 0, budget: u64::MAX, starved: false, backs: false, fails_first: 0 }
     }
 
     pub fn spent(&self) -> bool {
@@ -224,7 +226,7 @@ impl<W: ?Sized> Solver<'_, W> {
         // Every plain jump fell short: one off a hopped run-up takes off faster. Planning only: its phase search costs
         // most of a follower tick's budget.
         // TODO: for Human too, once a hop-speed landing is followed safely (it ran off a two-cell pad, `tests::corner_runs`).
-        if self.perturb && self.profile == MovementProfile::Optimal && best.is_none() && short && jumps && shape.neo.is_none() && shape.yaws.len() == 1 {
+        if self.perturb && !self.backs && self.profile == MovementProfile::Optimal && best.is_none() && short && jumps && shape.neo.is_none() && shape.yaws.len() == 1 {
             let mut ctl = LeapCtl::new(target, feet, JumpAt::Never, None, Aim::new(self.profile, AIM_SEED));
             (ctl.wet, ctl.climb) = (wet, shape.climb);
             best = self.hopped(start, ctl);

@@ -92,6 +92,12 @@ pub(crate) struct LeapCand {
 }
 
 impl LeapCand {
+    /// Straight at its landing: round no wall or corner.
+    pub fn plain(&self) -> bool {
+        self.side == (0, 0) && !self.corner && !self.keyed
+    }
+
+
     /// The line (unit step, landing dy) it lies on: a nearer leap on it that fell short means this one does too.
     pub fn line(&self, p: BlockPos) -> Line {
         let (dx, dz) = OFFSETS[usize::from(self.off)].unit;
@@ -197,9 +203,9 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
 
 /// The leap to `c` from `p`, solved from `start` (or the cache); `real_yaw`: from the momentum's facing, not turned to
 /// the leap.
-pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom, real_yaw): (&Momentum, bool), start: &S, c: LeapCand, keyed_apex: Option<f32>, solver: &mut Solver<Terrain<B>>, (cache, n): (&Store, &mut Counts)) -> Result<Solved, Miss> {
+pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom, real_yaw): (&Momentum, bool), start: &S, c: LeapCand, (keyed_apex, back): (Option<f32>, bool), solver: &mut Solver<Terrain<B>>, (cache, n): (&Store, &mut Counts)) -> Result<Solved, Miss> {
     let (off, q, to) = (&OFFSETS[usize::from(c.off)], c.q, c.to);
-    let key = (*mom, ((off.to.0, off.to.1, q[1] - p[1]), feet_key(to.feet, p), to.wet, real_yaw, c.side, c.across + 2 * i8::from(c.corner) + 4 * i8::from(c.keyed) + 8 * i8::from(keyed_apex.is_some())));
+    let key = (*mom, ((off.to.0, off.to.1, q[1] - p[1]), feet_key(to.feet, p), to.wet, real_yaw, c.side, c.across + 2 * i8::from(c.corner) + 4 * i8::from(c.keyed) + 8 * i8::from(keyed_apex.is_some()) + 16 * i8::from(back)));
     cache.leaps.get_or(t, p, key, n, || {
         let start = if real_yaw { start.clone() } else { facing(start, off.to.0 as f32, off.to.1 as f32) };
         // No shape lands it: the tick-level search, round whatever walls the line.
@@ -227,9 +233,14 @@ pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom,
         if c.corner {
             return solver.solve(&start, q, to.feet, to.wet, Shape { yaws: CORNER.yaws, ..wide }).or_else(|m| keyed(solver, m));
         }
+        solver.backs = back;
         let solved = solver.solve(&start, q, to.feet, to.wet, straight);
         // Turning off the line adds no reach: a leap that fell short straight falls short wide too.
-        if off.diagonal && matches!(solved, Err(Miss::Other)) { solver.solve(&start, q, to.feet, to.wet, wide) } else { solved }
+        match solved {
+            Err(Miss::Other) if off.diagonal => solver.solve(&start, q, to.feet, to.wet, wide),
+            Err(Miss::Short) if back => solver.backed(&start, q, to.feet, to.wet).ok_or(Miss::Short),
+            solved => solved,
+        }
     })
 }
 

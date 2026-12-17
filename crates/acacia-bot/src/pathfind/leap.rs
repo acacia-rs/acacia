@@ -106,7 +106,11 @@ pub struct LeapCtl {
     pub hops: Option<u8>,
     /// The yaw, jump and coast of every tick, for a leap no shape lands (`Solver::keyed`).
     pub keys: Option<Keys>,
+    /// Walk backwards for this many ticks first (or to the floor's back edge): the run-up of a leap from where the
+    /// bot stopped (`Solver::backed`). They count in no tick of the leap.
+    pub back: u8,
     pub aim: Aim,
+    backed: u8,
     t: u16,
     air: u16,
     grounded: bool,
@@ -118,7 +122,7 @@ pub struct LeapCtl {
 impl LeapCtl {
     pub fn new(target: BlockPos, feet: f32, jump: JumpAt, coast: Option<u8>, aim: Aim) -> Self {
         let (t, air, grounded, jumped, origin, takeoff) = (0, 0, false, false, None, None);
-        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, keys: None, aim, t, air, grounded, jumped, origin, takeoff }
+        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, keys: None, back: 0, aim, backed: 0, t, air, grounded, jumped, origin, takeoff }
     }
 
     /// The tick the jump was pressed on, once it was.
@@ -179,6 +183,15 @@ impl LeapCtl {
 
 impl Controller for LeapCtl {
     fn step(&mut self, b: &Body, peek: &mut dyn FnMut(&Controls) -> Body, c: &mut Controls) -> Phase {
+        if self.backed < self.back {
+            self.backed += 1;
+            (c.strafe, c.sneak, c.jump, c.pitch, c.forward, c.sprint) = (0.0, false, false, 0.0, -1.0, false);
+            c.yaw = self.aim.turn(b.yaw, yaw_to(b, centre(self.target)));
+            if !peek(c).on_ground {
+                (c.forward, self.backed) = (0.0, self.back);
+            }
+            return Phase::Going;
+        }
         let origin = *self.origin.get_or_insert([b.pos[0], b.pos[2]]);
         if self.air > 0 && self.landed(b) {
             return Phase::Done;

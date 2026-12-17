@@ -13,8 +13,9 @@ use super::leap_moves::{LeapCand, Line};
 use super::mac::Macro;
 use super::moves::{Edge, MoveKind};
 use super::node::{Entry, KeyMap, MAX_ALT, Momentum, NodeKey};
-use super::terrain::Spot;
-use super::work::Work;
+use super::overlay::Built;
+use super::terrain::{PLACED_FLOOR, Spot};
+use super::work::{Step, Work};
 
 /// Partial-path candidates are the best nodes by `h + g / c` for each coefficient (Baritone).
 const COEFFICIENTS: [f32; 7] = [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 15.0];
@@ -153,6 +154,24 @@ impl<'s> Frontier<'s> {
     }
 
     /// Queues the leap to `cand` from node `i`, at `floor` (no more than it can cost).
+    /// What the path to `i` has built, if `i` stands on a block of it.
+    pub fn built(&self, i: u32) -> Option<Built> {
+        let mut r = self.recs[i as usize];
+        let (mut cells, mut like) = (Vec::new(), None);
+        while r.spot.made & PLACED_FLOOR != 0 && r.placed > 0 {
+            let places = self.works.get(r.work as usize).into_iter().flat_map(Work::steps).filter_map(|s| match s {
+                Step::Place { against, face } => Some((against, face.offset())),
+                _ => None,
+            });
+            for (against, [dx, dy, dz]) in places.collect::<Vec<_>>().into_iter().rev() {
+                cells.push([against[0] + dx, against[1] + dy, against[2] + dz]);
+                like = Some(against);
+            }
+            r = self.recs[r.parent as usize];
+        }
+        like.map(|l| (cells, l))
+    }
+
     pub fn queue_leap(&mut self, i: u32, cand: LeapCand, floor: f32) {
         let parent_g = self.recs[i as usize].g;
         let g = parent_g + floor;
