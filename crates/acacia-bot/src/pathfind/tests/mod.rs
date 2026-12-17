@@ -1,6 +1,7 @@
 mod alter;
 mod alter_sim;
 mod build_leaps;
+mod speed_leaps;
 mod arc;
 mod detour;
 mod keyed_search;
