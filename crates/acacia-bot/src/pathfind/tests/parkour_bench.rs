@@ -20,15 +20,11 @@ use crate::pathfind::Goal;
 /// keyed leaps (pillar row), and neither hopped run-ups (long drop, gap 4) nor adjusted strides (up chain 3) nor unlike
 /// arrivals kept (chain 2/4/3, turn chain): hops and arrivals crossed those four, and ran off a pad elsewhere
 /// (`Solver::solve`, `Frontier::alts`).
-const OPEN: [(&str, MovementProfile); 14] = [
-    ("double neo", Optimal),
+const OPEN: [(&str, MovementProfile); 10] = [
     ("far pillar", Optimal),
-    ("diagonal pillar", Optimal),
     ("far pillar", Human),
     ("diagonal pillar", Human),
     ("pillar row", Human),
-    ("chain 2/4/3", Human),
-    ("turn chain", Human),
     ("zigzag", Human),
     ("long drop", Human),
     ("double neo", Human),
@@ -36,6 +32,10 @@ const OPEN: [(&str, MovementProfile); 14] = [
     ("up chain 3", Human),
     ("gap 4", Human),
 ];
+
+/// Ticks a bot placed on its floor takes to stand on it: from the air it first makes a classic step, whose guessed end
+/// a neo does not survive. Live bots stand.
+const SETTLE: usize = 5;
 
 struct Row {
     name: &'static str,
@@ -59,15 +59,22 @@ fn bound(s: &Scene, profile: MovementProfile) -> f32 {
 
 fn measure(s: &Scene, g: &Grid, profile: MovementProfile) -> Row {
     let (opts, goal) = (macro_opts(profile), Goal::Block(s.goal));
+    let settled = || {
+        let mut m = standing(s.from);
+        for _ in 0..SETTLE {
+            m.tick(&g.physics());
+        }
+        m
+    };
     let t0 = Instant::now();
-    let path = plan(g, &standing(s.from), &goal, &opts);
+    let path = plan(g, &settled(), &goal, &opts);
     let ms = t0.elapsed().as_secs_f32() * 1000.0;
     let mut row = Row { name: s.name, profile, planned: path.complete, cost: path.cost, ms, rollout_ticks: path.macro_stats.ticks, clean: (0, 0), ticks: None, bound: bound(s, profile) };
     if !path.complete {
         return row;
     }
     for &seed in seeds(profile) {
-        let run = catch_unwind(AssertUnwindSafe(|| drive(g, &mut standing(s.from), path.nodes.clone(), &goal, &opts, Style { seed, shortcuts: true }, |_, _| {})));
+        let run = catch_unwind(AssertUnwindSafe(|| drive(g, &mut settled(), path.nodes.clone(), &goal, &opts, Style { seed, shortcuts: true }, |_, _| {})));
         row.clean.1 += 1;
         if let Ok(o) = run.as_ref().map_err(|_| ()).and_then(|o| if o.diverged == 0 { Ok(o) } else { Err(()) }) {
             row.clean.0 += 1;

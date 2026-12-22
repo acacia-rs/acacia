@@ -2,6 +2,7 @@
 
 use acacia_physics::BlockPos;
 
+use super::bend::{Bend, Leg};
 use super::control::{Controller, LAND_EPS, Phase, centre, standing_on, yaw_to};
 use super::keys::{Key, Keys};
 use super::profile::Aim;
@@ -29,6 +30,10 @@ pub enum JumpAt {
     /// Never: run off the edge and drop.
     Never,
 }
+
+/// What a landing planned from a rounded momentum may be off by (blocks): without it a bot down a hair short of the
+/// planned takeoff runs on for a tick.
+const ROUNDED: f32 = 0.004;
 
 /// A neo's steering, kept relative to the target cell (so a shifted leap keeps it), in lane coordinates from the
 /// start cell's centre. It chases a carrot `ahead` along the lane: on the ground on the run line `lean` across, near
@@ -112,6 +117,8 @@ pub struct LeapCtl {
     /// Walk instead of sprinting for this many ticks first: it shifts where every later step falls, and so how near
     /// the edge the last one is (`Solver::strided`).
     pub walks: u8,
+    /// Off the one hop of the run-up, bend round a pillar beside the lane (`Solver::bent`).
+    pub bend: Option<Bend>,
     pub aim: Aim,
     backed: u8,
     t: u16,
@@ -125,7 +132,7 @@ pub struct LeapCtl {
 impl LeapCtl {
     pub fn new(target: BlockPos, feet: f32, jump: JumpAt, coast: Option<u8>, aim: Aim) -> Self {
         let (t, air, grounded, jumped, origin, takeoff) = (0, 0, false, false, None, None);
-        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, keys: None, back: 0, walks: 0, aim, backed: 0, t, air, grounded, jumped, origin, takeoff }
+        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, keys: None, back: 0, walks: 0, bend: None, aim, backed: 0, t, air, grounded, jumped, origin, takeoff }
     }
 
     /// The tick the jump was pressed on, once it was.
@@ -141,6 +148,11 @@ impl LeapCtl {
     /// Left the ground since the move started.
     pub fn airborne(&self) -> bool {
         self.air > 0
+    }
+
+    /// Ticks off the ground so far.
+    pub fn air_ticks(&self) -> u16 {
+        self.air
     }
 
     fn landed(&self, b: &Body) -> bool {
@@ -170,7 +182,7 @@ impl LeapCtl {
     /// was on no ground as near before it, so the same run results.
     pub fn anchored(mut self, bodies: &[Body], takeoff: Option<u16>) -> Self {
         let (JumpAt::Tick(_), Some(t)) = (self.jump, takeoff) else { return self };
-        let d = self.to_target(&bodies[usize::from(t)]);
+        let d = self.to_target(&bodies[usize::from(t)]) + ROUNDED;
         if bodies[..usize::from(t)].iter().all(|b| !b.on_ground || self.to_target(b) > d) {
             self.jump = JumpAt::Within(d);
         }
@@ -207,7 +219,7 @@ impl Controller for LeapCtl {
         }
         // Landed elsewhere, or a jump pressed on the ground did not lift off.
         if b.on_ground && (self.air > 0 || self.jumped) {
-            if self.hops.is_none() {
+            if self.hops.is_none() || self.bend.is_some_and(|b| b.leg == Leg::Leap) {
                 return Phase::Failed;
             }
             (self.air, self.jumped) = (0, false);
@@ -235,6 +247,10 @@ impl Controller for LeapCtl {
             if b.on_ground || !coasting {
                 c.yaw = self.aim.turn(b.yaw, yaw_to(b, neo.aim(b, self.target)));
             }
+        } else if let Some(bend) = &mut self.bend {
+            let due = self.hops.is_some_and(|k| tick >= u16::from(k));
+            let yaw = if b.on_ground { bend.ground(b, self.target, due) } else { bend.air(self.air) };
+            c.yaw = self.aim.turn(b.yaw, yaw);
         } else if let Some(k) = key {
             c.yaw = self.aim.turn(b.yaw, yaw_to(b, centre(self.target)) + k.yaw_off());
         } else if b.on_ground {

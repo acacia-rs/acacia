@@ -87,6 +87,7 @@ pub fn search_cached<S: PlanSim<B>, B: Blocks>(t: &Terrain<B>, live: &S, goal: &
         deadline: started + opts.budget / MACRO_TIME_SHARE,
         stats: Cell::default(),
         arc: Default::default(),
+        edges: Default::default(),
     });
     let boats = opts.boats.then(|| BoatLegs::new(goal, S::envelope(), opts.profile, &opts.boat_source)).flatten();
     let mut ctx: Ctx<S> = Ctx { parkour: opts.parkour, dig: opts.allow_dig, bridge: opts.allow_bridge, doors: opts.open_doors, kit: &opts.kit, blocks_left: 0, macros, keep: opts.keep.as_deref(), no_body: opts.no_body.as_deref(), boats: boats.as_ref() };

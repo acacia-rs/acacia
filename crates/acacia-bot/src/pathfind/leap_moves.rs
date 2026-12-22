@@ -7,6 +7,7 @@ use std::cell::OnceCell;
 use acacia_physics::BlockPos;
 
 use super::arc::JumpArc;
+use super::bend_moves::{self, Lane};
 use super::cache::{Counts, Store, feet_key};
 use super::cell::Rect;
 use super::detour::Detour;
@@ -26,8 +27,8 @@ const CORNERS: [(i32, i32); 5] = [(2, 1), (2, 2), (3, 1), (3, 2), (4, 1)];
 /// Reach (blocks) a quarter turn in the air costs a leap round a wall, and the most its way may turn in all: air
 /// steering is a tenth of the takeoff speed a tick. Fitted to the neos that land (`tests::neos::neo_reach_by_rollout`:
 /// flat, walls one and two thick, whose ways turn a quarter).
-const TURN_COST: f32 = 1.3;
-const MAX_TURN: f32 = 135.0;
+pub(super) const TURN_COST: f32 = 1.3;
+pub(super) const MAX_TURN: f32 = 135.0;
 /// Dry landings from one up to three down.
 const DRY_DY: [i32; 5] = [1, 0, -1, -2, -3];
 /// Farthest neo (cells to the landing): round a wall three thick with a two-cell run-up. Flat, only walls one and
@@ -49,7 +50,7 @@ pub(crate) fn walled<B: Blocks>(t: &Terrain<B>, at: BlockPos, (dx, dz): (i32, i3
 }
 
 /// Where a leap into column `c` can land: dry floors near the start's height, else the first water below.
-fn landings<B: Blocks>(t: &Terrain<B>, c: BlockPos) -> Vec<(BlockPos, Spot)> {
+pub(super) fn landings<B: Blocks>(t: &Terrain<B>, c: BlockPos) -> Vec<(BlockPos, Spot)> {
     let dry = DRY_DY.iter().map(|&dy| offset(c, 0, dy, 0)).filter_map(|q| Some((q, t.spot(q).filter(|s| s.kind == SpotKind::Stand && !s.wet)?)));
     let mut out: Vec<_> = dry.collect();
     // A ladder or vine over open air: caught in the air. One with a floor under it is walked to and climbed.
@@ -89,17 +90,26 @@ pub(crate) struct LeapCand {
     corner: bool,
     /// A walled diagonal no shape is tried for: the tick-level search only (`Solver::keyed`).
     keyed: bool,
+    /// Bent round a pillar off the end of this lane (`Solver::bent`).
+    lane: Option<Lane>,
 }
 
 impl LeapCand {
+    /// To `q`, bent off the end of `lane`.
+    pub fn bent((q, to, lane): (BlockPos, Spot, Lane)) -> Self {
+        Self { q, to, off: 0, side: lane.dir, wall: (0, 0), across: 0, corner: false, keyed: false, lane: Some(lane) }
+    }
+
     /// Straight at its landing: round no wall or corner.
     pub fn plain(&self) -> bool {
         self.side == (0, 0) && !self.corner && !self.keyed
     }
 
-
     /// The line (unit step, landing dy) it lies on: a nearer leap on it that fell short means this one does too.
     pub fn line(&self, p: BlockPos) -> Line {
+        if self.lane.is_some() {
+            return ((1000 + self.q[0] - p[0], self.q[2] - p[2]), self.q[1] - p[1]);
+        }
         let (dx, dz) = OFFSETS[usize::from(self.off)].unit;
         // Neos get lines of their own: a straight leap falling short says nothing about one around a wall.
         let (sx, sz) = (i32::from(self.side.0), i32::from(self.side.1));
@@ -167,7 +177,7 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
                             let column = offset(p, off.to.0 + across * side.0, 0, off.to.1 + across * side.1);
                             let to_column = (off.to.0 + across * side.0, off.to.1 + across * side.1);
                             let dry = landings(t, column).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && fits(to) && rounds(to_column, edge, to));
-                            found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: s, wall, across: across as i8, corner: false, keyed: false }));
+                            found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: s, wall, across: across as i8, corner: false, keyed: false, lane: None }));
                         }
                     }
                 }
@@ -188,13 +198,13 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
             let keyed = !corner && k <= MAX_KEYED && off.crossed.iter().any(|&c| gap(c) && clear(c, true));
             if corner || keyed {
                 let dry = landings(t, offset(p, off.to.0, 0, off.to.1)).into_iter().filter(|(q, to)| to.kind == SpotKind::Stand && !to.wet && (-2..=1).contains(&(q[1] - p[1])) && round(to));
-                found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner, keyed }));
+                found.extend(dry.map(|(q, to)| LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner, keyed, lane: None }));
             }
             continue;
         }
         for (q, to) in landings(t, offset(p, off.to.0, 0, off.to.1)) {
             if fits(&to) {
-                found.push(LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner: false, keyed: false });
+                found.push(LeapCand { q, to, off: i as u16, side: (0, 0), wall: (0, 0), across: 0, corner: false, keyed: false, lane: None });
             }
         }
     }
@@ -203,8 +213,17 @@ pub(crate) fn candidates<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: S
 
 /// The leap to `c` from `p`, solved from `start` (or the cache); `real_yaw`: from the momentum's facing, not turned to
 /// the leap.
-pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom, real_yaw): (&Momentum, bool), start: &S, c: LeapCand, (keyed_apex, back): (Option<f32>, bool), solver: &mut Solver<Terrain<B>>, (cache, n): (&Store, &mut Counts)) -> Result<Solved, Miss> {
+pub(crate) fn solve<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, (mom, real_yaw): (&Momentum, bool), start: &S, c: LeapCand, ((arc, exact), back): ((&JumpArc, bool), bool), solver: &mut Solver<Terrain<B>>, (cache, n): (&Store, &mut Counts)) -> Result<Solved, Miss> {
     let (off, q, to) = (&OFFSETS[usize::from(c.off)], c.q, c.to);
+    if let Some(lane) = c.lane {
+        let key = (*mom, ((q[0] - p[0], q[2] - p[2], q[1] - p[1]), feet_key(to.feet, p), false, real_yaw, lane.dir, 64 + lane.cells as i8));
+        return cache.leaps.get_or(t, p, key, n, || {
+            let start = if real_yaw { start.clone() } else { facing(start, f32::from(lane.dir.0), f32::from(lane.dir.1)) };
+            let bend = bend_moves::bend(t, p, mom.feet(p)[1], (q, to.feet), lane, arc).ok_or(Miss::Other)?;
+            solver.bent(&start, q, to.feet, bend).ok_or(Miss::Other)
+        });
+    }
+    let keyed_apex = exact.then(|| arc.apex());
     let key = (*mom, ((off.to.0, off.to.1, q[1] - p[1]), feet_key(to.feet, p), to.wet, real_yaw, c.side, c.across + 2 * i8::from(c.corner) + 4 * i8::from(c.keyed) + 8 * i8::from(keyed_apex.is_some()) + 16 * i8::from(back)));
     cache.leaps.get_or(t, p, key, n, || {
         let start = if real_yaw { start.clone() } else { facing(start, off.to.0 as f32, off.to.1 as f32) };

@@ -26,7 +26,7 @@ const NEAR: [f32; 12] = [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0, 3.0, -3.0, 
 /// its own.
 pub(crate) fn retry_yaws(l: &LeapCtl) -> Vec<Vec<(f32, bool)>> {
     let mut planned = vec![(l.yaw_off, l.air_aim)];
-    if l.neo.is_some() || l.hops.is_some() || l.keys.is_some() || l.back > 0 || l.walks > 0 || l.airborne() {
+    if l.neo.is_some() || l.hops.is_some() || l.keys.is_some() || l.back > 0 || l.walks > 0 || l.bend.is_some() || l.airborne() {
         return vec![planned];
     }
     if l.yaw_off != 0.0 || l.air_aim {
@@ -48,6 +48,9 @@ impl<W: ?Sized> Solver<'_, W> {
     /// arriving nearest the planned horizontal velocity `want` (if any) wins, then the fastest, so the moves after
     /// it still start as planned. Within the budget only: the best landing found before it ran out.
     pub(super) fn retry<S: StepIn<W>>(&mut self, ctl: &LeapCtl, live: &S, yaws: &[(f32, bool)], want: Option<Vec3>) -> Option<Attempt<S>> {
+        if ctl.bend.is_some() {
+            return self.bent_again(ctl, live);
+        }
         let off = |v: Vec3| want.map_or(0, |w| ((v[0] - w[0]).hypot(v[2] - w[2]) * 100.0).round() as u32);
         let mut best: Option<((u32, u32), Attempt<S>)> = None;
         let mut keep = |a: Attempt<S>| {

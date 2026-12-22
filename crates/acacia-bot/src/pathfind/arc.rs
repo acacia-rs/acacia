@@ -15,6 +15,8 @@ const HALF_WIDTH: f32 = 0.3;
 pub(crate) struct JumpArc {
     /// (blocks along, feet above the takeoff) at each tick of the jump; index 0 is the takeoff.
     pts: Vec<(f32, f32)>,
+    /// Speed (blocks/tick) on the ground at the takeoff.
+    pub speed: f32,
 }
 
 impl JumpArc {
@@ -44,7 +46,7 @@ impl JumpArc {
             }
             pts.push((b.pos[0] - 0.5, b.pos[1] - DEPTH));
         }
-        Self { pts }
+        Self { pts, speed: takeoff.vel[0].hypot(takeoff.vel[2]) }
     }
 
     /// Highest the feet rise.

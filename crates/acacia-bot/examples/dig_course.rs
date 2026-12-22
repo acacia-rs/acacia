@@ -85,6 +85,12 @@ const COURSES: &[Course] = &[
     Course { name: "drop5", build: &["fill {x-2} {y-1} {z-1} {x} {y-1} {z+1} stone", "fill {x-2} {y-6} {z-3} {x+8} {y-6} {z+3} stone"], goal: [5, -5, 0] },
     Course { name: "drop12", build: &["fill {x-2} {y-1} {z-1} {x} {y-1} {z+1} stone", "fill {x-2} {y-13} {z-3} {x+8} {y-13} {z+3} stone"], goal: [5, -12, 0] },
     Course { name: "down", build: &["fill {x-1} {y-5} {z-1} {x+1} {y-1} {z+1} stone"], goal: [0, -3, 0] },
+    // Round a pillar on the diagonal: a hop that swings out, then a leap turned in the air. Last, for its width in z.
+    Course {
+        name: "leap_pillar",
+        build: &["fill {x-2} {y-1} {z-2} {x+4} {y-1} {z+4} stone", "fill {x+7} {y-1} {z+7} {x+10} {y-1} {z+10} stone", "fill {x+6} {y-1} {z+6} {x+6} {y+2} {z+6} stone"],
+        goal: [9, 0, 9],
+    },
 ];
 
 #[tokio::main(flavor = "current_thread")]

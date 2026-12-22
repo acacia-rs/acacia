@@ -19,8 +19,11 @@ use crate::{ActionError, Bot};
 const POUR_LEAD: f32 = 2.5;
 /// Highest feet over the floor that pour: the block's centre is then 5.1 from the eye, inside the reach.
 const POUR_FROM: f32 = 3.0;
-/// Speed (blocks/tick) a tick's push adds in the air and in water.
-const AIR_PUSH: f32 = 0.02;
+/// Speed (blocks/tick) a tick's push adds in the air and in water, and the share of it the air keeps.
+const AIR_PUSH: f32 = 0.02 * 0.98;
+const AIR_KEEP: f32 = 0.91;
+/// Slower than this (blocks/tick) in the air is stopped.
+const STOPPED: f32 = 2e-4;
 /// Slower than this (blocks/tick) counts as standing: a body still drifting when the water goes is corrected, as
 /// the tick the server takes it away varies (live BDS).
 const STILL: f32 = 0.001;
@@ -79,12 +82,13 @@ impl DropCtl {
         let (here, there) = (to(self.from), to(self.to));
         let across = if self.from[0] == self.to[0] { here[0] } else { here[1] };
         // Off the edge the body is 0.2 short of the cell's middle and stops within 0.6: braking alone keeps it in.
-        let (push, slack) = match self.fell {
-            true => ([-v[0], -v[1]], AIR_PUSH / 2.0),
-            false if across.abs() > OFF_LINE => (here, 0.0),
-            false => (there, 0.0),
+        let push = match self.fell {
+            true if self.poured && rise < 1.0 => (v[0].hypot(v[1]) > AIR_PUSH / 2.0).then_some([-v[0], -v[1]]),
+            true => brake(v),
+            false if across.abs() > OFF_LINE => Some(here),
+            false => Some(there),
         };
-        if push[0].hypot(push[1]) > slack {
+        if let Some(push) = push {
             c.yaw = (-push[0]).atan2(push[1]).to_degrees();
             c.forward = 1.0;
         }
@@ -100,6 +104,25 @@ impl DropCtl {
         }
         DropPhase::Going
     }
+}
+
+/// Which way to push in the air to stop dead, moving `v` a tick: every push is as hard, so the last two are aimed to
+/// cancel out what is left between them. `None` once stopped.
+fn brake(v: [f32; 2]) -> Option<[f32; 2]> {
+    let w = v.map(|c| c * AIR_KEEP);
+    let (speed, next) = (w[0].hypot(w[1]), AIR_PUSH / AIR_KEEP);
+    if speed < STOPPED {
+        return None;
+    }
+    let back = [-w[0], -w[1]];
+    // One push stops it, or it is too fast for two; slower than two can aim at, any push makes it fast enough.
+    if (speed - AIR_PUSH).abs() < STOPPED || speed > AIR_PUSH + next || speed < next - AIR_PUSH {
+        return Some(back);
+    }
+    // The speed left after this push is one the next push stops.
+    let cos = ((next * next - speed * speed - AIR_PUSH * AIR_PUSH) / (2.0 * speed * AIR_PUSH)).clamp(-1.0, 1.0);
+    let sin = (1.0 - cos * cos).sqrt();
+    Some([w[0] * cos - w[1] * sin, w[0] * sin + w[1] * cos])
 }
 
 pub(super) async fn perform(bot: &mut Bot, from: BlockPos, to: BlockPos) -> Result<(), ActionError> {
@@ -137,6 +160,13 @@ fn pour(bot: &mut Bot, to: BlockPos) -> Result<(), ActionError> {
 async fn scoop(bot: &mut Bot, to: BlockPos) -> Result<(), ActionError> {
     let full = |bot: &Bot| bot.state.item(bot.state.inventory.held()) == Some(Item::WaterBucket);
     let air = bot.backend.world().and_then(|w| Some(w.view()?.world().wire_id(w.registry()?.air_id())));
+    // Until the server shows the pour the bucket reads full, and a click would pour again.
+    for _ in 0..SCOOP_TICKS {
+        if !full(bot) {
+            break;
+        }
+        bot.next_tick(|_, _| false).await?;
+    }
     for _ in 0..SCOOP_TRIES {
         if !bot.block_at(to).is_some_and(|(_, s)| s.is_water()) {
             break;
@@ -155,4 +185,22 @@ async fn scoop(bot: &mut Bot, to: BlockPos) -> Result<(), ActionError> {
     }
     tracing::debug!(?to, "the poured water stayed");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn brakes_to_a_stop_from_any_drift() {
+        for i in 0..200 {
+            let (speed, dir) = (0.001 + 0.001 * i as f32, i as f32);
+            let mut v = [speed * dir.cos(), speed * dir.sin()];
+            for _ in 0..12 {
+                let push = brake(v).map_or([0.0; 2], |p| p.map(|c| c * AIR_PUSH / p[0].hypot(p[1])));
+                v = [v[0] * AIR_KEEP + push[0], v[1] * AIR_KEEP + push[1]];
+            }
+            assert!(v[0].hypot(v[1]) < 1.2 * STOPPED, "from {speed}: {v:?}");
+        }
+    }
 }

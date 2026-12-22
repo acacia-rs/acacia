@@ -9,6 +9,8 @@ use std::time::Instant;
 use acacia_physics::BlockPos;
 
 use super::arc::JumpArc;
+use super::bend::Push;
+use super::bend_moves::{self, Edges};
 use super::cache::{Counts, Store};
 use super::cell::AVOID;
 use super::costs::{DANGER_NEAR, HUMAN_JUMP, RISK, RISK_MARGIN, STRIDE_RISK};
@@ -62,6 +64,7 @@ pub(crate) struct Macros<'a, S> {
     pub stats: Cell<MacroStats>,
     /// The base's open-air jump, measured when the first leap is looked for.
     pub arc: OnceCell<JumpArc>,
+    pub edges: Edges,
 }
 
 /// Macro moves start standing dry on a node the search did not carve or open; one it placed is shown to them
@@ -121,7 +124,12 @@ pub(crate) fn leap_candidates<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: Block
     if !m.leaps || !can_start(entry, from) || stats.exhausted {
         return Vec::new();
     }
-    let mut found = leap_moves::candidates(t, p, from, &mom.synth(p, m.base), m.arc.get_or_init(|| JumpArc::new(m.base)));
+    let arc = m.arc.get_or_init(|| JumpArc::new(m.base));
+    let mut found = leap_moves::candidates(t, p, from, &mom.synth(p, m.base), arc);
+    // TODO: for Human too, with the other hopped run-ups (`Solver::solve`).
+    if m.profile == MovementProfile::Optimal && from.made == 0 {
+        found.extend(bend_moves::offers(t, p, from, entry, (arc, Push::of(m.base)), &m.edges).into_iter().map(LeapCand::bent));
+    }
     if m.profile == MovementProfile::Human {
         // No hopped run-ups: from farther back it overran its approach and turned round (`tests::segments`).
         found.retain(|c| c.steps() <= MAX_PLAIN);
@@ -138,8 +146,8 @@ pub(crate) fn leap_candidates<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: Block
 /// `Err(Miss::Other)` once the budget is spent. `real_yaw`: keep the momentum's facing (the live start) rather than
 /// face the leap. `back`: the bot stopped at `p`, and may back up for a run-up.
 pub(crate) fn leap<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, mom: &Momentum, c: LeapCand, (real_yaw, exact, back): (bool, bool, bool), m: &Macros<S>) -> Result<Vec<Edge>, Miss> {
-    let apex = m.arc.get_or_init(|| JumpArc::new(m.base)).apex();
-    let solved = simulate(t, p, mom, m, |start, solver, cache| leap_moves::solve(t, p, (mom, real_yaw), start, c, (exact.then_some(apex), back), solver, cache)).unwrap_or(Err(Miss::Other))?;
+    let arc = m.arc.get_or_init(|| JumpArc::new(m.base));
+    let solved = simulate(t, p, mom, m, |start, solver, cache| leap_moves::solve(t, p, (mom, real_yaw), start, c, ((arc, exact), back), solver, cache)).unwrap_or(Err(Miss::Other))?;
     let mut out = Vec::with_capacity(2);
     push_leap(t, &mut out, c.q, c.to, solved, MoveKind::Parkour, m.profile);
     Ok(out)
@@ -147,7 +155,7 @@ pub(crate) fn leap<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, mom: &
 
 /// Pushes the leap `s` and its far variant, if any.
 fn push_leap<B: Blocks>(t: &Terrain<B>, out: &mut Vec<Edge>, pos: BlockPos, to: Spot, mut s: Solved, kind: MoveKind, profile: MovementProfile) {
-    let mut cost = s.ticks as f32 + if s.ctl.walks > 0 { STRIDE_RISK } else { 0.0 };
+    let mut cost = s.ticks as f32 + if s.ctl.walks > 0 || s.ctl.bend.is_some() { STRIDE_RISK } else { 0.0 };
     if profile == MovementProfile::Human {
         cost += RISK * (1.0 - s.margin / RISK_MARGIN).max(0.0) + if s.ctl.jump == JumpAt::Never { 0.0 } else { HUMAN_JUMP };
     }

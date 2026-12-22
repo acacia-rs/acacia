@@ -425,8 +425,13 @@ make or shorten leaps, speed effects and water buckets. Yardstick: `tests::parko
   pours on the way, brakes, scoops. Bedrock only, not in the Nether, straight walk-offs, at most 24 down.
 - Speed effects: rollouts start from the live attribute; the estimate is scaled by it (`SearchOpts::speed_of`).
 - Live (`examples/dig_course.rs`): bridges, `leap_climb`, `leap_gap4` arrive with 0 re-plans and 0 corrections; drops
-  5, 12 and 16–24 down cost no health where a bare 10-block fall costs 7. Open: a drop draws about one correction at
-  the scoop, up to 1.4 cm, as the tick the server takes the water away varies.
+  5, 12 and 16–24 down cost no health where a bare 10-block fall costs 7. Bedrock's air braking is exact
+  (`brake`), and the scoop comes before the water is five ticks old and flows: no corrections in 11 live drops.
+- Bent leaps (`bend.rs` the move, `bend_search.rs` its arcs, `bent.rs` solve and live re-solve, `bend_moves.rs` where
+  offered; Optimal only, floors only): a hop that swings out and lands at the edge already turned, then a leap turned
+  once in the air, round a pillar no straight leap passes. Arithmetic on the horizontal motion, checked by one rollout.
+  Course `leap_pillar`. Not crossed: the bench's far pillar, off a one-wide floor. The best hop leaves 7 cm with no
+  clearance at all and misses with 2 cm kept; two perfect hops leave 4.
 
 ## R1: persistent chunk cache (2026-11-05)
 
