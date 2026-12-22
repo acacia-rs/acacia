@@ -4,7 +4,7 @@ use acacia_java_physics::attributes::{Attribute, Operation};
 use acacia_java_physics::{Blocks, Keys, Placement, Player};
 use acacia_java_proto::packets::{
     COMMAND_START_FALL_FLYING, COMMAND_START_SPRINTING, COMMAND_STOP_SPRINTING, ClientboundAbilities, Empty, MovePlayerPos, MovePlayerPosRot, MovePlayerRot, MovePlayerStatusOnly,
-    PlayerCommand, PlayerInput, PlayerPosition, PositionMoveRotation, ServerboundAbilities,
+    PlayerCommand, PlayerInput, PlayerPosition, PlayerRotation, PositionMoveRotation, ServerboundAbilities,
 };
 use acacia_java_proto::entity::read_lp_vec3;
 use acacia_java_proto::{Error as WireError, VarInt, Wire, ids, read_varint};
@@ -97,6 +97,14 @@ impl Movement {
         let to = source.teleported(&placement(&packet.change), packet.relatives);
         (self.player.pos, self.player.delta, self.player.yaw, self.player.pitch) = (to.pos, to.delta, to.y_rot, to.x_rot);
         to
+    }
+
+    /// `handleRotatePlayer`: turns the player where it stands; returns its (yaw, pitch).
+    pub(crate) fn turned(&mut self, packet: &PlayerRotation) -> (f32, f32) {
+        let p = &mut self.player;
+        p.yaw = if packet.relative_y { p.yaw } else { 0.0 } + packet.y_rot;
+        p.pitch = (if packet.relative_x { p.pitch } else { 0.0 } + packet.x_rot).clamp(-90.0, 90.0);
+        (p.yaw, p.pitch)
     }
 
     pub(crate) fn apply(&mut self, id: i32, mut input: &[u8], player_id: i32) -> Result<(), WireError> {

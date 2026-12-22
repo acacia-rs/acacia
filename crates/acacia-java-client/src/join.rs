@@ -1,6 +1,6 @@
 use acacia_auth::Account;
 use acacia_java_proto::dialog::{Dialog, Shown, read_show_dialog};
-use acacia_java_proto::packets::{AcceptTeleportation, Empty, INTENT_LOGIN, Intention, LoginHello, Ping, PlayerPosition};
+use acacia_java_proto::packets::{AcceptTeleportation, Empty, INTENT_LOGIN, Intention, LoginHello, MovePlayerRot, Ping, PlayerPosition, PlayerRotation};
 use acacia_java_proto::recipe_book::BookRecipe;
 use acacia_java_proto::recipes::{StonecutterRecipe, read_update_recipes};
 use acacia_java_proto::{PROTOCOL_VERSION, VarInt, Wire, ids};
@@ -193,6 +193,12 @@ impl Client {
                 self.pose = Pose { position: to.pos, y_rot: to.y_rot, x_rot: to.x_rot };
                 let Pose { position: [x, y, z], y_rot, x_rot } = self.pose;
                 self.send(to::ACCEPT_TELEPORTATION, &AcceptTeleportation { id: position.id, x, y, z, y_rot, x_rot })?;
+            }
+            // Vanilla answers at once with both flags clear; the next tick's move still reports the turn.
+            from::PLAYER_ROTATION => {
+                let (y_rot, x_rot) = self.movement.turned(&PlayerRotation::read(&mut &body[..])?);
+                (self.pose.y_rot, self.pose.x_rot) = (y_rot, x_rot);
+                self.send(to::MOVE_PLAYER_ROT, &MovePlayerRot { y_rot, x_rot, flags: 0 })?;
             }
             from::GAME_EVENT if body.first() == Some(&LEVEL_CHUNKS_LOAD_START) => self.loading.chunks_started(),
             from::UPDATE_RECIPES => self.stonecutter = read_update_recipes(&mut &body[..])?,

@@ -95,6 +95,8 @@ fn default_spawn_and_player_position() {
     let bytes = round_trip(PlayerPosition { id: VarInt(9), change, relatives: relative::X | relative::ROTATE_DELTA });
     assert_eq!((bytes[0], bytes.len()), (9, 1 + 6 * 8 + 8 + 4));
     assert_eq!(bytes[bytes.len() - 4..], [0, 0, 1, 1], "a big-endian int, bit = Relative ordinal");
+    let bytes = round_trip(PlayerRotation { y_rot: 90.0, relative_y: false, x_rot: -10.0, relative_x: true });
+    assert_eq!(bytes, [0x42, 0xB4, 0, 0, 0, 0xC1, 0x20, 0, 0, 1], "each angle is followed by its relative flag");
 }
 
 #[test]
