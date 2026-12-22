@@ -1,11 +1,12 @@
 //! Headless execution: the follower drives the real movement simulation on a synthetic course.
 
-use acacia_physics::Vec3;
+use acacia_physics::{BlockPos, Vec3};
 
 use super::grid::{Grid, search};
 use super::search::{ORIGIN, ladder_course, opts};
 use crate::movement::Movement;
 use crate::pathfind::maneuver;
+use crate::pathfind::water_drop::{DropCtl, DropPhase};
 use crate::pathfind::{FollowStatus, Follower, Goal, MoveKind, PathNode, SearchOpts, Sense, Step};
 use crate::world::PhysicsWorld;
 
@@ -24,23 +25,24 @@ pub fn sense(g: &Grid, m: &Movement) -> Sense {
 /// Does a node's work in the grid the way the navigator does it on a server: breaks and doors at
 /// once, placing after the same maneuvers.
 pub fn perform(g: &Grid, world: &PhysicsWorld, m: &mut Movement, node: &PathNode) {
+    let from = m.position().expect("started").map(|v| v.floor() as i32);
     for step in node.work.steps() {
         match step {
             Step::Break(pos) => {
                 g.set_state(pos, "air", "");
             }
             Step::Door { pos, open } => g.set_open(pos, open),
+            Step::WaterDrop { from, to } => water_drop(g, world, m, from, to),
             // The leg itself is `boat::tests`'s: here the bot gets off at the far bank.
             Step::Boat | Step::SailOn => m.start([node.pos[0] as f32 + 0.5, node.feet, node.pos[2] as f32 + 0.5], 0.0, 0.0),
             Step::Place { against, face } => {
                 let target = face.adjacent(against);
-                let [dx, _, dz] = face.offset();
                 for _ in 0..30 {
                     let s = sense(g, m);
                     let ready = if node.kind == MoveKind::Pillar {
                         maneuver::rise(&s, target, &mut m.controls)
                     } else {
-                        maneuver::to_edge(&s, [target[0] - dx, target[1] + 1, target[2] - dz], (dx, dz), &mut m.controls)
+                        maneuver::to_bridge(&s, target, face, (from, node.pos), &mut m.controls)
                     };
                     if ready {
                         break;
@@ -53,6 +55,25 @@ pub fn perform(g: &Grid, world: &PhysicsWorld, m: &mut Movement, node: &PathNode
             }
         }
     }
+}
+
+/// The drop with its pour and scoop; asserts that it lands in the water.
+fn water_drop(g: &Grid, world: &PhysicsWorld, m: &mut Movement, from: BlockPos, to: BlockPos) {
+    let mut ctl = DropCtl::new(from, to);
+    for _ in 0..120 {
+        match ctl.step(&sense(g, m), &mut m.controls) {
+            DropPhase::Going => {}
+            DropPhase::Pour => _ = g.set_state(to, "water", "liquid_depth=0"),
+            DropPhase::Landed => {
+                let s = sense(g, m);
+                assert!(s.in_water, "landed beside the water, at {:?}", s.pos);
+                g.set_state(to, "air", "");
+                return;
+            }
+        }
+        m.tick(world);
+    }
+    panic!("no landing at {to:?}: {:?}", m.position());
 }
 
 fn run(g: &Grid, start: Vec3, goal: Goal, max_ticks: u32, parkour: bool) -> Run {

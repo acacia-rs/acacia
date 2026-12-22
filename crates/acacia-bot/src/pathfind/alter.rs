@@ -116,16 +116,45 @@ fn level<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: Spot, (dx, dz): (
     if cl.work.steps().any(|s| matches!(s, Step::Door { pos, .. } if pos[0] == side[0] && pos[2] == side[2])) {
         made |= OPENED;
     }
-    let e = S::envelope();
-    let mut cost = costs::walk(e) + cl.cost;
+    let mut cost = costs::walk(S::envelope()) + cl.cost;
     if bridge {
         cl.work.push(Step::Place { against: offset(p, 0, -1, 0), face: face_toward(dx, dz) });
         made |= PLACED_FLOOR;
-        cost += costs::sneak(e) - costs::walk(e) + costs::place(ctx.blocks_left);
+        cost += costs::BRIDGE - costs::walk(S::envelope()) + costs::place(ctx.blocks_left);
     }
     if !cl.work.is_empty() {
         push(t, out, side, Spot::stand(feet, made), MoveKind::Walk, cost, cl.work);
     }
+}
+
+/// Diagonally onto a floor placed at the corner, off a block beside it that is there or placed first: one stop
+/// where two bridged steps make two.
+pub(crate) fn corner<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: Spot, (dx, dz): (i32, i32), ctx: &Ctx<S>, out: &mut Vec<Edge>) {
+    let to = offset(p, dx, 0, dz);
+    let fillable = |q: BlockPos| t.cell(q).is_open() && ctx.may_alter(q);
+    if !ctx.bridge || ctx.blocks_left == 0 || !grounded(p, from) || t.cell(offset(to, 0, -1, 0)).is_floor() || !fillable(offset(to, 0, -1, 0)) {
+        return;
+    }
+    let feet = p[1] as f32;
+    let (x, z) = (offset(p, dx, 0, 0), offset(p, 0, 0, dz));
+    let clear = t.body_clear_from(p, from, Rect::toward(dx, dz), feet)
+        && t.body_clear(to, Rect::toward(-dx, -dz), feet)
+        && t.body_clear(x, Rect::corner(-dx, dz), feet)
+        && t.body_clear(z, Rect::corner(dx, -dz), feet);
+    if !clear {
+        return;
+    }
+    let ways = [(x, (dx, 0), (0, dz)), (z, (0, dz), (dx, 0))];
+    let beside = ways.iter().find(|(q, ..)| t.cell(offset(*q, 0, -1, 0)).is_floor());
+    let laid = || ways.iter().find(|(q, ..)| ctx.blocks_left > 1 && solid_under(t, p, from) && fillable(offset(*q, 0, -1, 0)));
+    let Some(&(via, first, second)) = beside.or_else(laid) else { return };
+    let mut work = Work::default();
+    if beside.is_none() {
+        work.push(Step::Place { against: offset(p, 0, -1, 0), face: face_toward(first.0, first.1) });
+    }
+    work.push(Step::Place { against: offset(via, 0, -1, 0), face: face_toward(second.0, second.1) });
+    let places: f32 = (0..work.places()).map(|k| costs::place(ctx.blocks_left - k)).sum();
+    push(t, out, to, Spot::stand(feet, PLACED_FLOOR), MoveKind::Walk, costs::BRIDGE_CORNER + places, work);
 }
 
 /// Jump onto the block ahead after digging out the head room on both sides.

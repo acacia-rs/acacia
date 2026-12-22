@@ -117,7 +117,9 @@ pub struct Terrain<'r, B, P: ?Sized = BlockRegistry> {
     blocks: B,
     palette: &'r P,
     pub(crate) cells: CellMemo,
-    spots: RefCell<PosMap<Option<Spot>>>,
+    pub(super) spots: RefCell<PosMap<Option<Spot>>>,
+    /// See `overlay.rs`.
+    pub(super) placed: RefCell<Vec<(BlockPos, (u32, u32))>>,
     toggled: RefCell<HashMap<u32, Option<u32>>>,
     unloaded: std::cell::Cell<bool>,
     hazards: Option<Arc<Hazards>>,
@@ -131,8 +133,8 @@ impl<'r, B: Blocks> Terrain<'r, B> {
 
 impl<'r, B: Blocks, P: Palette + ?Sized> Terrain<'r, B, P> {
     pub fn with_palette(blocks: B, palette: &'r P) -> Self {
-        let (cells, spots, toggled, unloaded) = Default::default();
-        Self { blocks, palette, cells, spots, toggled, unloaded, hazards: None }
+        let (cells, spots, placed, toggled, unloaded) = Default::default();
+        Self { blocks, palette, cells, spots, placed, toggled, unloaded, hazards: None }
     }
 
     /// The native ids underneath, for an edition engine that reads them itself.
@@ -164,7 +166,7 @@ impl<'r, B: Blocks, P: Palette + ?Sized> Terrain<'r, B, P> {
 
     fn classify(&self, p: BlockPos) -> Cell {
         const SOLID: &[Aabb] = &[Aabb::FULL];
-        let Some((block, liquid)) = self.blocks.ids(p) else {
+        let Some((block, liquid)) = self.placed_ids(p).or_else(|| self.blocks.ids(p)) else {
             self.unloaded.set(true);
             return Cell { boxes: SOLID, flags: UNLOADED, block: u32::MAX, liquid: u32::MAX };
         };

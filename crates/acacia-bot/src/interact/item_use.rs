@@ -254,7 +254,7 @@ impl Bot {
 
     /// Vanilla's block click: StartItemUseOn, the swing, the ClickBlock (placing: with the held
     /// stack's predicted change, then the new stack in MobEquipment), StopItemUseOn a moment later.
-    pub(super) fn click_block(&mut self, pos: BlockPos, face: Face, click: Vec3, source: SwingSource) -> Result<(), ActionError> {
+    pub(crate) fn click_block(&mut self, pos: BlockPos, face: Face, click: Vec3, source: SwingSource) -> Result<(), ActionError> {
         #[cfg(feature = "java")]
         if self.java().is_some() {
             return self.java_click_block(pos, face, click, source == SwingSource::Build);
