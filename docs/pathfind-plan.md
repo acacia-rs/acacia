@@ -406,6 +406,28 @@ move for both profiles; course legs; 0 corrections on strict BDS.
   later). The one miss diverged on the landing before the 4-gap and fell; every noise seed plans the same path and 40
   of 40 follow it offline with rotation noise, so it is live timing, not reproduced.
 
+## Parkour search (2026-12-16 to 12-22, `pathfind/parkour-search`)
+
+User order: a hard-parkour corpus, an open-air reach table, a tick-level solver, chains optimised, then building to
+make or shorten leaps, speed effects and water buckets. Yardstick: `tests::parkour_bench` (release, ignored); its
+`OPEN` list says what is unsolved and why.
+
+- Reach (`arc.rs`): one simulated jump at the fastest pace bounds every landing offered.
+- Run-ups (Optimal only): hopped (`LeapCtl::hops`), and an adjusted stride (`LeapCtl::walks`), tried where no plain
+  jump lands: up to four walked ticks put the last step at the edge. The follower searches both again live. A strided
+  leap costs `STRIDE_RISK` more, or it replaced safe routes to save a tick.
+- Tick-level search (`keyed.rs`, `detour.rs`): a beam over yaw, jump and coast, only from an exactly known start.
+- Off placed blocks (`overlay.rs`, `backup.rs`): plain leaps in any direction, with a backed-up run-up; skipped onto a
+  cell already reached as cheaply (`Frontier::reached`).
+- Bridging (`alter.rs`, `maneuver.rs`): sneaks only the last 0.2 to the edge; diagonals two blocks a stop from the
+  corner. `PLACE`, `BRIDGE` and `BRIDGE_CORNER` are live timings.
+- Water drops (`water_drop.rs`, `SearchOpts::allow_water_drops`, off by default): walks off a cliff over three down,
+  pours on the way, brakes, scoops. Bedrock only, not in the Nether, straight walk-offs, at most 24 down.
+- Speed effects: rollouts start from the live attribute; the estimate is scaled by it (`SearchOpts::speed_of`).
+- Live (`examples/dig_course.rs`): bridges, `leap_climb`, `leap_gap4` arrive with 0 re-plans and 0 corrections; drops
+  5, 12 and 16–24 down cost no health where a bare 10-block fall costs 7. Open: a drop draws about one correction at
+  the scoop, up to 1.4 cm, as the tick the server takes the water away varies.
+
 ## R1: persistent chunk cache (2026-11-05)
 
 User decisions (2026-11-05):

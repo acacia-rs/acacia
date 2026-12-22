@@ -18,6 +18,7 @@ use super::leap_moves::{self, LeapCand};
 use super::mac::Macro;
 use super::moves::{Edge, MoveKind};
 use super::node::{Entry, Momentum, run_entry};
+use super::offsets::MAX_PLAIN;
 use super::profile::MovementProfile;
 use super::solve::{Miss, Solved, Solver};
 use super::terrain::{Blocks, PLACED_FLOOR, Spot, SpotKind, Terrain};
@@ -121,6 +122,10 @@ pub(crate) fn leap_candidates<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: Block
         return Vec::new();
     }
     let mut found = leap_moves::candidates(t, p, from, &mom.synth(p, m.base), m.arc.get_or_init(|| JumpArc::new(m.base)));
+    if m.profile == MovementProfile::Human {
+        // No hopped run-ups: from farther back it overran its approach and turned round (`tests::segments`).
+        found.retain(|c| c.steps() <= MAX_PLAIN);
+    }
     if from.made != 0 {
         // Off a block the path placed, straight ones only: walled ones from every block of a bridge (each solved
         // from rest, run-ups and all) took the search's whole budget.

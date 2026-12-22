@@ -6,6 +6,8 @@ use std::sync::LazyLock;
 /// Farthest cardinal leap (blocks to the landing cell): the widest gap with a run-up long enough to hop along
 /// ([`LeapCtl::hops`](super::leap::LeapCtl::hops): a hop is about four blocks).
 pub(super) const MAX_CARDINAL: i32 = 11;
+/// Farthest cardinal leap with a plain run-up.
+pub(super) const MAX_PLAIN: i32 = 7;
 /// Farthest landing off the axes, along its longer side.
 const MAX_OFF_AXIS: i32 = 7;
 /// Widest gap (blocks between the two cells) of an off-axis landing offered: what a jump onto the lowest dry floor
