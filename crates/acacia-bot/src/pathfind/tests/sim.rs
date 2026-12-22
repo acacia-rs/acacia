@@ -24,6 +24,7 @@ pub fn sense(g: &Grid, m: &Movement) -> Sense {
 /// Does a node's work in the grid the way the navigator does it on a server: breaks and doors at
 /// once, placing after the same maneuvers.
 pub fn perform(g: &Grid, world: &PhysicsWorld, m: &mut Movement, node: &PathNode) {
+    let from = m.position().expect("started").map(|v| v.floor() as i32);
     for step in node.work.steps() {
         match step {
             Step::Break(pos) => {
@@ -34,13 +35,12 @@ pub fn perform(g: &Grid, world: &PhysicsWorld, m: &mut Movement, node: &PathNode
             Step::Boat | Step::SailOn => m.start([node.pos[0] as f32 + 0.5, node.feet, node.pos[2] as f32 + 0.5], 0.0, 0.0),
             Step::Place { against, face } => {
                 let target = face.adjacent(against);
-                let [dx, _, dz] = face.offset();
                 for _ in 0..30 {
                     let s = sense(g, m);
                     let ready = if node.kind == MoveKind::Pillar {
                         maneuver::rise(&s, target, &mut m.controls)
                     } else {
-                        maneuver::to_edge(&s, [target[0] - dx, target[1] + 1, target[2] - dz], (dx, dz), &mut m.controls)
+                        maneuver::to_bridge(&s, target, face, (from, node.pos), &mut m.controls)
                     };
                     if ready {
                         break;

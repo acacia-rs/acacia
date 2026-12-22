@@ -13,17 +13,17 @@ fn gapped(gap: i32) -> Grid {
     g
 }
 
-fn building(profile: MovementProfile, n: u32) -> SearchOpts {
+pub fn building(profile: MovementProfile, n: u32) -> SearchOpts {
     // A debug build spends the usual time budget's macro share before the widest gap's leap is found.
     let budget = std::time::Duration::from_secs(30);
     SearchOpts { allow_bridge: true, kit: blocks(n), parkour: true, macros: true, profile, budget, ..opts(true) }
 }
 
-fn placed(p: &Path) -> usize {
+pub fn placed(p: &Path) -> usize {
     p.nodes.iter().flat_map(|n| n.work.steps().collect::<Vec<_>>()).filter(|s| matches!(s, Step::Place { .. })).count()
 }
 
-fn leaps(p: &Path) -> usize {
+pub fn leaps(p: &Path) -> usize {
     p.nodes.iter().filter(|n| n.kind == MoveKind::Parkour).count()
 }
 

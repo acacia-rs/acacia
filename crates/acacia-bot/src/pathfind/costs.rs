@@ -29,11 +29,6 @@ pub fn climb(e: &Envelope) -> f32 {
     1.0 / e.climb_speed
 }
 
-/// Sneaking to an edge to bridge (Baritone `SNEAK_ONE_BLOCK_COST`).
-pub fn sneak(e: &Envelope) -> f32 {
-    20.0 / e.sneak_speed
-}
-
 pub const JUMP_PENALTY: f32 = 2.0;
 pub const ENTER_WATER: f32 = 3.0;
 /// Standing next to cactus, fire or lava: allowed, but only when the detour is long.
@@ -61,8 +56,12 @@ pub fn macro_ticks_per_block(e: &Envelope, profile: MovementProfile) -> f32 {
 pub const BREAK_PENALTY: f32 = 2.0;
 /// Blocks that take longer than this to break (30 s) are not dug.
 pub const MAX_DIG_TICKS: u32 = 600;
-/// Placing a scaffold block (Baritone `placeBlockCost`).
-pub const PLACE: f32 = 20.0;
+/// Placing a scaffold block: the aim, the click and the server's echo (live BDS: 14 ticks a bridged block in all,
+/// 19 a bridged diagonal's two; `examples/dig_course.rs`, `wide` and `diagonal`).
+pub const PLACE: f32 = 4.0;
+/// Coming to a stop, up to the block's edge or corner, and on over the placed floor.
+pub const BRIDGE: f32 = 10.0;
+pub const BRIDGE_CORNER: f32 = 12.0;
 /// Opening a door or gate: aim, click, wait for the update.
 pub const DOOR: f32 = 10.0;
 /// `Human`: a person hesitates before each jump of a macro move.

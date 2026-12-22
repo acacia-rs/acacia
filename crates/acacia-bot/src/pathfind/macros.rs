@@ -122,9 +122,9 @@ pub(crate) fn leap_candidates<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: Block
     }
     let mut found = leap_moves::candidates(t, p, from, &mom.synth(p, m.base), m.arc.get_or_init(|| JumpArc::new(m.base)));
     if from.made != 0 {
-        // Off a block the path placed, along the axes only: a bridge is built along one, and every other leap
-        // from every block of it (each solved from rest, run-ups and all) took the search's whole budget.
-        found.retain(|c| c.plain() && (c.q[0] == p[0] || c.q[2] == p[2]));
+        // Off a block the path placed, straight ones only: walled ones from every block of a bridge (each solved
+        // from rest, run-ups and all) took the search's whole budget.
+        found.retain(LeapCand::plain);
     }
     found
 }

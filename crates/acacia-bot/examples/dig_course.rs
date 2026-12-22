@@ -36,6 +36,24 @@ const COURSES: &[Course] = &[
         build: &["fill {x} {y-1} {z} {x+2} {y-1} {z} stone", "fill {x+7} {y-1} {z} {x+10} {y-1} {z} stone"],
         goal: [9, 0, 0],
     },
+    // Too wide to leap off a pillar: several blocks bridged in a row.
+    Course {
+        name: "wide",
+        build: &["fill {x} {y-1} {z} {x+2} {y-1} {z} stone", "fill {x+13} {y-1} {z} {x+15} {y-1} {z} stone"],
+        goal: [14, 0, 0],
+    },
+    // Pads off each other's corners.
+    Course {
+        name: "corner",
+        build: &["fill {x-1} {y-1} {z-1} {x} {y-1} {z} stone", "fill {x+6} {y-1} {z+3} {x+8} {y-1} {z+3} stone"],
+        goal: [7, 0, 3],
+    },
+    // Single blocks far apart on the diagonal: bridged corner to corner.
+    Course {
+        name: "diagonal",
+        build: &["fill {x} {y-1} {z} {x} {y-1} {z} stone", "fill {x+9} {y-1} {z+9} {x+10} {y-1} {z+10} stone"],
+        goal: [9, 0, 9],
+    },
     Course { name: "pillar", build: &["fill {x-1} {y-1} {z-1} {x+1} {y-1} {z+1} stone"], goal: [0, 3, 0] },
     Course {
         name: "gate",

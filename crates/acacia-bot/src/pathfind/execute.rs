@@ -24,6 +24,7 @@ const RISE_TICKS: u32 = 12;
 
 pub(super) async fn perform(bot: &mut Bot, node: &PathNode, goal: &Goal, scaffold: &[acacia_world::neutral::Item], profile: MovementProfile) -> Result<(), ActionError> {
     bot.stop_pathing();
+    let from = bot.block_position().unwrap_or(node.pos);
     for step in node.work.steps() {
         match step {
             // Boxed: `boat_to` walks with a nested goto, which comes back here.
@@ -32,7 +33,7 @@ pub(super) async fn perform(bot: &mut Bot, node: &PathNode, goal: &Goal, scaffol
             Step::Break(pos) => dig(bot, pos).await?,
             Step::Door { pos, open } => door(bot, pos, open).await?,
             Step::Place { against, face } => {
-                let placed = place(bot, node.kind, against, face, scaffold).await;
+                let placed = place(bot, (node.kind, (from, node.pos)), against, face, scaffold).await;
                 if let Some(c) = bot.controls() {
                     c.stop();
                     c.sneak = false;
@@ -62,7 +63,8 @@ async fn door(bot: &mut Bot, pos: BlockPos, open: bool) -> Result<(), ActionErro
     bot.door_confirmed(pos, open).await
 }
 
-async fn place(bot: &mut Bot, kind: MoveKind, against: BlockPos, face: Face, scaffold: &[acacia_world::neutral::Item]) -> Result<(), ActionError> {
+/// `leg`: the cells the move goes from and to.
+async fn place(bot: &mut Bot, (kind, leg): (MoveKind, (BlockPos, BlockPos)), against: BlockPos, face: Face, scaffold: &[acacia_world::neutral::Item]) -> Result<(), ActionError> {
     let target = face.adjacent(against);
     if bot.block_at(target).is_some_and(|(_, s)| !s.is_air() && !s.is_liquid()) {
         return Ok(());
@@ -75,9 +77,7 @@ async fn place(bot: &mut Bot, kind: MoveKind, against: BlockPos, face: Face, sca
             return Err(ActionError::NotPossible(format!("could not jump above {target:?}")));
         }
     } else {
-        let [dx, _, dz] = face.offset();
-        let from = [target[0] - dx, target[1] + 1, target[2] - dz];
-        maneuver_until(bot, EDGE_TICKS, |s, c| maneuver::to_edge(s, from, (dx, dz), c)).await?;
+        maneuver_until(bot, EDGE_TICKS, |s, c| maneuver::to_bridge(s, target, face, leg, c)).await?;
     }
     bot.place_block(against, face).await
 }

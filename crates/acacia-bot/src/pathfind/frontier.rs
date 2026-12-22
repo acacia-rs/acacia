@@ -5,6 +5,8 @@ use std::cmp::Ordering;
 use std::collections::hash_map::Entry as Slot;
 use std::collections::{BinaryHeap, HashMap};
 
+use acacia_physics::BlockPos;
+
 use super::PathNode;
 use super::favour::Favour;
 use super::hazard::Hazards;
@@ -14,7 +16,7 @@ use super::mac::Macro;
 use super::moves::{Edge, MoveKind};
 use super::node::{Entry, KeyMap, MAX_ALT, Momentum, NodeKey};
 use super::overlay::Built;
-use super::terrain::{PLACED_FLOOR, Spot};
+use super::terrain::{PLACED_FLOOR, PosMap, Spot};
 use super::work::{Step, Work};
 
 /// Partial-path candidates are the best nodes by `h + g / c` for each coefficient (Baritone).
@@ -104,6 +106,8 @@ pub(super) struct Frontier<'s> {
     lazies: Vec<Lazy>,
     /// Per (node, line), the fewest steps out a leap fell short at: farther ones on the line would too.
     shorts: HashMap<(u32, Line), i32>,
+    /// Least `g` per cell over its nodes.
+    reached: PosMap<f32>,
     pub best: [u32; 7],
     best_score: [f32; 7],
     goal: &'s Goal,
@@ -123,8 +127,8 @@ impl<'s> Frontier<'s> {
         index.insert(start.key, 0);
         let h = goal.estimate(start.key.pos, paces[0], start.key.entry == Entry::Rest);
         let (open, recs) = (BinaryHeap::from([Open { f: 0.0, g: 0.0, index: 0, lazy: NONE }]), vec![start]);
-        let (works, macs, lazies, shorts) = Default::default();
-        Self { recs, index, open, works, macs, lazies, shorts, best: [0; 7], best_score: [h; 7], goal, speed, paces, favour, hazards, alts: false }
+        let (works, macs, lazies, shorts, reached) = Default::default();
+        Self { recs, index, open, works, macs, lazies, shorts, reached, best: [0; 7], best_score: [h; 7], goal, speed, paces, favour, hazards, alts: false }
     }
 
     /// The next node to expand or leap to solve, skipping those a cheaper path made stale.
@@ -153,7 +157,6 @@ impl<'s> Frontier<'s> {
         *k = (*k).min(l.cand.steps());
     }
 
-    /// Queues the leap to `cand` from node `i`, at `floor` (no more than it can cost).
     /// What the path to `i` has built, if `i` stands on a block of it.
     pub fn built(&self, i: u32) -> Option<Built> {
         let mut r = self.recs[i as usize];
@@ -172,6 +175,12 @@ impl<'s> Frontier<'s> {
         like.map(|l| (cells, l))
     }
 
+    /// The cell was reached already, however moving, for no more than `g`: a leap off built blocks onto it is wasted.
+    pub fn reached(&self, p: BlockPos, g: f32) -> bool {
+        self.reached.get(&p).is_some_and(|&r| r <= g)
+    }
+
+    /// Queues the leap to `cand` from node `i`, at `floor` (no more than it can cost).
     pub fn queue_leap(&mut self, i: u32, cand: LeapCand, floor: f32) {
         let parent_g = self.recs[i as usize].g;
         let g = parent_g + floor;
@@ -221,6 +230,8 @@ impl<'s> Frontier<'s> {
             self.macs.push(m);
         }
         self.recs[j as usize] = next;
+        let least = self.reached.entry(e.pos).or_insert(g);
+        *least = least.min(g);
         let h = self.goal.estimate(e.pos, self.speed, e.entry == Entry::Rest);
         self.open.push(Open { f: g + h, g, index: j, lazy: NONE });
         let left = self.goal.estimate(e.pos, self.paces[usize::from(e.entry == Entry::Afloat)], e.entry == Entry::Rest);

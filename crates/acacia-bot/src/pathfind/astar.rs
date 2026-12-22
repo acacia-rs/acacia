@@ -107,6 +107,9 @@ pub fn search_cached<S: PlanSim<B>, B: Blocks>(t: &Terrain<B>, live: &S, goal: &
                 // The momentum is what the bot will have there: simulated moves all the way from the live start.
                 let exact = std::iter::successors(Some(l.parent), |&i| (i != 0).then(|| front.recs[i as usize].parent)).all(|i| i == 0 || front.recs[i as usize].simulated());
                 let built = front.built(l.parent);
+                if built.is_some() && front.reached(l.cand.q, r.g + l.floor) {
+                    continue;
+                }
                 match t.with_placed(built.as_ref(), || macros::leap(t, r.key.pos, &r.mom, l.cand, (l.parent == 0, exact, built.is_some()), m)) {
                     Ok(es) => {
                         for e in es {

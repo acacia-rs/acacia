@@ -14,7 +14,7 @@ use super::leap::{JumpAt, LeapCtl};
 use super::profile::Aim;
 use super::rollout::Body;
 use super::solve::{AIM_SEED, Solved, Solver};
-use crate::movement::{Controls, Envelope, Sim, StepIn};
+use crate::movement::{Controls, Envelope, StepIn};
 
 /// Probes kept per tick, on the ground and in the air.
 const GROUND_BEAM: usize = 10;

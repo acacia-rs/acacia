@@ -16,7 +16,6 @@ pub const BEDROCK: Envelope = Envelope {
     walk_speed: 4.317,
     sprint_speed: 5.612,
     swim_speed: 1.960,
-    sneak_speed: 1.3,
     climb_speed: CLIMB_SPEED,
     gravity: NORMAL_GRAVITY,
     air_drag: NORMAL_GRAVITY_MULTIPLIER,

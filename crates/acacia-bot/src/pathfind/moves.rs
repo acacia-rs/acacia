@@ -150,6 +150,8 @@ fn expand<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, from: Spot, at:
         }
         if dx == 0 || dz == 0 {
             alter::forward(t, p, from, (dx, dz), ctx, start, out);
+        } else if level.is_none() {
+            alter::corner(t, p, from, (dx, dz), ctx, out);
         }
     }
     vertical(t, e, p, from, out);
