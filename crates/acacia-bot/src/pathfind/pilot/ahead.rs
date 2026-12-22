@@ -40,7 +40,7 @@ impl Pilot {
         // A running shortcut holds the follower's index back, so the planned ticks overstate what is left: the
         // straight line at the fastest speed bounds it from below.
         let pos = live.body().pos;
-        let line = (pos[0] - end.pos[0] as f32 - 0.5).hypot(pos[2] - end.pos[2] as f32 - 0.5) * opts.speed(S::envelope()).per_block;
+        let line = (pos[0] - end.pos[0] as f32 - 0.5).hypot(pos[2] - end.pos[2] as f32 - 0.5) * opts.speed_of(live).per_block;
         if f.ticks_left().min(line) > PLAN_AHEAD_TICKS {
             return;
         }

@@ -70,6 +70,7 @@ mod shape;
 mod solve;
 mod takeoff;
 mod terrain;
+mod water_drop;
 mod work;
 
 #[cfg(test)]

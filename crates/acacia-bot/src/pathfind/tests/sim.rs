@@ -1,11 +1,12 @@
 //! Headless execution: the follower drives the real movement simulation on a synthetic course.
 
-use acacia_physics::Vec3;
+use acacia_physics::{BlockPos, Vec3};
 
 use super::grid::{Grid, search};
 use super::search::{ORIGIN, ladder_course, opts};
 use crate::movement::Movement;
 use crate::pathfind::maneuver;
+use crate::pathfind::water_drop::{DropCtl, DropPhase};
 use crate::pathfind::{FollowStatus, Follower, Goal, MoveKind, PathNode, SearchOpts, Sense, Step};
 use crate::world::PhysicsWorld;
 
@@ -31,6 +32,7 @@ pub fn perform(g: &Grid, world: &PhysicsWorld, m: &mut Movement, node: &PathNode
                 g.set_state(pos, "air", "");
             }
             Step::Door { pos, open } => g.set_open(pos, open),
+            Step::WaterDrop { from, to } => water_drop(g, world, m, from, to),
             // The leg itself is `boat::tests`'s: here the bot gets off at the far bank.
             Step::Boat | Step::SailOn => m.start([node.pos[0] as f32 + 0.5, node.feet, node.pos[2] as f32 + 0.5], 0.0, 0.0),
             Step::Place { against, face } => {
@@ -53,6 +55,25 @@ pub fn perform(g: &Grid, world: &PhysicsWorld, m: &mut Movement, node: &PathNode
             }
         }
     }
+}
+
+/// The drop with its pour and scoop; asserts that it lands in the water.
+fn water_drop(g: &Grid, world: &PhysicsWorld, m: &mut Movement, from: BlockPos, to: BlockPos) {
+    let mut ctl = DropCtl::new(from, to);
+    for _ in 0..120 {
+        match ctl.step(&sense(g, m), &mut m.controls) {
+            DropPhase::Going => {}
+            DropPhase::Pour => _ = g.set_state(to, "water", "liquid_depth=0"),
+            DropPhase::Landed => {
+                let s = sense(g, m);
+                assert!(s.in_water, "landed beside the water, at {:?}", s.pos);
+                g.set_state(to, "air", "");
+                return;
+            }
+        }
+        m.tick(world);
+    }
+    panic!("no landing at {to:?}: {:?}", m.position());
 }
 
 fn run(g: &Grid, start: Vec3, goal: Goal, max_ticks: u32, parkour: bool) -> Run {

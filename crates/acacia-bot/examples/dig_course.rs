@@ -1,7 +1,7 @@
 //! Live check of digging, bridging, pillaring and gates: builds each course in the sky with
 //! commands (needs operator), then runs the navigator through it and prints PASS/FAIL.
 //! `cargo run -p acacia-bot --example dig_course -- <server> <name|@account> [x z]`
-//! `ONLY=tunnel,bridge` picks courses; the courses are built at y 150 around x/z (default 1000).
+//! `ONLY=tunnel,bridge` picks courses (`drops`: water-bucket drops from 16 to 24 down, only when named); the courses are built at y 150 around x/z (default 1000).
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -64,6 +64,26 @@ const COURSES: &[Course] = &[
         ],
         goal: [12, 0, 0],
     },
+    // Leaps only (`leap_`): three-gaps up a block each, off single stones, cleared from the last 0.1 before the edge.
+    Course {
+        name: "leap_climb",
+        build: &[
+            "fill {x-1} {y-1} {z} {x+6} {y-1} {z} stone",
+            "setblock {x+10} {y} {z} stone",
+            "setblock {x+14} {y+1} {z} stone",
+            "setblock {x+18} {y+2} {z} stone",
+            "fill {x+22} {y+3} {z} {x+25} {y+3} {z} stone",
+        ],
+        goal: [24, 4, 0],
+    },
+    Course {
+        name: "leap_gap4",
+        build: &["fill {x-1} {y-1} {z} {x+6} {y-1} {z} stone", "fill {x+11} {y-1} {z} {x+15} {y-1} {z} stone"],
+        goal: [13, 0, 0],
+    },
+    // Off a cliff onto water from the bucket.
+    Course { name: "drop5", build: &["fill {x-2} {y-1} {z-1} {x} {y-1} {z+1} stone", "fill {x-2} {y-6} {z-3} {x+8} {y-6} {z+3} stone"], goal: [5, -5, 0] },
+    Course { name: "drop12", build: &["fill {x-2} {y-1} {z-1} {x} {y-1} {z+1} stone", "fill {x-2} {y-13} {z-3} {x+8} {y-13} {z+3} stone"], goal: [5, -12, 0] },
     Course { name: "down", build: &["fill {x-1} {y-5} {z-1} {x+1} {y-1} {z+1} stone"], goal: [0, -3, 0] },
 ];
 
@@ -94,6 +114,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("spawned as {}", bot.name());
 
     let mut failed = 0;
+    // `drops`: every depth from 16 to 24 (from about 14 down the last tick may cross the whole water).
+    if only.as_ref().is_some_and(|o| o.iter().any(|n| n == "drops")) {
+        for down in 16..=24 {
+            let result = drop(&mut bot, [base_x, Y, base_z - 10 * (down - 15)], down).await;
+            failed += i32::from(result.is_err());
+            println!("{} drop {down}: {}", if result.is_ok() { "PASS" } else { "FAIL" }, result.unwrap_or_else(|e| e.to_string()));
+        }
+        println!("unprotected, 10 down: lost {} health", unprotected(&mut bot, [base_x, Y, base_z - 10]).await?);
+    }
     for (i, course) in COURSES.iter().enumerate() {
         if only.as_ref().is_some_and(|o| !o.iter().any(|n| n == course.name)) {
             continue;
@@ -112,6 +141,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+/// A ledge `down` blocks over a floor, to be dropped off.
+async fn drop(bot: &mut Bot, at: [i32; 3], down: i32) -> Result<String, Box<dyn std::error::Error>> {
+    let floor: &str = format!("fill {{x-2}} {{y-{0}}} {{z-3}} {{x+8}} {{y-{0}}} {{z+3}} stone", down + 1).leak();
+    let build = vec!["fill {x-2} {y-1} {z-1} {x} {y-1} {z+1} stone", floor].leak();
+    run(bot, &Course { name: "drop", build, goal: [5, -down, 0] }, at).await
+}
+
+/// What a fall costs here with no water under it: the drops' check that the server hurts at all.
+async fn unprotected(bot: &mut Bot, [x, y, z]: [i32; 3]) -> Result<f32, Box<dyn std::error::Error>> {
+    let before = bot.state().player.health;
+    bot.command(&format!("/tp @s {x} {} {z}", y + 10));
+    bot.wait_ticks(60).await?;
+    Ok(before - bot.state().player.health)
+}
+
 async fn run(bot: &mut Bot, course: &Course, [x, y, z]: [i32; 3]) -> Result<String, Box<dyn std::error::Error>> {
     let cmd = |bot: &Bot, c: &str| bot.command(&format!("/{}", expand(c, x, y, z)));
     // Park above the course so the chunks load, then clear it and build.
@@ -121,7 +165,7 @@ async fn run(bot: &mut Bot, course: &Course, [x, y, z]: [i32; 3]) -> Result<Stri
     for c in course.build {
         cmd(bot, c);
     }
-    for c in ["clear @s", "give @s diamond_pickaxe", "give @s dirt 64", "effect @s clear"] {
+    for c in ["clear @s", "give @s diamond_pickaxe", "give @s dirt 64", "give @s water_bucket", "effect @s clear"] {
         cmd(bot, c);
     }
     cmd(bot, "tp @s {x} {y} {z}");
@@ -131,7 +175,11 @@ async fn run(bot: &mut Bot, course: &Course, [x, y, z]: [i32; 3]) -> Result<Stri
     let [dx, dy, dz] = course.goal;
     let goal = Goal::Block([x + dx, y + dy, z + dz]);
     let mut opts = GotoOpts::default();
-    (opts.search.allow_dig, opts.search.allow_bridge) = (true, true);
+    let (drops, leaps) = (course.name.starts_with("drop"), course.name.starts_with("leap"));
+    let builds = !drops && !leaps;
+    (opts.search.allow_dig, opts.search.allow_bridge, opts.search.allow_water_drops) = (builds, builds, drops);
+    let mut health = bot.state().player.health;
+    let full = health;
     let mut nav = Navigator::new(goal.clone(), opts);
     let corrections = bot.bedrock().and_then(|b| b.movement()).map_or(0, |m| m.corrections);
     let started = tokio::time::Instant::now();
@@ -141,6 +189,7 @@ async fn run(bot: &mut Bot, course: &Course, [x, y, z]: [i32; 3]) -> Result<Stri
             bot.stop_pathing();
             return Err(format!("timed out at {:?} (from {start:?} to {goal:?})", bot.block_position()).into());
         }
+        health = health.min(bot.state().player.health);
         match nav.tick(bot).await {
             Ok(NavStatus::Arrived) => break,
             Ok(NavStatus::Working) => worked += 1,
@@ -148,13 +197,18 @@ async fn run(bot: &mut Bot, course: &Course, [x, y, z]: [i32; 3]) -> Result<Stri
             Err(e) => return Err(format!("{e} at {:?} after {} replans", bot.block_position(), nav.replans()).into()),
         }
     }
+    let took = started.elapsed().as_secs_f32();
+    // The damage and the bucket's refill are the server's to report.
+    bot.wait_ticks(20).await?;
+    health = health.min(bot.state().player.health);
     let corrections = bot.bedrock().and_then(|b| b.movement()).map_or(0, |m| m.corrections) - corrections;
-    Ok(format!(
-        "{:.1}s, {worked} working ticks, {} replans, {corrections} corrections, at {:?}",
-        started.elapsed().as_secs_f32(),
+    let summary = format!(
+        "{took:.1}s, {worked} working ticks, {} replans, {corrections} corrections, health {health} of {full}, water bucket {}, at {:?}",
         nav.replans(),
+        bot.find_item_named("minecraft:water_bucket").is_some(),
         bot.block_position()
-    ))
+    );
+    if health < full { Err(summary.into()) } else { Ok(summary) }
 }
 
 /// Replaces `{x}`, `{y+2}`, `{z-1}`, ... with absolute coordinates.

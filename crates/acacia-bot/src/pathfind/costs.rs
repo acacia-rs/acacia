@@ -62,6 +62,9 @@ pub const PLACE: f32 = 4.0;
 /// Coming to a stop, up to the block's edge or corner, and on over the placed floor.
 pub const BRIDGE: f32 = 10.0;
 pub const BRIDGE_CORNER: f32 = 12.0;
+/// Stopping for a drop onto poured water, and scooping it up (live BDS: 7 ticks over the walk off and the fall, and
+/// the stop; `examples/dig_course.rs`, `drops`).
+pub const WATER_DROP: f32 = 10.0;
 /// Opening a door or gate: aim, click, wait for the update.
 pub const DOOR: f32 = 10.0;
 /// `Human`: a person hesitates before each jump of a macro move.
@@ -69,6 +72,8 @@ pub const HUMAN_JUMP: f32 = 2.0;
 /// `Human`: cost of a landing with no margin, falling to 0 at [`RISK_MARGIN`] blocks from the cell's sides.
 pub const RISK: f32 = 6.0;
 pub const RISK_MARGIN: f32 = 0.3;
+/// A leap that lands only off an adjusted stride: a start a tenth of a block off its plan may miss it.
+pub const STRIDE_RISK: f32 = 3.0;
 
 /// Placing a block with `left` scaffold blocks remaining: dearer as they run out.
 pub fn place(left: u32) -> f32 {

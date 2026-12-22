@@ -29,7 +29,9 @@ fn leaps_off_the_axes_from_placed_blocks() {
             let (g, o, goal) = (pads(dx, dz), building(profile, 16), [dx + 1, 1, dz + 1]);
             let p = search(&g.terrain(), ORIGIN, &Goal::Block(goal), &o);
             eprintln!("{profile:?} pads {dx},{dz}: cost {:.1}, {} placed, {} leaps, {:?}", p.cost, placed(&p), leaps(&p), p.macro_stats);
-            assert!(p.complete && leaps(&p) == 1 && (1..=most).contains(&placed(&p)), "{profile:?} pads {dx},{dz}: {:?}", p.nodes);
+            // The nearest is at the limit of a jump: `Optimal` adjusts its stride and needs no block.
+            let blocks = if profile == MovementProfile::Optimal && dx == 4 { 0..=0 } else { 1..=most };
+            assert!(p.complete && leaps(&p) == 1 && blocks.contains(&placed(&p)),"{profile:?} pads {dx},{dz}: {:?}", p.nodes);
             assert_at(&run_with(&g, ORIGIN, Goal::Block(goal), 900, &o), at(goal), 0.3);
         }
     }

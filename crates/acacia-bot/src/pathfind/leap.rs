@@ -109,6 +109,9 @@ pub struct LeapCtl {
     /// Walk backwards for this many ticks first (or to the floor's back edge): the run-up of a leap from where the
     /// bot stopped (`Solver::backed`). They count in no tick of the leap.
     pub back: u8,
+    /// Walk instead of sprinting for this many ticks first: it shifts where every later step falls, and so how near
+    /// the edge the last one is (`Solver::strided`).
+    pub walks: u8,
     pub aim: Aim,
     backed: u8,
     t: u16,
@@ -122,7 +125,7 @@ pub struct LeapCtl {
 impl LeapCtl {
     pub fn new(target: BlockPos, feet: f32, jump: JumpAt, coast: Option<u8>, aim: Aim) -> Self {
         let (t, air, grounded, jumped, origin, takeoff) = (0, 0, false, false, None, None);
-        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, keys: None, back: 0, aim, backed: 0, t, air, grounded, jumped, origin, takeoff }
+        Self { target, feet, wet: false, climb: false, jump, coast, yaw_off: 0.0, air_aim: false, neo: None, slack: false, overhang: false, hops: None, keys: None, back: 0, walks: 0, aim, backed: 0, t, air, grounded, jumped, origin, takeoff }
     }
 
     /// The tick the jump was pressed on, once it was.
@@ -239,7 +242,7 @@ impl Controller for LeapCtl {
         } else if self.air_aim && !coasting {
             c.yaw = self.aim.turn(b.yaw, yaw_to(b, centre(self.target)));
         }
-        (c.forward, c.sprint) = if coasting { (0.0, false) } else { (1.0, true) };
+        (c.forward, c.sprint) = if coasting { (0.0, false) } else { (1.0, !b.on_ground || tick >= u16::from(self.walks)) };
         if b.on_ground {
             c.jump = match self.jump {
                 // A neo's edge is also the wall it runs along to: jump before the box meets its near face.

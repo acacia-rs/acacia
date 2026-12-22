@@ -10,6 +10,7 @@ use super::goal::Goal;
 use super::profile::MovementProfile;
 use super::maneuver;
 use super::moves::MoveKind;
+use super::water_drop;
 use super::work::Step;
 use super::PathNode;
 use crate::interact::Face;
@@ -30,6 +31,7 @@ pub(super) async fn perform(bot: &mut Bot, node: &PathNode, goal: &Goal, scaffol
             // Boxed: `boat_to` walks with a nested goto, which comes back here.
             Step::Boat => Box::pin(bot.boat_to(node.pos, BoatOpts { profile, ..BoatOpts::default() })).await?,
             Step::SailOn => Box::pin(bot.sail_toward(node.pos, goal, BoatOpts { profile, ..BoatOpts::default() })).await?,
+            Step::WaterDrop { from, to } => water_drop::perform(bot, from, to).await?,
             Step::Break(pos) => dig(bot, pos).await?,
             Step::Door { pos, open } => door(bot, pos, open).await?,
             Step::Place { against, face } => {
@@ -95,7 +97,7 @@ async fn maneuver_until(bot: &mut Bot, ticks: u32, mut step: impl FnMut(&Sense, 
     Ok(false)
 }
 
-fn sense(bot: &Bot) -> Option<Sense> {
+pub(super) fn sense(bot: &Bot) -> Option<Sense> {
     let (pos, on_ground) = bot.backend.feet()?;
     let feet = [pos[0].floor() as i32, pos[1].floor() as i32, pos[2].floor() as i32];
     let in_water = bot.block_at(feet).is_some_and(|(_, s)| s.is_water());

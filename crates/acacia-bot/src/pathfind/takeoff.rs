@@ -9,6 +9,8 @@ use super::solve::{Attempt, MAX_COAST, MAX_TAKEOFF, Solved, Solver};
 
 /// Last tick the hopping of a run-up is started on: a hop's length in ticks, so every landing place is tried.
 pub(super) const HOP_PHASES: u8 = 12;
+/// Walked ticks that shift the stride by a whole sprinted step (0.065 blocks each).
+pub(super) const MAX_WALKS: u8 = 4;
 use crate::movement::{Sim, StepIn};
 
 impl<W: ?Sized> Solver<'_, W> {
@@ -38,6 +40,17 @@ impl<W: ?Sized> Solver<'_, W> {
             }
         }
         Some((lo, at_hi))
+    }
+
+    /// The leap jumping at the edge with its stride adjusted ([`LeapCtl::walks`]): a sprinted step covers 0.28 blocks,
+    /// and a gap at the limit of a jump is cleared only from the last 0.1 before the edge.
+    pub(super) fn strided<S: StepIn<W>>(&mut self, start: &S, mut ctl: LeapCtl) -> Option<Solved> {
+        ctl.jump = JumpAt::Edge;
+        (1..=MAX_WALKS).find_map(|walks| {
+            ctl.walks = walks;
+            let a = self.attempt(start, ctl);
+            a.clean.then(|| self.judge(start, a)).flatten()
+        })
     }
 
     /// The fastest leap that sprint-jumps along its run-up ([`LeapCtl::hops`]), over the tick the hopping starts on:

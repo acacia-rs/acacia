@@ -223,13 +223,18 @@ impl<W: ?Sized> Solver<'_, W> {
             keep_faster(&mut best, jumped);
             keep_faster(&mut best, dropped);
         }
-        // Every plain jump fell short: one off a hopped run-up takes off faster. Planning only: its phase search costs
-        // most of a follower tick's budget.
+        // No plain jump lands: one from nearer the edge may, and where all fell short, one off a hopped run-up takes off
+        // faster. Planning only: the hops' phase search costs most of a follower tick's budget.
         // TODO: for Human too, once a hop-speed landing is followed safely (it ran off a two-cell pad, `tests::corner_runs`).
-        if self.perturb && !self.backs && self.profile == MovementProfile::Optimal && best.is_none() && short && jumps && shape.neo.is_none() && shape.yaws.len() == 1 {
+        if self.perturb && !self.backs && self.profile == MovementProfile::Optimal && best.is_none() && jumps && shape.neo.is_none() && shape.yaws.len() == 1 {
             let mut ctl = LeapCtl::new(target, feet, JumpAt::Never, None, Aim::new(self.profile, AIM_SEED));
             (ctl.wet, ctl.climb) = (wet, shape.climb);
-            best = self.hopped(start, ctl);
+            let mut strided = ctl;
+            strided.overhang = shape.far;
+            if short {
+                keep_faster(&mut best, self.hopped(start, ctl));
+            }
+            keep_faster(&mut best, self.strided(start, strided));
         }
         if let (Some(b), Some((d, f))) = (&mut best, far) {
             if d >= along(b) + FAR_GAIN {

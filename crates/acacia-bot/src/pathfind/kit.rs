@@ -23,12 +23,17 @@ pub const DEFAULT_SCAFFOLD: &[Item] = &[
     Item::EndStone,
 ];
 
+/// The Nether's id in [`PlayerState::dimension`](crate::state::PlayerState).
+const NETHER: i32 = 1;
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Kit {
     /// Tools and their Efficiency level.
     pub tools: Vec<(Tool, u8)>,
     /// Scaffold blocks available for bridging and pillaring.
     pub blocks: u32,
+    /// A water bucket to land deep drops with, where water can be poured.
+    pub water: bool,
 }
 
 impl Kit {
@@ -43,7 +48,9 @@ impl Kit {
 impl Bot {
     /// The tools and the `scaffold` blocks in the main inventory.
     pub fn path_kit(&self, scaffold: &[Item]) -> Kit {
-        let mut kit = Kit::default();
+        // Water dries up in the Nether. TODO: Java, whose server pours where the bot's own rotation looks.
+        let pours = self.state.player.dimension != NETHER && self.bedrock().is_some();
+        let mut kit = Kit { water: pours && self.find_item(Item::WaterBucket).is_some(), ..Kit::default() };
         for stack in self.state.inventory.main.iter().filter(|s| !s.is_empty()) {
             let Some(name) = self.state.items.name(stack.network_id) else { continue };
             if let Some(tool) = Tool::from_identifier(name) {

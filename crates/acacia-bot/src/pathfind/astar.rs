@@ -72,7 +72,7 @@ pub fn search_cached<S: PlanSim<B>, B: Blocks>(t: &Terrain<B>, live: &S, goal: &
         true => run_entry(body.vel, body.pos, start),
     };
     let start = NodeKey { entry, ..NodeKey::rest(start) };
-    let (speed, paces) = (opts.speed(S::envelope()), opts.partial_paces(S::envelope()));
+    let (speed, paces) = (opts.speed_of(live), opts.partial_paces(S::envelope()));
     let mut front = Frontier::new(Rec::start(start, spot, Momentum::snap(&live.motion(), start.pos)), goal, (speed, paces), opts.favour.as_deref(), opts.hazards.as_deref());
     front.alts = opts.profile == super::MovementProfile::Optimal;
     let mut edges: Vec<Edge> = Vec::with_capacity(32);

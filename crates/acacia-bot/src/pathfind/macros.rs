@@ -11,7 +11,7 @@ use acacia_physics::BlockPos;
 use super::arc::JumpArc;
 use super::cache::{Counts, Store};
 use super::cell::AVOID;
-use super::costs::{DANGER_NEAR, HUMAN_JUMP, RISK, RISK_MARGIN};
+use super::costs::{DANGER_NEAR, HUMAN_JUMP, RISK, RISK_MARGIN, STRIDE_RISK};
 use super::hop;
 use super::leap::JumpAt;
 use super::leap_moves::{self, LeapCand};
@@ -142,7 +142,7 @@ pub(crate) fn leap<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, mom: &
 
 /// Pushes the leap `s` and its far variant, if any.
 fn push_leap<B: Blocks>(t: &Terrain<B>, out: &mut Vec<Edge>, pos: BlockPos, to: Spot, mut s: Solved, kind: MoveKind, profile: MovementProfile) {
-    let mut cost = s.ticks as f32;
+    let mut cost = s.ticks as f32 + if s.ctl.walks > 0 { STRIDE_RISK } else { 0.0 };
     if profile == MovementProfile::Human {
         cost += RISK * (1.0 - s.margin / RISK_MARGIN).max(0.0) + if s.ctl.jump == JumpAt::Never { 0.0 } else { HUMAN_JUMP };
     }

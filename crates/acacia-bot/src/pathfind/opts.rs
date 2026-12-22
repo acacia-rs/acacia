@@ -14,7 +14,7 @@ use super::kit::Kit;
 use super::macros::MacroStats;
 use super::profile::MovementProfile;
 use super::PathNode;
-use crate::movement::Envelope;
+use crate::movement::{Envelope, Sim};
 
 #[derive(Debug, Clone)]
 pub struct SearchOpts {
@@ -26,6 +26,8 @@ pub struct SearchOpts {
     pub allow_dig: bool,
     /// Place scaffold blocks from `kit` to cross gaps and to pillar up.
     pub allow_bridge: bool,
+    /// Drop down cliffs onto water poured from a bucket on the way down (and scooped up again), if `kit` has one.
+    pub allow_water_drops: bool,
     /// Open wooden doors, fence gates and trapdoors in the way.
     pub open_doors: bool,
     /// Tools and blocks to plan with; [`Bot::goto`](crate::Bot::goto) fills it from the inventory.
@@ -65,6 +67,7 @@ impl Default for SearchOpts {
             parkour: true,
             allow_dig: false,
             allow_bridge: false,
+            allow_water_drops: false,
             open_doors: true,
             kit: Kit::default(),
             profile: MovementProfile::Optimal,
@@ -89,6 +92,14 @@ impl SearchOpts {
         if self.plans_boats() {
             s.per_block = s.per_block.min(HEURISTIC_FLOOR);
         }
+        s
+    }
+
+    /// [`Self::speed`] for `live`: a speed effect covers ground at most its share faster.
+    pub(crate) fn speed_of<S: Sim>(&self, live: &S) -> Speed {
+        let (env, mut s) = (S::envelope(), self.speed(S::envelope()));
+        let quicker = (live.traits().speed / env.movement_speed).max(1.0);
+        (s.per_block, s.startup) = (s.per_block / quicker, s.startup / quicker);
         s
     }
 

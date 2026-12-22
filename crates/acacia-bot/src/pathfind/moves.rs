@@ -16,7 +16,8 @@ use super::node::{DIRS, Entry, Momentum};
 use super::rollout::PlanSim;
 use super::terrain::{Blocks, EPS, Spot, SpotKind, Terrain};
 use super::work::Work;
-use crate::movement::Envelope;
+use super::water_drop;
+use crate::movement::{Envelope, Sim};
 
 /// How a path node is reached from the previous one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,7 +144,7 @@ fn expand<B: Blocks, S: PlanSim<B>>(t: &Terrain<B>, p: BlockPos, from: Spot, at:
         if let Some(to) = t.spot(up) {
             horizontal(t, e, p, from, up, to, (dx, dz), out);
         } else if level.is_none() && (dx == 0 || dz == 0) {
-            descend(t, e, p, from, side, (dx, dz), out);
+            descend(t, p, from, side, (dx, dz), ctx, out);
             if ctx.parkour && ctx.macros.is_none() && from.kind == SpotKind::Stand && !from.wet {
                 gap_jump(t, e, p, from, (dx, dz), out);
             }
@@ -207,7 +208,8 @@ fn horizontal<B: Blocks>(t: &Terrain<B>, e: &Envelope, p: BlockPos, from: Spot, 
     push(t, out, to_pos, to, kind, cost, Work::default());
 }
 
-fn descend<B: Blocks>(t: &Terrain<B>, e: &Envelope, p: BlockPos, from: Spot, side: BlockPos, (dx, dz): (i32, i32), out: &mut Vec<Edge>) {
+fn descend<B: Blocks, S: Sim>(t: &Terrain<B>, p: BlockPos, from: Spot, side: BlockPos, (dx, dz): (i32, i32), ctx: &Ctx<S>, out: &mut Vec<Edge>) {
+    let e = S::envelope();
     if !t.body_clear_from(p, from, Rect::toward(dx, dz), from.feet) || !t.body_clear(side, Rect::toward(-dx, -dz), from.feet) {
         return;
     }
@@ -216,7 +218,7 @@ fn descend<B: Blocks>(t: &Terrain<B>, e: &Envelope, p: BlockPos, from: Spot, sid
         if let Some(to) = t.spot(q) {
             let fall = from.feet - to.feet;
             if fall > MAX_SAFE_FALL + EPS && !to.wet {
-                return;
+                return water_drop::edge(t, (p, from), (q, to), ctx, out);
             }
             let mut cost = costs::walk_off(e) + costs::fall_ticks(e, fall).max(costs::center_after_fall(e));
             if to.wet && !from.wet {
