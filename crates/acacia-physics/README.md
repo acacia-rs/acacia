@@ -56,6 +56,14 @@ collides only under a player standing above it who isn't descending (`Sim::colli
 come in through `set_movement_attribute`, which takes the server's `minecraft:movement` without its sprint and
 freeze modifiers (the simulation adds both itself).
 
+## Server moves
+`queue_slide(feet, on_ground)` is a `MovePlayer` in Normal mode: over 3 ticks the player covers 1/(steps left) of the
+way and loses its velocity, then moves as usual within the same tick. It is not acknowledged with `HandledTeleport`,
+and a target that is not loaded is taken at once. Bedsim and Oomph skip movement on those ticks; this follows Boar,
+which names the client's `onMovePlayerPacketNormal` and `MovementInterpolatorSystem`. `immobile` (the server's `NO_AI`
+flag) stops all movement, gravity included, and movement resumes from zero velocity. Neither has been checked against
+a vanilla capture of ours.
+
 ## Deliberate deviations from bedsim
 Each was found by fuzzing against strict BDS (`acacia-bot` examples `fuzz` and `replay`) and fixes
 mismatches there; `tests/bedsim_diff.rs` lists the bedsim scenarios that diverge because of them.

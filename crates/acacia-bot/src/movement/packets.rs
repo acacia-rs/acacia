@@ -1,10 +1,10 @@
 //! The server packets that steer the simulation: teleports, corrections, knockback, effects, attributes.
 
 use acacia_client::proto::packets::{
-    ChangeDimension, CorrectPlayerMovePrediction, CorrectPlayerMovePredictionPredictionType, MobEffect, MobEffectEventId, MovePlayer, MovementEffect, Respawn,
-    SetEntityMotion, UpdateAttributes,
+    ChangeDimension, CorrectPlayerMovePrediction, CorrectPlayerMovePredictionPredictionType, MobEffect, MobEffectEventId, MovePlayer, MovePlayerMode,
+    MovementEffect, Respawn, SetEntityData, SetEntityMotion, UpdateAttributes,
 };
-use acacia_client::proto::types::MovementEffectType;
+use acacia_client::proto::types::{MetadataFlags1, MovementEffectType};
 use acacia_client::proto::{DecodeError, Packet, RawPacket};
 use acacia_physics::constants::FREEZE_SPEED_MODIFIER;
 use acacia_physics::Vec3;
@@ -38,6 +38,7 @@ fn hungry(p: &UpdateAttributes) -> Option<bool> {
 }
 
 impl Movement {
+    /// `SetEntityData` is missing on purpose: every bot tracks it, and traces would record all entities' (see `trace::about`).
     pub const PACKETS: &'static [u32] = &[
         MovePlayer::ID,
         CorrectPlayerMovePrediction::ID,
@@ -67,7 +68,25 @@ impl Movement {
         }
     }
 
+    fn set_immobile(&mut self, immobile: bool) {
+        if immobile != self.immobile {
+            tracing::debug!(our_tick = self.tick, immobile, "server freeze");
+        }
+        self.immobile = immobile;
+        if let Some(st) = &mut self.physics {
+            st.immobile = immobile;
+        }
+    }
+
     pub fn apply(&mut self, packet: &RawPacket, me: &Me) -> Result<(), DecodeError> {
+        if packet.id == SetEntityData::ID {
+            if crate::state::leading_entity(packet) == Some(me.runtime_entity_id)
+                && let Some(flags) = crate::trace::actor_flags(&packet.decode()?)
+            {
+                self.set_immobile(flags.0 & MetadataFlags1::NO_AI.0 != 0);
+            }
+            return Ok(());
+        }
         if packet.id == MobEffect::ID {
             let p: MobEffect = packet.decode()?;
             if p.runtime_entity_id == me.runtime_entity_id {
@@ -105,7 +124,9 @@ impl Movement {
                     // BDS holds the player at the target through tick T+1 and simulates on from T+2
                     // (docs/DESIGN.md "Movement vs the servers"); Geyser stamps no tick, and Boar
                     // holds the player still on the acknowledging tick.
-                    if m.tick == 0 || m.tick >= self.tick {
+                    if m.mode == MovePlayerMode::Normal && m.tick == 0 {
+                        st.queue_slide(feet, m.on_ground);
+                    } else if m.tick == 0 || m.tick >= self.tick {
                         st.queue_teleport(feet);
                         // Boar makes a teleported player airborne until it lands again; BDS keeps on_ground.
                         if m.tick == 0 {

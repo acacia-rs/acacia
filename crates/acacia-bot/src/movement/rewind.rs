@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 
-use acacia_physics::{self as physics, Aabb, Effects, Input, PlayerState, Vec3, WithEntities, WorldView};
+use acacia_physics::{self as physics, Aabb, Effects, Input, PlayerState, Slide, Vec3, WithEntities, WorldView};
 
 /// Ticks kept for replay (5 s): older events apply as of now.
 const HISTORY: usize = 100;
@@ -18,10 +18,28 @@ pub(super) struct Correction {
     pub teleport: bool,
 }
 
+/// The server's orders as of the start of a tick: a rewind restores a state saved before they arrived.
+#[derive(Clone, Copy)]
+pub(super) struct Orders {
+    knockback: Option<Vec3>,
+    slide: Option<Slide>,
+    immobile: bool,
+}
+
+impl Orders {
+    pub(super) fn of(st: &PlayerState) -> Self {
+        Self { knockback: st.knockback, slide: st.slide, immobile: st.immobile }
+    }
+
+    fn give(self, st: &mut PlayerState) {
+        (st.knockback, st.slide, st.immobile) = (self.knockback, self.slide, self.immobile);
+    }
+}
+
 struct Entry {
     tick: u64,
     input: Input,
-    knockback: Option<Vec3>,
+    orders: Orders,
     /// The solid entity boxes the tick collided with: a replay meets the entities where they were.
     solids: Vec<Aabb>,
     /// The state at the end of the tick.
@@ -77,11 +95,11 @@ impl<T: Copy> Timeline<T> {
 }
 
 impl History {
-    pub(super) fn record(&mut self, tick: u64, input: Input, knockback: Option<Vec3>, after: &PlayerState, solids: Vec<Aabb>) {
+    pub(super) fn record(&mut self, tick: u64, input: Input, orders: Orders, after: &PlayerState, solids: Vec<Aabb>) {
         if self.entries.len() == HISTORY {
             self.entries.pop_front();
         }
-        self.entries.push_back(Entry { tick, input, knockback, solids, after: after.clone() });
+        self.entries.push_back(Entry { tick, input, orders, solids, after: after.clone() });
     }
 
     /// Resets the state as of the end of `tick` before the next simulated tick. The newest tick wins:
@@ -106,7 +124,7 @@ impl History {
             return false;
         }
         let Some(e) = self.entries.iter_mut().find(|e| e.tick == tick) else { return false };
-        e.knockback = Some(velocity);
+        e.orders.knockback = Some(velocity);
         self.knocked = Some(self.knocked.map_or(tick, |k| k.min(tick)));
         true
     }
@@ -158,7 +176,7 @@ impl History {
     /// kept ticks after it. Returns the ticks replayed.
     pub(super) fn apply(&mut self, st: &mut PlayerState, world: &impl WorldView) -> usize {
         let knocked = self.knocked.take();
-        let queued = st.knockback;
+        let queued = Orders::of(st);
         let base = if let Some((tick, c)) = self.pending.take() {
             // The rest of the state (jump delay, sprint, swim...) must be as of `tick`, not as of now;
             // a teleport still queued for the next tick stays queued.
@@ -187,7 +205,7 @@ impl History {
         };
         let mut replayed = 0;
         if self.entries.front().is_some_and(|e| e.tick > base + 1) {
-            st.knockback = queued;
+            queued.give(st);
             return replayed;
         }
         if let Some(v) = self.speeds.at(base) {
@@ -207,12 +225,12 @@ impl History {
                 st.effects = v;
             }
             st.server_freeze = Some(self.freezes.known(e.tick).unwrap_or(e.after.freeze));
-            st.knockback = e.knockback;
+            e.orders.give(st);
             physics::tick(st, &e.input, &WithEntities { world, boxes: &e.solids });
             e.after = st.clone();
             replayed += 1;
         }
-        st.knockback = queued;
+        queued.give(st);
         replayed
     }
 }
