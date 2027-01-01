@@ -115,10 +115,10 @@ impl Mount {
         match self.kind {
             MountKind::Pig | MountKind::Strider => {
                 self.set_rot(rider.yaw, pitch);
-                if let Some(boost) = self.boost.as_mut() {
-                    if !boost.tick() {
-                        self.boost = None;
-                    }
+                if let Some(boost) = self.boost.as_mut()
+                    && !boost.tick()
+                {
+                    self.boost = None;
                 }
             }
             MountKind::HappyGhast | MountKind::Nautilus => {

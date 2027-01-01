@@ -34,9 +34,7 @@ impl Bot {
     /// while it shows the block unchanged past the governor's timeout. Physics bots only; the bot
     /// should stand still while mining. A cancelled or dropped break is aborted (see [`crate::cancel`]).
     pub async fn break_block(&mut self, pos: BlockPos) -> Result<(), ActionError> {
-        if !self.has_physics() {
-            return Err(ActionError::NotPossible("block breaking needs a physics bot".into()));
-        }
+        self.wait_for_physics("block breaking").await?;
         let (_, state) = self.block_at(pos).ok_or_else(|| ActionError::NotPossible(format!("{pos:?} is not loaded")))?;
         if state.is_air() || state.is_liquid() {
             return Err(ActionError::NotPossible(format!("nothing to break at {pos:?}")));

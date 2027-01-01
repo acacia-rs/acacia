@@ -232,12 +232,15 @@ impl Boat {
             return;
         }
         if below {
+            #[allow(clippy::neg_cmp_op_on_partial_ord)] // vanilla's comparison, NaN included
             let bounces = !(-current[1] <= GRAVITY) && !block.is(BlockTag::SuppressesBounce);
             restitution = if bounces { (bounce(block) * 0.8) as f64 } else { 0.0 };
         }
         let (gravity, drag) = if restitution > 0.0 {
             let portion = movement[1] / current[1];
-            (portion * GRAVITY, 1.0 + portion * (1.0 - 1.0))
+            #[allow(clippy::eq_op)] // vanilla's formula with a boat's drag of 1
+            let drag = 1.0 + portion * (1.0 - 1.0);
+            (portion * GRAVITY, drag)
         } else {
             (0.0, 1.0)
         };

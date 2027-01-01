@@ -64,8 +64,11 @@ impl Bot {
             return Ok(());
         }
         self.stop_mining();
-        if !self.has_physics() {
+        if !self.backend.moves() {
             return Err(ActionError::NotPossible("block breaking needs a physics bot".into()));
+        }
+        if !self.has_physics() {
+            return Err(ActionError::NotPossible("still on the loading screen".into()));
         }
         let (_, state) = self.block_at(pos).ok_or_else(|| ActionError::NotPossible(format!("{pos:?} is not loaded")))?;
         if state.is_air() || state.is_liquid() {

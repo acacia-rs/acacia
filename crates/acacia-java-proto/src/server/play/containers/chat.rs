@@ -46,6 +46,7 @@ impl Wire for Option<MessageSignature> {
 }
 
 /// `MessageSignature.Packed`: a cache index plus one, or 0 and the whole signature.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackedSignature {
     Cached(i32),

@@ -98,6 +98,7 @@ impl Player {
             return;
         }
         if below {
+            #[allow(clippy::neg_cmp_op_on_partial_ord)] // vanilla's comparison, NaN included
             let bounces = !(-current[1] <= self.gravity()) && !self.keys.shift && !block.is(BlockTag::SuppressesBounce);
             restitution = if bounces { restitution.max(bounce(block) as f64) } else { 0.0 };
         }

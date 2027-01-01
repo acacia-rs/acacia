@@ -139,9 +139,9 @@ impl Creative {
             return;
         }
         let row = (((self.scroll * self.row_count() as f32) as f64 + 0.5) as i32).max(0) as usize;
-        for i in 0..GRID {
+        for (i, slot) in self.base.slots.iter_mut().take(GRID).enumerate() {
             let n = i + row * 9;
-            self.base.slots[i].item = if n < items { present(n) } else { None };
+            slot.item = if n < items { present(n) } else { None };
         }
     }
 

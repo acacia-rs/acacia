@@ -46,9 +46,7 @@ impl Bot {
     /// they run down to `opts.rocket_reserve`, the bot lands and restocks from the inventory or a carried shulker box
     /// or ender chest; elytras are swapped and mended; the Nether is flown as a cavern.
     pub async fn fly_to(&mut self, target: BlockPos, mut opts: FlyOpts) -> Result<(), ActionError> {
-        if self.backend.feet().is_none() {
-            return Err(ActionError::NotPossible("flying needs a physics bot (BotConfig.physics)".into()));
-        }
+        self.wait_for_physics("flying").await?;
         if opts.cavern.is_none() && self.backend.bedrock().is_some() && self.state.player.dimension == NETHER {
             opts.cavern = Some(NETHER_CAVERN);
         }

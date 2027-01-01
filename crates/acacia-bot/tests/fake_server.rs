@@ -94,3 +94,15 @@ async fn physics_bot_follows_the_vanilla_loading_screen() {
     let ticks: Vec<u64> = got.iter().filter_map(|r| r.packet.decode::<PlayerAuthInput>().ok()).map(|i| i.tick).collect();
     assert!(ticks.windows(2).all(|w| w[1] == w[0] + 1), "input ticks run on into the simulation: {ticks:?}");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn breaking_right_after_the_join_waits_for_the_loading_screen() {
+    let server = FakeServer::start(Script::bds_spawn()).await.unwrap();
+    let builder = Client::builder(server.addr().to_string()).offline("FakeDigger").transport(TransportKind::RakNet);
+    let mut bot = Bot::connect(builder, BotConfig { physics: true, ..BotConfig::default() }).await.expect("bot joins the fake server");
+    let feet = &bot.state().player.position;
+    let air = [feet.x.floor() as i32, feet.y.floor() as i32 + 1, feet.z.floor() as i32];
+    let refused = bot.break_block(air).await.unwrap_err().to_string();
+    assert!(refused.contains("nothing to break"), "{refused}");
+    assert!(server.received().iter().any(|r| r.packet.id == SetLocalPlayerAsInitialized::ID), "left the loading screen first");
+}

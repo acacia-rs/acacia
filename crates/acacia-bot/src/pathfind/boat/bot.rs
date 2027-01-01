@@ -49,9 +49,7 @@ impl Bot {
 
     /// Boards, paddles to `aim`'s stop, gets off and collects the boat unless `opts.keep_boat`.
     async fn ride_boat(&mut self, launch: BlockPos, aim: Aim, opts: &BoatOpts) -> Result<(), ActionError> {
-        if self.backend.feet().is_none() {
-            return Err(ActionError::NotPossible("boating needs a physics bot (BotConfig.physics)".into()));
-        }
+        self.wait_for_physics("boating").await?;
         if !self.state.tracks_entities() {
             return Err(ActionError::NotPossible("boating needs the entity tracker (BotConfig.trackers.entities)".into()));
         }

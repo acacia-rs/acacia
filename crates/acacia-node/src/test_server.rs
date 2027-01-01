@@ -1,4 +1,4 @@
-use acacia_proto::packets::{InventoryTransaction, Text, TextCategory, TextContent, TextContentChat, TextContentWhisper, TextType};
+use acacia_proto::packets::{InventoryTransaction, SetLocalPlayerAsInitialized, Text, TextCategory, TextContent, TextContentChat, TextContentWhisper, TextType};
 use acacia_proto::types::WindowType;
 use acacia_proto::Packet;
 use acacia_testserver::{FakeServer, InventoryServer, Script};
@@ -154,6 +154,12 @@ impl TestServer {
         let items: Vec<_> = items.iter().map(|i| (i.slot as usize, i.name.as_str(), i.count as u16)).collect();
         inventory.add_container(self.server()?, [x, y, z], kind, &items);
         Ok(())
+    }
+
+    /// Whether the client has left its loading screen (`SetLocalPlayerAsInitialized`); it only moves and digs after that.
+    #[napi]
+    pub fn player_initialized(&self) -> Result<bool> {
+        Ok(self.server()?.received().iter().any(|r| r.packet.id == SetLocalPlayerAsInitialized::ID))
     }
 
     /// How many `InventoryTransaction` packets (item use on blocks and entities) the client has sent.

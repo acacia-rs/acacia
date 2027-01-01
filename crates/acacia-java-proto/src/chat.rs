@@ -38,6 +38,7 @@ impl Wire for MessageSignature {
 optional!(MessageSignature);
 
 /// `MessageSignature.Packed`: an index into the receiver's `MessageSignatureCache`, or the whole signature.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackedSignature {
     Cached(usize),

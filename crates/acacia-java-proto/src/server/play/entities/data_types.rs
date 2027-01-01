@@ -69,6 +69,7 @@ packet!(Rotations { x: f32, y: f32, z: f32 });
 packet!(VillagerData { villager_type: VarInt, profession: VarInt, level: VarInt });
 
 /// The `PAINTING_VARIANT` holder: `id + 1` for a registered variant, 0 then the variant inline.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum PaintingHolder {
     Registered(i32),

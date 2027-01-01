@@ -7,6 +7,9 @@ use acacia_client::proto::RawPacket;
 use crate::bot::Step;
 use crate::{Bot, BotEvent};
 
+/// Longest wait for the simulation to start: the loading screen, then terrain to stand on.
+const START_TIMEOUT: Duration = Duration::from_secs(15);
+
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ActionError {
@@ -109,6 +112,19 @@ impl Bot {
                 }
             }
         }
+    }
+
+    /// Waits until the simulation runs (a bot is in the world before it leaves the loading screen); `action` names
+    /// what a bot without physics can't do.
+    pub(crate) async fn wait_for_physics(&mut self, action: &str) -> Result<(), ActionError> {
+        if !self.backend.moves() {
+            return Err(ActionError::NotPossible(format!("{action} needs a physics bot")));
+        }
+        let deadline = tokio::time::Instant::now() + START_TIMEOUT;
+        while !self.has_physics() {
+            tokio::time::timeout_at(deadline, self.next_tick(|_, _| false)).await.map_err(|_| ActionError::Timeout)??;
+        }
+        Ok(())
     }
 
     /// Lets `ticks` movement ticks (50 ms each, `cadence::scaled`) pass while processing packets.

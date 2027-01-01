@@ -57,5 +57,5 @@ fn offaxis_step_onto_a_boat() {
     }
     let on = path.iter().position(|p| p[1] > 20.0).expect("stepped up");
     // Strict BDS stepped up on the tick whose box first reached x 4.0 (drill: x 3.7043629, z 1.6662927).
-    assert_eq!(path[on - 1][0] + 0.3 < 4.0, true, "{:?} then {:?}", path[on - 1], path[on]);
+    assert!(path[on - 1][0] + 0.3 < 4.0, "{:?} then {:?}", path[on - 1], path[on]);
 }

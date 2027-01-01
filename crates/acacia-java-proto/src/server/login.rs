@@ -177,7 +177,7 @@ mod tests {
         };
         let bytes = round_trip(packet);
         assert_eq!(&bytes[16..21], &[3, b'B', b'o', b'b', 2]);
-        assert_eq!(bytes.len(), 16 + 4 + 1 + (1 + 8 + 1 + 1 + 1 + 1 + 1) + (1 + 1 + 1 + 1 + 1 + 0) + 16 + 1);
+        assert_eq!(bytes.len(), 16 + 4 + 1 + (1 + 8 + 1 + 1 + 1 + 1 + 1) + (1 + 1 + 1 + 1 + 1) + 16 + 1);
     }
 
     #[test]
