@@ -8,7 +8,7 @@ use crate::packets::packet;
 use crate::types::{GameMode, GlobalPos, OptionalGameMode};
 use crate::{Error, VarInt, Wire};
 
-pub use crate::packets::{PlayerPosition, PositionMoveRotation};
+pub use crate::packets::{PlayerPosition, PlayerRotation, PositionMoveRotation};
 
 /// `Relative` constants as bits of `PlayerPosition::relatives` (a big-endian int, bit = ordinal).
 pub mod relative {

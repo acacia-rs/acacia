@@ -5,6 +5,8 @@ use std::cmp::Ordering;
 use std::collections::hash_map::Entry as Slot;
 use std::collections::{BinaryHeap, HashMap};
 
+use acacia_physics::BlockPos;
+
 use super::PathNode;
 use super::favour::Favour;
 use super::hazard::Hazards;
@@ -12,9 +14,10 @@ use super::goal::{Goal, Speed};
 use super::leap_moves::{LeapCand, Line};
 use super::mac::Macro;
 use super::moves::{Edge, MoveKind};
-use super::node::{Entry, KeyMap, Momentum, NodeKey};
-use super::terrain::Spot;
-use super::work::Work;
+use super::node::{Entry, KeyMap, MAX_ALT, Momentum, NodeKey};
+use super::overlay::Built;
+use super::terrain::{PLACED_FLOOR, PosMap, Spot};
+use super::work::{Step, Work};
 
 /// Partial-path candidates are the best nodes by `h + g / c` for each coefficient (Baritone).
 const COEFFICIENTS: [f32; 7] = [1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 15.0];
@@ -37,6 +40,13 @@ pub(super) struct Rec {
     /// Index into the search's macro list, `NONE` for classic moves.
     mac: u32,
     pub mom: Momentum,
+}
+
+impl Rec {
+    /// Reached by a macro move: its momentum is a simulated move's end, not a classic move's guess.
+    pub fn simulated(&self) -> bool {
+        self.mac != NONE
+    }
 }
 
 impl Rec {
@@ -96,6 +106,8 @@ pub(super) struct Frontier<'s> {
     lazies: Vec<Lazy>,
     /// Per (node, line), the fewest steps out a leap fell short at: farther ones on the line would too.
     shorts: HashMap<(u32, Line), i32>,
+    /// Least `g` per cell over its nodes.
+    reached: PosMap<f32>,
     pub best: [u32; 7],
     best_score: [f32; 7],
     goal: &'s Goal,
@@ -104,6 +116,9 @@ pub(super) struct Frontier<'s> {
     paces: [Speed; 2],
     favour: Option<&'s Favour>,
     hazards: Option<&'s Hazards>,
+    /// Keep leap landings that move unlike the one already at their node ([`NodeKey::alt`]).
+    /// TODO: for Human too: its extra routes land narrow leaps the live aim misses (`tests::corner_runs`, off the pad).
+    pub alts: bool,
 }
 
 impl<'s> Frontier<'s> {
@@ -112,8 +127,8 @@ impl<'s> Frontier<'s> {
         index.insert(start.key, 0);
         let h = goal.estimate(start.key.pos, paces[0], start.key.entry == Entry::Rest);
         let (open, recs) = (BinaryHeap::from([Open { f: 0.0, g: 0.0, index: 0, lazy: NONE }]), vec![start]);
-        let (works, macs, lazies, shorts) = Default::default();
-        Self { recs, index, open, works, macs, lazies, shorts, best: [0; 7], best_score: [h; 7], goal, speed, paces, favour, hazards }
+        let (works, macs, lazies, shorts, reached) = Default::default();
+        Self { recs, index, open, works, macs, lazies, shorts, reached, best: [0; 7], best_score: [h; 7], goal, speed, paces, favour, hazards, alts: false }
     }
 
     /// The next node to expand or leap to solve, skipping those a cheaper path made stale.
@@ -142,6 +157,29 @@ impl<'s> Frontier<'s> {
         *k = (*k).min(l.cand.steps());
     }
 
+    /// What the path to `i` has built, if `i` stands on a block of it.
+    pub fn built(&self, i: u32) -> Option<Built> {
+        let mut r = self.recs[i as usize];
+        let (mut cells, mut like) = (Vec::new(), None);
+        while r.spot.made & PLACED_FLOOR != 0 && r.placed > 0 {
+            let places = self.works.get(r.work as usize).into_iter().flat_map(Work::steps).filter_map(|s| match s {
+                Step::Place { against, face } => Some((against, face.offset())),
+                _ => None,
+            });
+            for (against, [dx, dy, dz]) in places.collect::<Vec<_>>().into_iter().rev() {
+                cells.push([against[0] + dx, against[1] + dy, against[2] + dz]);
+                like = Some(against);
+            }
+            r = self.recs[r.parent as usize];
+        }
+        like.map(|l| (cells, l))
+    }
+
+    /// The cell was reached already, however moving, for no more than `g`: a leap off built blocks onto it is wasted.
+    pub fn reached(&self, p: BlockPos, g: f32) -> bool {
+        self.reached.get(&p).is_some_and(|&r| r <= g)
+    }
+
     /// Queues the leap to `cand` from node `i`, at `floor` (no more than it can cost).
     pub fn queue_leap(&mut self, i: u32, cand: LeapCand, floor: f32) {
         let parent_g = self.recs[i as usize].g;
@@ -156,22 +194,31 @@ impl<'s> Frontier<'s> {
         let rec = self.recs[i as usize];
         let threat = self.hazards.map_or(0.0, |h| h.edge(rec.key.pos, e.pos));
         let g = rec.g + self.favour.map_or(e.cost, |f| f.cost(rec.key.pos, e.pos, e.cost, self.speed)) + threat;
-        let key = NodeKey { pos: e.pos, entry: e.entry, ..rec.key };
+        let mut key = NodeKey { pos: e.pos, entry: e.entry, alt: 0, ..rec.key };
         let (placed, raw) = (rec.placed + e.work.places(), rec.raw + e.cost);
         let mut next = Rec { key, spot: e.spot, kind: e.kind, parent: i, g, raw, placed, work: NONE, mac: NONE, mom: e.mom };
-        let j = match self.index.entry(key) {
-            Slot::Occupied(o) => {
-                let j = *o.get();
-                if self.recs[j as usize].g <= g {
-                    return;
+        let j = loop {
+            match self.index.entry(key) {
+                Slot::Occupied(o) => {
+                    let j = *o.get();
+                    let old = &self.recs[j as usize];
+                    // Leap landings only: on open ground every arrival runs on alike, and tripling them tripled searches.
+                    if self.alts && e.kind == MoveKind::Parkour && key.alt < MAX_ALT && old.mom.unlike(&e.mom) {
+                        key.alt += 1;
+                        next.key = key;
+                        continue;
+                    }
+                    if old.g <= g {
+                        return;
+                    }
+                    break j;
                 }
-                j
-            }
-            Slot::Vacant(v) => {
-                let j = self.recs.len() as u32;
-                self.recs.push(next);
-                v.insert(j);
-                j
+                Slot::Vacant(v) => {
+                    let j = self.recs.len() as u32;
+                    self.recs.push(next);
+                    v.insert(j);
+                    break j;
+                }
             }
         };
         if !e.work.is_empty() {
@@ -183,6 +230,8 @@ impl<'s> Frontier<'s> {
             self.macs.push(m);
         }
         self.recs[j as usize] = next;
+        let least = self.reached.entry(e.pos).or_insert(g);
+        *least = least.min(g);
         let h = self.goal.estimate(e.pos, self.speed, e.entry == Entry::Rest);
         self.open.push(Open { f: g + h, g, index: j, lazy: NONE });
         let left = self.goal.estimate(e.pos, self.paces[usize::from(e.entry == Entry::Afloat)], e.entry == Entry::Rest);

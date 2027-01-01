@@ -113,7 +113,7 @@ impl Pilot {
     pub fn search_opts(&self, kit: Option<Kit>, food: f32) -> SearchOpts {
         let mut opts = self.opts.search.clone();
         if let Some(kit) = kit {
-            opts.kit = kit;
+            opts.kit = Kit { water: kit.water && opts.allow_water_drops, ..kit };
         }
         opts.hops &= food > HOP_MIN_FOOD;
         opts

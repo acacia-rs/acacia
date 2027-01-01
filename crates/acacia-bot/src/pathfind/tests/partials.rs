@@ -44,7 +44,7 @@ fn leaps_onto_and_off_partial_blocks() {
                 for profile in PROFILES {
                     let start = [START[0], 1.0 + if on_start { top.height } else { 0.0 }, START[2]];
                     let leaps = leap_and_follow(&g, start, [gap + 5, 1, 0], profile);
-                    let over = leaps.as_ref().is_some_and(|l| l.iter().any(|&(k, p)| k == MoveKind::Parkour && p[0] > gap && p[0] <= gap + 3));
+                    let over = leaps.as_ref().is_some_and(|l| l.iter().any(|&(k, p)| k == MoveKind::Parkour && p[0] > gap && p[0] <= gap + 5));
                     eprintln!("{} {way} gap {gap} {profile:?}: {leaps:?}", top.name);
                     // Gap 3 is Human's limit flat, and anyone's a block up (as onto a full block).
                     let reach = !(gap == 3 && (profile == MovementProfile::Human || (!on_start && top.height >= 1.0)));

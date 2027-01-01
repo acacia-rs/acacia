@@ -204,7 +204,7 @@ pub(super) async fn step(pilot: &mut Pilot, bot: &mut Bot) -> (Result<NavStatus,
         return (Err(ActionError::NotPossible("pathfinding needs a physics bot (BotConfig.physics)".into())), Worked::default());
     }
     let s = &pilot.opts().search;
-    let kit = (s.allow_dig || s.allow_bridge).then(|| bot.path_kit(&pilot.opts().scaffold));
+    let kit = (s.allow_dig || s.allow_bridge || s.allow_water_drops).then(|| bot.path_kit(&pilot.opts().scaffold));
     let opts = pilot.search_opts(kit, bot.state.player.hunger);
     let status = match drive(pilot, bot, opts) {
         Ok(Some(s)) => s,

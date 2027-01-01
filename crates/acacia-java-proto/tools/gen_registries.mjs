@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REGISTRIES = [
-  'attribute', 'block_entity_type', 'command_argument_type', 'data_component_type', 'fluid', 'game_event', 'item',
+  'attribute', 'block', 'block_entity_type','command_argument_type', 'data_component_type', 'fluid', 'game_event', 'item',
   'map_decoration_type', 'menu', 'mob_effect', 'number_format_type', 'particle_type', 'potion', 'sound_event',
   'villager_profession', 'villager_type',
 ];

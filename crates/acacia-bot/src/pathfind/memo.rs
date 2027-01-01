@@ -68,6 +68,15 @@ impl CellMemo {
         e.0
     }
 
+    /// Drops what is memoized of `p`: its block changed.
+    pub fn forget(&self, p: BlockPos) {
+        self.map.borrow_mut().remove(&p);
+        let slot = &mut self.front.borrow_mut()[slot(p)];
+        if slot.pos == p {
+            slot.pos = NOWHERE;
+        }
+    }
+
     /// The block physics of cell `c`, computed by `compute` once per block and liquid pair.
     pub fn physics(&self, c: Cell, compute: impl FnOnce() -> BlockPhysics) -> BlockPhysics {
         *self.physics.borrow_mut().entry(c.id()).or_insert_with(compute)

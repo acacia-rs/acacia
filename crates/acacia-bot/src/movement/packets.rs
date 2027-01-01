@@ -67,7 +67,13 @@ impl Movement {
         }
         let Some(st) = &mut self.physics else {
             // A teleport before movement starts still needs HandledTeleport, or BDS drops our inputs.
-            self.ack_teleport |= packet.id == MovePlayer::ID && u64::from(packet.decode::<MovePlayer>()?.runtime_id) == me.runtime_entity_id;
+            if packet.id == MovePlayer::ID {
+                let m: MovePlayer = packet.decode()?;
+                if u64::from(m.runtime_id) == me.runtime_entity_id {
+                    self.ack_teleport = true;
+                    (self.controls.yaw, self.controls.pitch) = (m.yaw, m.pitch);
+                }
+            }
             return Ok(());
         };
         match packet.id {
@@ -120,6 +126,7 @@ impl Movement {
                     our_tick = self.tick, server_tick = c.tick, ours = ?st.pos, server = ?feet(&c.position),
                     delta = ?[c.delta.x, c.delta.y, c.delta.z], on_ground = c.on_ground, "movement correction"
                 );
+                // `c.rotation` is no look: BDS leaves it (0, 0) for players, as every trace in tests/traces shows.
                 let (feet, delta, on_ground) = (feet(&c.position), [c.delta.x, c.delta.y, c.delta.z], c.on_ground);
                 let ours = if c.tick == 0 { Some(st.pos) } else { self.history.position_at(c.tick) };
                 if ours.is_none_or(|p| p.iter().zip(feet).map(|(a, b)| (a - b) * (a - b)).sum::<f32>() > SETBACK * SETBACK) {

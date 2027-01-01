@@ -23,6 +23,13 @@ impl Movement {
         (self.controls.yaw, self.controls.pitch) = (yaw, pitch);
     }
 
+    /// [`Movement::start`] standing, with the movement speed attribute at `attribute`.
+    #[cfg(test)]
+    pub(crate) fn start_at_speed(&mut self, feet: Vec3, yaw: f32, attribute: f32) {
+        self.carried_attribute = Some(attribute);
+        self.start(feet, yaw, 0.0);
+    }
+
     /// Stops simulating until the next [`Movement::start`]: the position, the rewind history and the server
     /// moves still queued belong to the dimension left. The input tick count goes on.
     pub(super) fn leave_dimension(&mut self) {

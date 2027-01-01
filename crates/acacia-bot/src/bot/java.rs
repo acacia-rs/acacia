@@ -5,7 +5,7 @@ use acacia_client::proto::types::Vec3f;
 use acacia_client::DisconnectReason;
 use acacia_java_client::{Client, Error, Packet};
 use acacia_java_physics::{wrap_degrees, Keys};
-use acacia_java_proto::ids::play::clientbound::{LOGIN, PLAYER_POSITION, RESPAWN, SET_PASSENGERS};
+use acacia_java_proto::ids::play::clientbound::{LOGIN, PLAYER_POSITION, PLAYER_ROTATION, RESPAWN, SET_PASSENGERS};
 
 use super::bedrock::Backend;
 use super::java_setbacks::Setbacks;
@@ -151,7 +151,7 @@ impl Bot {
         match result {
             Ok(packet) => {
                 // A teleport turns the player too; the controls' look follows it, as the Bedrock spawn does.
-                if packet.id == PLAYER_POSITION
+                if matches!(packet.id, PLAYER_POSITION | PLAYER_ROTATION)
                     && let Backend::Java(java) = &mut self.backend
                 {
                     let player = &java.client.movement.player;
@@ -160,6 +160,11 @@ impl Bot {
                     let [x, y, z] = player.pos.map(|c| c as f32);
                     let mirrored = &mut self.state.player;
                     (mirrored.position, mirrored.yaw, mirrored.pitch) = (Vec3f { x, y, z }, player.yaw, player.pitch);
+                }
+                if packet.id == PLAYER_POSITION
+                    && let Backend::Java(java) = &mut self.backend
+                {
+                    let player = &java.client.movement.player;
                     let teleport = <acacia_java_proto::packets::PlayerPosition as acacia_java_proto::Wire>::read(&mut &packet.body[..]).map(|p| p.id);
                     tracing::trace!(tick = java.ticks, ?teleport, "java teleport");
                     java.setbacks.in_bed |= java.client.at_sleep_spot();

@@ -102,7 +102,6 @@ pub struct Envelope {
     pub walk_speed: f32,
     pub sprint_speed: f32,
     pub swim_speed: f32,
-    pub sneak_speed: f32,
     /// Blocks per tick on a ladder or vine.
     pub climb_speed: f32,
     /// A fall from rest: each tick `v = (v + gravity) * air_drag`.

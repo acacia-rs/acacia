@@ -25,9 +25,33 @@ pub const FIREWORK_EXPLOSION: i32 = 70;
 pub const FIREWORKS: i32 = 71;
 pub const BANNER_PATTERNS: i32 = 74;
 pub const BASE_COLOR: i32 = 75;
+pub const RARITY: i32 = 12;
+pub const CAN_PLACE_ON: i32 = 14;
+pub const CAN_BREAK: i32 = 15;
+pub const TOOLTIP_DISPLAY: i32 = 18;
+pub const CHARGED_PROJECTILES: i32 = 51;
+pub const BUNDLE_CONTENTS: i32 = 52;
+pub const LODESTONE_TRACKER: i32 = 69;
+pub const CONTAINER: i32 = 77;
+pub const TROPICAL_FISH_PATTERN: i32 = 95;
+pub const TROPICAL_FISH_BASE_COLOR: i32 = 96;
+pub const TROPICAL_FISH_PATTERN_COLOR: i32 = 97;
+pub const AXOLOTL_VARIANT: i32 = 111;
 
 /// The ids kept as raw values when a patch is read.
-pub(super) const CAPTURED: [i32; 18] = [
+pub(super) const CAPTURED: [i32; 30] = [
+    RARITY,
+    CAN_PLACE_ON,
+    CAN_BREAK,
+    TOOLTIP_DISPLAY,
+    CHARGED_PROJECTILES,
+    BUNDLE_CONTENTS,
+    LODESTONE_TRACKER,
+    CONTAINER,
+    TROPICAL_FISH_PATTERN,
+    TROPICAL_FISH_BASE_COLOR,
+    TROPICAL_FISH_PATTERN_COLOR,
+    AXOLOTL_VARIANT,
     INSTRUMENT,
     OMINOUS_BOTTLE_AMPLIFIER,
     FIREWORK_EXPLOSION,
@@ -119,6 +143,8 @@ mod rich;
 pub use rich::*;
 mod fireworks;
 pub use fireworks::*;
+mod containers;
+pub use containers::*;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ItemName(pub Component);

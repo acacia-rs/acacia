@@ -14,7 +14,18 @@
 //! blocking thread for long searches) or a synthetic grid in tests.
 
 mod alter;
+mod arc;
 mod astar;
+mod detour;
+mod keyed;
+mod keys;
+mod backup;
+mod bend;
+mod bend_moves;
+mod bend_search;
+mod bent;
+mod offsets;
+mod overlay;
 pub mod boat;
 mod bot_goto;
 mod cache;
@@ -63,6 +74,7 @@ mod shape;
 mod solve;
 mod takeoff;
 mod terrain;
+mod water_drop;
 mod work;
 
 #[cfg(test)]

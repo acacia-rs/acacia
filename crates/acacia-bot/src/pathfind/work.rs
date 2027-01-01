@@ -12,6 +12,8 @@ pub enum Step {
     Place { against: BlockPos, face: Face },
     /// Open (or close) a door, fence gate or trapdoor so it no longer blocks the move.
     Door { pos: BlockPos, open: bool },
+    /// Drop off `from` onto water poured at `to` on the way down, and scoop it up: the whole move.
+    WaterDrop { from: BlockPos, to: BlockPos },
     /// Cross the water by boat to the move's end ([`Bot::boat_to`](crate::Bot::boat_to)).
     Boat,
     /// Board and sail on toward the goal as chunks load, landing at the bank then best

@@ -12,11 +12,11 @@ pub fn with(dig: bool, bridge: bool, kit: Kit) -> SearchOpts {
 }
 
 pub fn tool(name: &str) -> Kit {
-    Kit { tools: vec![(Tool::from_identifier(name).expect("a tool"), 0)], blocks: 0 }
+    Kit { tools: vec![(Tool::from_identifier(name).expect("a tool"), 0)], ..Kit::default() }
 }
 
 pub fn blocks(n: u32) -> Kit {
-    Kit { tools: Vec::new(), blocks: n }
+    Kit { blocks: n, ..Kit::default() }
 }
 
 fn find(g: &Grid, from: Vec3, goal: BlockPos, o: &SearchOpts) -> Path {

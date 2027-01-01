@@ -118,6 +118,17 @@ fn remove_uses_unique_id() {
 }
 
 #[test]
+fn move_delta_pitch_is_signed_like_the_spawn() {
+    let mut es = world();
+    for (byte, pitch) in [(192, -90.0), (64, 90.0), (0, 0.0), (250, -8.4375)] {
+        let mut p = delta(3);
+        p.rot_x = Some(byte);
+        es.apply(&raw(&p), &ME).unwrap();
+        assert_eq!(es.get(3).unwrap().pitch, pitch, "byte {byte}");
+    }
+}
+
+#[test]
 fn move_delta_updates_only_present_fields() {
     let mut es = world();
     let pitch = es.get(3).unwrap().pitch;

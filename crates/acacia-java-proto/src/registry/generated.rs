@@ -3,6 +3,7 @@
 use super::Registry;
 
 pub static ATTRIBUTE: Registry = Registry::new("minecraft:attribute", include_str!("data/attribute.txt"));
+pub static BLOCK: Registry = Registry::new("minecraft:block", include_str!("data/block.txt"));
 pub static BLOCK_ENTITY_TYPE: Registry = Registry::new("minecraft:block_entity_type", include_str!("data/block_entity_type.txt"));
 pub static COMMAND_ARGUMENT_TYPE: Registry = Registry::new("minecraft:command_argument_type", include_str!("data/command_argument_type.txt"));
 pub static DATA_COMPONENT_TYPE: Registry = Registry::new("minecraft:data_component_type", include_str!("data/data_component_type.txt"));
@@ -20,4 +21,4 @@ pub static VILLAGER_PROFESSION: Registry = Registry::new("minecraft:villager_pro
 pub static VILLAGER_TYPE: Registry = Registry::new("minecraft:villager_type", include_str!("data/villager_type.txt"));
 
 /// Every generated registry.
-pub static ALL: [&Registry; 16] = [&ATTRIBUTE, &BLOCK_ENTITY_TYPE, &COMMAND_ARGUMENT_TYPE, &DATA_COMPONENT_TYPE, &FLUID, &GAME_EVENT, &ITEM, &MAP_DECORATION_TYPE, &MENU, &MOB_EFFECT, &NUMBER_FORMAT_TYPE, &PARTICLE_TYPE, &POTION, &SOUND_EVENT, &VILLAGER_PROFESSION, &VILLAGER_TYPE];
+pub static ALL: [&Registry; 17] = [&ATTRIBUTE, &BLOCK, &BLOCK_ENTITY_TYPE, &COMMAND_ARGUMENT_TYPE, &DATA_COMPONENT_TYPE, &FLUID, &GAME_EVENT, &ITEM, &MAP_DECORATION_TYPE, &MENU, &MOB_EFFECT, &NUMBER_FORMAT_TYPE, &PARTICLE_TYPE, &POTION, &SOUND_EVENT, &VILLAGER_PROFESSION, &VILLAGER_TYPE];

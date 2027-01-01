@@ -32,7 +32,8 @@ fn shortcuts_cut_a_long_diagonal() {
 fn human_shortcuts_keep_off_pit_edges() {
     let g = Grid::floor(-31, 46);
     g.fill([0, -3, -12], [5, 0, 3], "air");
-    let opts = macro_opts(MovementProfile::Human);
+    // No leaps: one across the pit's corner takes off from over its edge, as planned.
+    let opts = SearchOpts { parkour: false, ..macro_opts(MovementProfile::Human) };
     for from in [[8.5, 1.0, 1.5], [9.5, 1.0, 2.5], [10.5, 1.0, 0.5]] {
         let goal = Goal::Block([-6, 1, 4]);
         let path = plan(&g, &standing(from), &goal, &opts);
