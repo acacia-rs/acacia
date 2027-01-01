@@ -8,6 +8,7 @@ use acacia_java_proto::packets::{
 use acacia_java_proto::entity::read_lp_vec3;
 use acacia_java_proto::{Error as WireError, VarInt, Wire, ids, read_varint};
 
+use crate::driven::Driven;
 use crate::frame::Error;
 use crate::join::Client;
 use crate::riding::Riding;
@@ -171,13 +172,14 @@ impl Client {
             self.spin_targets();
             self.movement.player.tick(&self.world, keys);
             self.push_player();
-            self.send_changes()?;
+            self.send_flight()?;
             let me = self.world.player_id;
             for _ in self.world.entities.values().filter(|e| e.attached_to == Some(me)) {
                 self.movement.player.firework_boost();
             }
         }
         self.move_lids();
+        self.send_changes()?;
         self.tick_charge();
         let player = &self.movement.player;
         self.pose.position = player.pos;
@@ -195,9 +197,9 @@ impl Client {
         self.send(to::PLAYER_COMMAND, &packet)
     }
 
-    fn send_changes(&mut self) -> Result<(), Error> {
+    /// What `LocalPlayer.aiStep` sends within the player's tick.
+    fn send_flight(&mut self) -> Result<(), Error> {
         let (flying, gliding) = (self.movement.player.flying, self.movement.player.fall_flying);
-        // Vanilla sends these two from aiStep, so they arrive before the tick's input; Grim's ElytraB relies on it.
         if flying != self.movement.sent_flying {
             self.send(to::PLAYER_ABILITIES, &ServerboundAbilities { flags: if flying { ABILITY_FLYING } else { 0 } })?;
             self.movement.sent_flying = flying;
@@ -206,13 +208,30 @@ impl Client {
             self.send_command(COMMAND_START_FALL_FLYING)?;
         }
         self.movement.sent_gliding = gliding;
+        Ok(())
+    }
+
+    /// `LocalPlayer.sendChanges`, once every entity and block entity has ticked: a lid's shove this tick is in it.
+    fn send_changes(&mut self) -> Result<(), Error> {
         self.send_keys()?;
-        self.send_sprint()?;
-        self.send_position()
+        let Some(riding) = self.movement.riding.as_ref() else {
+            self.send_sprint()?;
+            return self.send_position();
+        };
+        let moved = riding.driven.as_ref().map(Driven::vehicle_move);
+        let player = &self.movement.player;
+        let look = MovePlayerRot { y_rot: player.yaw, x_rot: player.pitch, flags: self.movement.collision_flags() };
+        self.send(to::MOVE_PLAYER_ROT, &look)?;
+        // The sprint flag goes out only beside a vehicle the client moves.
+        if let Some(moved) = &moved {
+            self.send(to::MOVE_VEHICLE, moved)?;
+            self.send_sprint()?;
+        }
+        Ok(())
     }
 
     /// `PlayerInput` when the keys changed.
-    pub(crate) fn send_keys(&mut self) -> Result<(), Error> {
+    fn send_keys(&mut self) -> Result<(), Error> {
         let keys = self.movement.player.keys;
         if keys != self.movement.sent_keys {
             self.send(to::PLAYER_INPUT, &PlayerInput { flags: input_flags(keys) })?;
@@ -221,7 +240,7 @@ impl Client {
         Ok(())
     }
 
-    pub(crate) fn send_sprint(&mut self) -> Result<(), Error> {
+    fn send_sprint(&mut self) -> Result<(), Error> {
         let sprinting = self.movement.player.sprinting;
         if sprinting != self.movement.sent_sprinting {
             self.send_command(if sprinting { COMMAND_START_SPRINTING } else { COMMAND_STOP_SPRINTING })?;

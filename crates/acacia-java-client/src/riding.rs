@@ -4,7 +4,7 @@
 
 use acacia_java_physics::{Boat, Keys, MountKind, Placement, Rider, clamp_rider};
 use acacia_java_proto::entity::read_lp_vec3;
-use acacia_java_proto::packets::{COMMAND_START_RIDING_JUMP, MovePlayerRot, PaddleBoat, PositionMoveRotation, VehiclePose};
+use acacia_java_proto::packets::{COMMAND_START_RIDING_JUMP, PaddleBoat, PositionMoveRotation, VehiclePose};
 use acacia_java_proto::{Wire, ids, read_varint};
 
 use crate::driven::Driven;
@@ -185,8 +185,7 @@ impl Client {
     }
 
     /// A riding tick: the driven vehicle ticks with last tick's input, the seat carries the player, the player's
-    /// `aiStep` reads the keys and charges a mount's jump, and the client reports: `PaddleBoat` or the riding jump,
-    /// then `sendChanges`' input, look and vehicle.
+    /// `aiStep` reads the keys and charges a mount's jump, and the client reports `PaddleBoat` or the riding jump.
     pub(crate) fn ride_step(&mut self, keys: Keys) -> Result<(), Error> {
         self.update_mount();
         let Some(vehicle) = self.movement.riding.as_ref().map(|r| r.vehicle) else { return Ok(()) };
@@ -237,21 +236,12 @@ impl Client {
         riding.rider = player.rider(keys, camel);
         player.set_crouching(keys.shift);
         (player.delta, player.on_ground, player.horizontal_collision) = ([0.0; 3], false, false);
-        let (y_rot, x_rot) = (player.yaw, player.pitch);
-        let moved = riding.driven.as_ref().map(Driven::vehicle_move);
         let charge = self.charge_jump(was_jumping, keys.jump);
         if let Some(paddles) = &paddles {
             self.send(to::PADDLE_BOAT, paddles)?;
         }
         if let Some(charge) = charge {
             self.send_command_with(COMMAND_START_RIDING_JUMP, charge)?;
-        }
-        self.send_keys()?;
-        self.send(to::MOVE_PLAYER_ROT, &MovePlayerRot { y_rot, x_rot, flags: 0 })?;
-        // `sendChanges` reports the sprint flag only beside a vehicle the client moves.
-        if let Some(moved) = &moved {
-            self.send(to::MOVE_VEHICLE, moved)?;
-            self.send_sprint()?;
         }
         Ok(())
     }

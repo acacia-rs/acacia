@@ -128,7 +128,7 @@ impl Lids {
 }
 
 impl Client {
-    /// After the player's tick and report: shulkers' lids, then shulker boxes', each shoving the player where it
+    /// After the player's tick and before its report: shulkers' lids, then shulker boxes', each shoving the player where it
     /// sweeps. A seated player is left to its seat.
     pub(crate) fn move_lids(&mut self) {
         let mut pushes = Vec::new();
