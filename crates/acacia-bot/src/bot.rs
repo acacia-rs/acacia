@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use acacia_client::proto::{Packet, RawPacket};
 use acacia_client::{ClientBuilder, ConnectError, DisconnectReason};
-use crate::cadence::Ticker;
+use crate::cadence::{Pace, Ticker};
 use crate::events::{BotEvent, EventOut, EventSource, Events};
 use crate::governor::Governor;
 use crate::human::Human;
@@ -23,6 +23,8 @@ mod dimension;
 mod java;
 #[cfg(feature = "java")]
 mod java_gear;
+#[cfg(feature = "java")]
+mod java_rate;
 #[cfg(feature = "java")]
 mod java_setbacks;
 mod tick;
@@ -75,10 +77,11 @@ impl Bot {
     }
 
     fn assemble(backend: Backend, state: GameState, events: EventSource, out: EventOut, config: Assembly) -> Bot {
+        let pace = if backend.bedrock().is_some() { Pace::BEDROCK } else { Pace::JAVA };
         Bot {
             backend,
             state,
-            ticker: Ticker::new(),
+            ticker: Ticker::new(pace),
             auto_respawn: config.auto_respawn,
             respawn_in: None,
             events,

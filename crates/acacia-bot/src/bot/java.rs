@@ -5,10 +5,11 @@ use acacia_client::proto::types::Vec3f;
 use acacia_client::DisconnectReason;
 use acacia_java_client::{Client, Error, Packet};
 use acacia_java_physics::{wrap_degrees, Keys};
-use acacia_java_proto::ids::play::clientbound::{LOGIN, PLAYER_POSITION, PLAYER_ROTATION, RESPAWN, SET_PASSENGERS};
+use acacia_java_proto::ids::play::clientbound::{LOGIN, PLAYER_POSITION, PLAYER_ROTATION, RESPAWN, SET_PASSENGERS, TICKING_STATE};
 
 use super::bedrock::Backend;
 use super::java_setbacks::Setbacks;
+use super::java_rate::tick_period;
 use super::Step;
 use super::Assembly;
 use crate::events::{EventOut, EventSource};
@@ -25,8 +26,8 @@ pub struct Java {
     /// Keeps the own inventory open between item moves, as crafting in its grid needs: closing it hands the grid
     /// back.
     pub(crate) inventory_held: bool,
-    ticks: u64,
-    setbacks: Setbacks,
+    pub(super) ticks: u64,
+    pub(super) setbacks: Setbacks,
 }
 
 impl Java {
@@ -164,13 +165,10 @@ impl Bot {
                 if packet.id == PLAYER_POSITION
                     && let Backend::Java(java) = &mut self.backend
                 {
-                    let player = &java.client.movement.player;
-                    let teleport = <acacia_java_proto::packets::PlayerPosition as acacia_java_proto::Wire>::read(&mut &packet.body[..]).map(|p| p.id);
-                    tracing::trace!(tick = java.ticks, ?teleport, "java teleport");
-                    java.setbacks.in_bed |= java.client.at_sleep_spot();
-                    if java.setbacks.on_position(java.ticks) {
-                        tracing::debug!(tick = java.ticks, pos = ?player.pos, loaded = java.client.loaded(), "java setback");
-                    }
+                    java.note_position(&packet);
+                }
+                if packet.id == TICKING_STATE {
+                    self.ticker.set_period(tick_period(&packet.body));
                 }
                 // A login after a reconfiguration places a new player too.
                 if matches!(packet.id, RESPAWN | LOGIN)

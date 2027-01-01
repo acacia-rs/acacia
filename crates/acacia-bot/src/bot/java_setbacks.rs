@@ -2,6 +2,12 @@
 //! teleport `startRiding` sends just before the seat, and the exit teleport `dismountTo` sends just after the seat
 //! is given up, and the stand-up teleport of waking.
 
+use acacia_java_client::Packet;
+use acacia_java_proto::packets::PlayerPosition;
+use acacia_java_proto::Wire;
+
+use super::java::Java;
+
 #[derive(Debug, Default)]
 pub(crate) struct Setbacks {
     pub(crate) teleports: u32,
@@ -43,6 +49,19 @@ impl Setbacks {
             self.unseated = Some(tick);
         }
         self.seated = seated;
+    }
+}
+
+impl Java {
+    /// A `PlayerPosition`, once the client applied it.
+    pub(super) fn note_position(&mut self, packet: &Packet) {
+        let teleport = PlayerPosition::read(&mut &packet.body[..]).map(|p| p.id);
+        tracing::trace!(tick = self.ticks, ?teleport, "java teleport");
+        self.setbacks.in_bed |= self.client.at_sleep_spot();
+        if self.setbacks.on_position(self.ticks) {
+            let pos = self.client.movement.player.pos;
+            tracing::debug!(tick = self.ticks, ?pos, loaded = self.client.loaded(), "java setback");
+        }
     }
 }
 

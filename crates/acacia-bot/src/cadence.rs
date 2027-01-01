@@ -1,7 +1,5 @@
-//! When client ticks fire. Vanilla's ticks follow its frames: ~51 ms apart on average with
-//! p10 31 / p50 47 / p90 64 ms gaps and an occasional two inputs in one batch
-//! (vanilla mitm capture). Tick n never fires before n × 51 ms, so the bot is
-//! never ahead of 20/s.
+//! When client ticks fire ([`Pace`]). Tick n never fires before n periods have passed, so the bot is never ahead
+//! of 20/s.
 //!
 //! `ACACIA_TICK_SCALE` (default 1) runs every tick-derived wall duration that many times faster, for a test
 //! BDS patched to tick faster (testbox work/bds-pathfind4 `tps.sh`); per-tick behaviour stays the same.
@@ -40,13 +38,25 @@ fn scaled_by(d: Duration, scale: f64) -> Duration {
     }
 }
 
-const PERIOD: Duration = Duration::from_millis(51);
-/// Each tick fires up to this long after its slot; gaps then spread triangularly over ±JITTER.
-const JITTER_MS: u64 = 36;
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Pace {
+    period: Duration,
+    /// Each tick fires up to this long after its slot; gaps then spread triangularly over ± as much.
+    jitter_ms: u64,
+    /// One slot in this many is skipped and its tick sent with the next.
+    burst_one_in: Option<u64>,
+}
+
+impl Pace {
+    /// A vanilla mitm capture: gaps of ~51 ms on average, p10 31 / p50 47 / p90 64, two inputs in ~1 batch of 150.
+    pub const BEDROCK: Pace = Pace { period: Duration::from_millis(51), jitter_ms: 36, burst_one_in: Some(150) };
+    /// `DeltaTracker.Timer`: 50 ms on average, each tick on the first frame past its time (the default limit is 120
+    /// frames a second).
+    pub const JAVA: Pace = Pace { period: Duration::from_millis(50), jitter_ms: 8, burst_one_in: None };
+}
+
 /// Lateness the schedule absorbs: a few timer wake-ups, well under a frame hitch.
 const SLACK: Duration = Duration::from_millis(100);
-/// One slot in this many is skipped and its tick sent with the next (vanilla: ~1 in 150).
-const BURST_ONE_IN: u64 = 150;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Fire {
@@ -60,16 +70,17 @@ pub(crate) struct Cadence {
     slot: Duration,
     rng: u64,
     scale: f64,
+    pace: Pace,
 }
 
 impl Cadence {
     #[cfg(test)]
     pub fn new(seed: u64) -> Self {
-        Self::with_scale(seed, 1.0)
+        Self::with_scale(seed, 1.0, Pace::BEDROCK)
     }
 
-    pub fn with_scale(seed: u64, scale: f64) -> Self {
-        Self { slot: Duration::ZERO, rng: seed, scale }
+    pub fn with_scale(seed: u64, scale: f64, pace: Pace) -> Self {
+        Self { slot: Duration::ZERO, rng: seed, scale, pace }
     }
 
     /// The next firing after `now`. A caller late by more than [`SLACK`] slides the schedule
@@ -77,15 +88,15 @@ impl Cadence {
     /// sleepers up to 16 ms late) would stretch every period and run the client at 16 ticks a
     /// second (measured 2026-10-11).
     pub fn next(&mut self, now: Duration) -> Fire {
-        let period = scaled_by(PERIOD, self.scale);
+        let period = scaled_by(self.pace.period, self.scale);
         let due = self.slot + period;
         self.slot = if now > due + scaled_by(SLACK, self.scale) { now } else { due };
         let mut ticks = 1;
-        if self.random().is_multiple_of(BURST_ONE_IN) {
+        if self.pace.burst_one_in.is_some_and(|n| self.random().is_multiple_of(n)) {
             self.slot += period;
             ticks = 2;
         }
-        let jitter = Duration::from_millis(self.random() % (JITTER_MS + 1));
+        let jitter = Duration::from_millis(self.random() % (self.pace.jitter_ms + 1));
         Fire { at: self.slot + scaled_by(jitter, self.scale), ticks }
     }
 
@@ -123,8 +134,8 @@ pub(crate) struct Ticker {
 }
 
 impl Ticker {
-    pub fn new() -> Self {
-        let mut cadence = Cadence::with_scale(seed(), tick_scale());
+    pub fn new(pace: Pace) -> Self {
+        let mut cadence = Cadence::with_scale(seed(), tick_scale(), pace);
         let next = cadence.next(Duration::ZERO);
         let lag = std::env::var("ACACIA_TICK_LAG_MS").ok().and_then(|ms| ms.parse().ok());
         let start = Instant::now();
@@ -146,6 +157,12 @@ impl Ticker {
         let ticks = self.next.ticks;
         self.next = self.cadence.next(self.start.elapsed());
         ticks
+    }
+
+    /// The time between ticks from the next one on.
+    #[cfg(feature = "java")]
+    pub fn set_period(&mut self, period: Duration) {
+        self.cadence.pace.period = period;
     }
 
     /// Whether the next firing's time has come ([`Self::wait`] would not sleep).
@@ -198,6 +215,19 @@ mod tests {
     }
 
     #[test]
+    fn java_keeps_twenty_a_second_within_a_frame() {
+        let mut cadence = Cadence::with_scale(5, 1.0, Pace::JAVA);
+        let mut now = Duration::ZERO;
+        for tick in 1..=20_000u32 {
+            let fire = cadence.next(now);
+            now = fire.at;
+            assert_eq!(fire.ticks, 1);
+            let late = now.checked_sub(Duration::from_millis(50) * tick).expect("ahead of twenty a second");
+            assert!(late <= Duration::from_millis(8), "{late:?}");
+        }
+    }
+
+    #[test]
     fn a_coarse_timer_does_not_slow_the_ticks() {
         // Every wake-up comes 16 ms after its firing was due.
         let mut cadence = Cadence::new(3);
@@ -213,7 +243,7 @@ mod tests {
 
     #[test]
     fn a_tick_scale_compresses_the_same_schedule() {
-        let (mut one, mut two) = (Cadence::new(9), Cadence::with_scale(9, 2.0));
+        let (mut one, mut two) = (Cadence::new(9), Cadence::with_scale(9, 2.0, Pace::BEDROCK));
         let (mut a, mut b) = (Fire { at: Duration::ZERO, ticks: 0 }, Fire { at: Duration::ZERO, ticks: 0 });
         for _ in 0..1_000 {
             (a, b) = (one.next(a.at), two.next(b.at));
