@@ -10,7 +10,7 @@
       "count": 136,
       "source": {
        "slot_type": {
-        "container_id": "trade2_ingredient2"
+        "container_id": "grindstone_additional"
        },
        "slot": 53,
        "stack_id": -1540724414
@@ -40,7 +40,7 @@
       "count": 11,
       "source": {
        "slot_type": {
-        "container_id": "trade2_ingredient2"
+        "container_id": "grindstone_additional"
        },
        "slot": 63,
        "stack_id": 1476924112

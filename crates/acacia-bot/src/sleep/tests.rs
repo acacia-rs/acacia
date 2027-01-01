@@ -26,7 +26,7 @@ fn text(r#type: TextType, content: TextContent) -> RawPacket {
 }
 
 fn translation(key: &str) -> RawPacket {
-    text(TextType::Translation, TextContent::Translation(TextContentTranslation { message: key.into(), parameters: Vec::new() }))
+    text(TextType::Translation, TextContent::Translation(TextContentTranslation { message: key.into(), parameters: Vec::new(), queue: false }))
 }
 
 #[test]
@@ -37,6 +37,7 @@ fn recognises_bed_refusals() {
     let popup = TextContent::JukeboxPopup(TextContentJukeboxPopup {
         message: "You can sleep only at night or during thunderstorms".into(),
         parameters: Vec::new(),
+        queue: false,
     });
     assert!(bed_refusal(&text(TextType::JukeboxPopup, popup)).is_some());
     assert!(bed_refusal(&translation("%tile.bed.respawnSet")).is_none(), "success message");

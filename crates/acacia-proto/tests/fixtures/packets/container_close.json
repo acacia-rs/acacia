@@ -1,12 +1,12 @@
 [
  {
   "window_id": "hotbar",
-  "window_type": "trading",
+  "window_type": "command_block",
   "server": true
  },
  {
   "window_id": "offhand",
-  "window_type": "hand",
+  "window_type": "compound_creator",
   "server": true
  },
  {

@@ -1,0 +1,60 @@
+[
+ {
+  "container_id": 199,
+  "session_id": "765919514",
+  "title": "yy _.",
+  "slots": []
+ },
+ {
+  "container_id": 227,
+  "session_id": "864386890",
+  "title": "0x0 zb ",
+  "slots": []
+ },
+ {
+  "container_id": 135,
+  "session_id": "160488841",
+  "title": "b1baca:.",
+  "slots": [
+   {
+    "network_id": -2317,
+    "count": 37140,
+    "metadata": 15343,
+    "has_stack_id": true,
+    "stack_id": 4520,
+    "block_runtime_id": 11057,
+    "extra": {
+     "has_nbt": 0,
+     "can_place_on": [
+      "9b"
+     ],
+     "can_destroy": [
+      "a"
+     ]
+    }
+   },
+   {
+    "network_id": 14483,
+    "count": 60504,
+    "metadata": 17195,
+    "has_stack_id": false,
+    "block_runtime_id": 5060,
+    "extra": {
+     "has_nbt": 0,
+     "can_place_on": [
+      "b.b1cxc_"
+     ],
+     "can_destroy": [
+      " 9a0yb"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "container_id": 182,
+  "session_id": "642558517",
+  "title": " .0z._..",
+  "slots": []
+ }
+]

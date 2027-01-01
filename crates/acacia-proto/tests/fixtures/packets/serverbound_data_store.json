@@ -1,38 +1,34 @@
 [
  {
   "name": "xccy1",
-  "property": ":.ab",
-  "path": "c",
-  "data_type": "bool",
-  "data": true,
-  "update_count": 1185562930,
-  "path_update_count": 481821240
+  "data": {
+   "type": "bool",
+   "value": false
+  },
+  "update_count": 1599332276
  },
  {
   "name": ".:yy _.",
-  "property": "",
-  "path": "91c.:",
-  "data_type": "string",
-  "data": "bz111.z_",
-  "update_count": 1514344157,
-  "path_update_count": 1983153059
+  "data": {
+   "type": "double",
+   "value": -2.25
+  },
+  "update_count": 2001417157
  },
  {
   "name": "c",
-  "property": " :091:z_",
-  "path": "1a.0",
-  "data_type": "double",
-  "data": -2.25,
-  "update_count": 338127811,
-  "path_update_count": 23247941
+  "data": {
+   "type": "string",
+   "value": ":091:"
+  },
+  "update_count": 890248883
  },
  {
   "name": "110x0 zb",
-  "property": "bx.:_",
-  "path": "1x",
-  "data_type": "bool",
-  "data": true,
-  "update_count": 1928608442,
-  "path_update_count": 572525546
+  "data": {
+   "type": "bool",
+   "value": true
+  },
+  "update_count": 543284244
  }
 ]

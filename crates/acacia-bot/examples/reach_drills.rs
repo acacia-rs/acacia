@@ -10,7 +10,8 @@ use std::time::Duration;
 use acacia_bot::client::proto::packets::{EntityEvent, EntityEventEventId, InventoryTransaction, StartGame, UpdateBlock};
 use acacia_bot::client::proto::types::{
     Transaction, TransactionLegacy, TransactionTransactionData, TransactionTransactionDataItemUseOnEntity,
-    TransactionTransactionDataItemUseOnEntityActionType, TransactionTransactionType, Vec3f,
+    TransactionTransactionDataItemUseOnEntityActionType, TransactionTransactionDataItemUseOnEntityHand,
+    TransactionTransactionType, Vec3f,
 };
 use acacia_bot::client::proto::Packet;
 use acacia_bot::client::PacketFilter;
@@ -178,6 +179,7 @@ fn attack(bot: &Bot, runtime_id: u64, click: [f32; 3]) -> InventoryTransaction {
                 entity_runtime_id: runtime_id,
                 action_type: TransactionTransactionDataItemUseOnEntityActionType::Attack,
                 hotbar_slot: i32::from(inv.selected_hotbar_slot),
+                hand: TransactionTransactionDataItemUseOnEntityHand::MainHand,
                 held_item: to_wire(inv.held()),
                 player_pos: v(bot.eye_position()),
                 click_pos: v(click),

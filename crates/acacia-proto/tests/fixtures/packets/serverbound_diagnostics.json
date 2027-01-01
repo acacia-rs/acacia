@@ -19,65 +19,62 @@
      4125537946
     ],
     "percent_of_total": 58,
-    "position": {
-     "x": 0,
-     "y": 100.125,
-     "z": 0
-    },
-    "dimension": "y_9.11"
+    "dimension": "."
    },
    {
-    "display_name": "0.cy_",
-    "entity": "90:y1cz0",
+    "display_name": "_9.",
+    "entity": "1:0.cy_1",
     "duration_nanos": [
-     37,
-     2258477563
+     221,
+     2652568210
     ],
-    "percent_of_total": 174,
+    "percent_of_total": 207,
     "position": {
-     "x": 0.5,
-     "y": 100.125,
-     "z": 0
-    },
-    "dimension": "_.yxa"
+     "x": 1.5,
+     "y": 0.5,
+     "z": 1.5
+    }
    }
   ],
-  "system_diagnostics": [],
-  "system_categories": [],
-  "whisker_scopes": [
+  "system_diagnostics": [
    {
-    "label": "",
-    "indentation": "9.cc.",
-    "total_high_cost_ns": [
-     128,
-     1666520388
+    "display_name": ":",
+    "system_index": [
+     208,
+     2898415474
     ],
-    "total_mid_cost_ns": [
-     71,
-     2219810562
+    "duration_nanos": [
+     180,
+     2498902086
     ],
-    "total_low_cost_ns": [
-     16,
-     927356495
-    ]
+    "percent_of_total": 1
    },
    {
-    "label": ".0.ac::",
-    "indentation": "z",
-    "total_high_cost_ns": [
-     55,
-     3796732040
+    "display_name": "_.yxa",
+    "system_index": [
+     2,
+     2349941025
     ],
-    "total_mid_cost_ns": [
-     55,
-     206983635
+    "duration_nanos": [
+     47,
+     128248365
     ],
-    "total_low_cost_ns": [
-     129,
-     1720644415
-    ]
+    "percent_of_total": 165
+   },
+   {
+    "display_name": "",
+    "system_index": [
+     133,
+     3901344304
+    ],
+    "duration_nanos": [
+     218,
+     1065952921
+    ],
+    "percent_of_total": 177
    }
-  ]
+  ],
+  "whisker_scopes": []
  },
  {
   "average_frames_per_second": 100.125,
@@ -99,12 +96,7 @@
      358640591
     ],
     "percent_of_total": 54,
-    "position": {
-     "x": 0,
-     "y": 0.5,
-     "z": 0.5
-    },
-    "dimension": "xcx:b0c"
+    "dimension": "0xcx:b0c"
    },
    {
     "display_name": "._x :ay",
@@ -115,79 +107,58 @@
     ],
     "percent_of_total": 98,
     "position": {
-     "x": 100.125,
+     "x": -2.25,
      "y": -2.25,
-     "z": -2.25
+     "z": 0
     },
-    "dimension": "0"
+    "dimension": "azc91."
    }
   ],
   "system_diagnostics": [
    {
-    "display_name": "",
+    "display_name": "0cxa.9yz",
     "system_index": [
-     95,
-     2584797795
+     198,
+     2879219923
     ],
     "duration_nanos": [
-     37,
-     2175398467
+     231,
+     802519260
     ],
-    "percent_of_total": 252
-   },
-   {
-    "display_name": ".y90cxa",
-    "system_index": [
-     178,
-     3351001041
-    ],
-    "duration_nanos": [
-     216,
-     161613589
-    ],
-    "percent_of_total": 85
-   }
-  ],
-  "system_categories": [
-   {
-    "category_name": "9.c xa_",
-    "system_index": [
-     78,
-     3724785580
-    ]
+    "percent_of_total": 183
    }
   ],
   "whisker_scopes": [
    {
-    "label": "_c9",
-    "indentation": "b__c.:",
+    "label": "a_",
+    "indentation": ":z_",
     "total_high_cost_ns": [
-     5,
-     362494641
+     52,
+     2237586110
     ],
     "total_mid_cost_ns": [
-     55,
-     2506005798
+     221,
+     3582080293
     ],
     "total_low_cost_ns": [
-     118,
-     3050189769
+     172,
+     2697506063
     ]
    },
    {
-    "label": "xz1y.1z",
-    "indentation": "1ya___",
+    "label": "_",
+    "indentation": "c.:a",
     "total_high_cost_ns": [
-     95,
-     2646831096
+     55,
+     2506005798
     ],
     "total_mid_cost_ns": [
-     113,
-     1979732576
+     118,
+     3050189769
     ],
     "total_low_cost_ns": [
-     184,
-     481440089
+     181,
+     3935124646
     ]
    }
   ]
@@ -204,21 +175,21 @@
   "average_unaccounted_time_percent": 100.125,
   "memory_category_values": [
    {
-    "category": "material_render_material",
+    "category": "persona_repo",
     "bytes": [
      4,
      1175659872
     ]
    },
    {
-    "category": "resource_packs",
+    "category": "rendering_setup",
     "bytes": [
      165,
      546382703
     ]
    },
    {
-    "category": "gameface_dom",
+    "category": "gameface_css",
     "bytes": [
      167,
      65607180
@@ -236,69 +207,51 @@
     "percent_of_total": 7,
     "position": {
      "x": -2.25,
-     "y": -2.25,
-     "z": 100.125
+     "y": 100.125,
+     "z": -2.25
     },
-    "dimension": "1.."
+    "dimension": "._bx1x"
    }
   ],
-  "system_diagnostics": [
+  "system_diagnostics": [],
+  "system_categories": [
    {
-    "display_name": "x",
+    "category_name": "xb",
     "system_index": [
-     209,
-     3678254224
-    ],
-    "duration_nanos": [
-     69,
-     2618160079
-    ],
-    "percent_of_total": 48
+     112,
+     1714407640
+    ]
    },
    {
-    "display_name": "1xxb_:c:",
+    "category_name": "c:cbz",
     "system_index": [
-     50,
-     3539986981
-    ],
-    "duration_nanos": [
-     24,
-     3755434237
-    ],
-    "percent_of_total": 105
-   }
-  ],
-  "system_categories": [
+     127,
+     4263689890
+    ]
+   },
    {
     "category_name": "y 90_",
     "system_index": [
      92,
      1412786827
     ]
-   },
-   {
-    "category_name": "1 1",
-    "system_index": [
-     213,
-     1155400486
-    ]
    }
   ],
   "whisker_scopes": [
    {
-    "label": "z",
-    "indentation": "10cb",
+    "label": " 11ycz_",
+    "indentation": "0cbzz:cy",
     "total_high_cost_ns": [
-     96,
-     1777179987
+     205,
+     2323846540
     ],
     "total_mid_cost_ns": [
-     91,
-     4275199327
+     121,
+     1168035223
     ],
     "total_low_cost_ns": [
-     144,
-     2456229270
+     87,
+     4223035785
     ]
    }
   ]
@@ -322,39 +275,75 @@
      35,
      3758303919
     ],
-    "percent_of_total": 46,
-    "position": {
-     "x": 0,
-     "y": 0,
-     "z": -2.25
-    },
-    "dimension": ""
+    "percent_of_total": 46
    }
   ],
-  "system_diagnostics": [],
+  "system_diagnostics": [
+   {
+    "display_name": "",
+    "system_index": [
+     19,
+     3866164386
+    ],
+    "duration_nanos": [
+     229,
+     77998527
+    ],
+    "percent_of_total": 207
+   },
+   {
+    "display_name": "",
+    "system_index": [
+     154,
+     2174190630
+    ],
+    "duration_nanos": [
+     30,
+     420903505
+    ],
+    "percent_of_total": 1
+   }
+  ],
   "system_categories": [
    {
-    "category_name": "a:ba_1z",
+    "category_name": "0_0x",
     "system_index": [
-     179,
-     2077192955
+     69,
+     2180848483
     ]
    },
    {
-    "category_name": "0xxc",
+    "category_name": ":",
     "system_index": [
-     156,
-     2651422169
+     204,
+     235125647
     ]
    },
    {
-    "category_name": "bacy99x",
+    "category_name": "a",
     "system_index": [
-     116,
-     1872015058
+     38,
+     657206447
     ]
    }
   ],
-  "whisker_scopes": []
+  "whisker_scopes": [
+   {
+    "label": "9x_a.9cb",
+    "indentation": "y",
+    "total_high_cost_ns": [
+     125,
+     3958406576
+    ],
+    "total_mid_cost_ns": [
+     89,
+     3443244481
+    ],
+    "total_low_cost_ns": [
+     46,
+     157707745
+    ]
+   }
+  ]
  }
 ]

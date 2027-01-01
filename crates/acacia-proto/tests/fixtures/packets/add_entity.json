@@ -133,7 +133,27 @@
    ],
    "floats": []
   },
-  "links": []
+  "links": [],
+  "passenger_of_block": {
+   "block_position": {
+    "x": 14470,
+    "y": -3921,
+    "z": -8829
+   },
+   "offset": {
+    "x": 0.5,
+    "y": 0.5,
+    "z": 1.5
+   },
+   "rotation": -2.25,
+   "rotation_limit": 0,
+   "emote_type": "laying",
+   "block_type": [
+    182,
+    1903104267
+   ],
+   "pack_id": "37402433-2cff-d66f-e191-e27a0a7226c2"
+  }
  },
  {
   "unique_id": "-537715463",

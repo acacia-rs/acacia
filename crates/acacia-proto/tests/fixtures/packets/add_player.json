@@ -130,8 +130,8 @@
     "angular_velocity": -2.25
    }
   ],
-  "device_id": "x:",
-  "device_os": "GearVR"
+  "device_id": ":y",
+  "device_os": "NintendoSwitch"
  },
  {
   "uuid": "ba5861da-2741-4075-f1af-7c89943790b9",
@@ -260,8 +260,28 @@
     "angular_velocity": 0
    }
   ],
-  "device_id": "b1c_:",
-  "device_os": "Undefined"
+  "passenger_of_block": {
+   "block_position": {
+    "x": -15461,
+    "y": 15391,
+    "z": -13653
+   },
+   "offset": {
+    "x": -2.25,
+    "y": 100.125,
+    "z": 0
+   },
+   "rotation": 100.125,
+   "rotation_limit": -2.25,
+   "emote_type": "standing",
+   "block_type": [
+    35,
+    916631291
+   ],
+   "pack_id": "6c286fa1-3839-7e57-bc43-6f5f1c8d7387"
+  },
+  "device_id": "z9b_a",
+  "device_os": "Android"
  },
  {
   "uuid": "cf00d36f-449d-66e0-b848-3d6d1d7889db",
@@ -389,7 +409,27 @@
    }
   ],
   "links": [],
-  "device_id": "9y0:zb1x",
+  "passenger_of_block": {
+   "block_position": {
+    "x": 19463,
+    "y": -6309,
+    "z": 11251
+   },
+   "offset": {
+    "x": 100.125,
+    "y": -2.25,
+    "z": 0
+   },
+   "rotation": 0.5,
+   "rotation_limit": 1.5,
+   "emote_type": "laying",
+   "block_type": [
+    8,
+    4114844931
+   ],
+   "pack_id": "95f634d1-0c73-cdce-2653-3877898b741a"
+  },
+  "device_id": ":",
   "device_os": "NintendoSwitch"
  },
  {
@@ -478,7 +518,7 @@
     "angular_velocity": -2.25
    }
   ],
-  "device_id": "x  ",
+  "device_id": "  ",
   "device_os": "Orbis"
  }
 ]

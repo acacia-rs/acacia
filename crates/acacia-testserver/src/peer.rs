@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 
 use acacia_session::server::{read_login, ServerConnection};
 use acacia_proto::packets::{
-    ClientCacheBlobStatus, ClientCacheMissResponse, Login, NetworkSettings, NetworkSettingsCompressionAlgorithm, PlayStatus,
+    ClientCacheBlobStatus, ClientCacheMissResponse, Login, NetworkSettings, NetworkSettingsCompressionAlgorithm,
+    NetworkSettingsSctpRecoveryProfile, PlayStatus,
     PlayStatusStatus, RequestNetworkSettings, Subchunk, SubchunkRequest,
 };
 use acacia_proto::types::{Blob, HeightMapDataType, SubChunkEntryItem, SubChunkEntryItemResult};
@@ -83,6 +84,7 @@ impl Peer {
                     client_throttle: false,
                     client_throttle_threshold: 0,
                     client_throttle_scalar: 0.0,
+                    sctp_recovery_profile: NetworkSettingsSctpRecoveryProfile::Default,
                 };
                 self.conn.start_compression(&settings).map_err(|e| e.to_string())?;
                 self.send(&[encode(&settings)]);

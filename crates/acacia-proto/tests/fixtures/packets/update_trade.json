@@ -1,7 +1,7 @@
 [
  {
   "window_id": "fixed_inventory",
-  "window_type": "furnace",
+  "window_type": "enchantment",
   "size": 11603,
   "trade_tier": 18828,
   "villager_unique_id": "152771589",
@@ -54,7 +54,7 @@
  },
  {
   "window_id": "drop_contents",
-  "window_type": "lectern",
+  "window_type": "grindstone",
   "size": 8819,
   "trade_tier": 3643,
   "villager_unique_id": "441543410",
@@ -75,7 +75,7 @@
  },
  {
   "window_id": "enchant_material",
-  "window_type": "lab_table",
+  "window_type": "lectern",
   "size": 18887,
   "trade_tier": 175,
   "villager_unique_id": "644899644",

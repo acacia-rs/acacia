@@ -8,22 +8,22 @@
     "entity_unique_id": "-706933215",
     "username": "y  0b1",
     "xbox_user_id": "zaa0__x",
-    "platform_chat_id": ".b:a",
-    "build_platform": -238205896,
+    "play_fab_id": ".b:a",
+    "platform_chat_id": ":9z_",
+    "build_platform": -631734473,
     "skin_data": {
-     "skin_id": "9z_ya",
-     "play_fab_id": "z.x y0",
-     "skin_resource_pack": "b",
+     "skin_id": "",
+     "skin_resource_pack": "z.x y0",
      "skin_data": {
-      "width": 559319776,
-      "height": 531008202,
-      "data": ""
+      "width": -1459544779,
+      "height": -1638201538,
+      "data": "9f205e60"
      },
      "animations": [],
      "cape_data": {
-      "width": -561882580,
-      "height": -525622325,
-      "data": "daa169eb966f"
+      "width": 1878206775,
+      "height": 1515752062,
+      "data": "69eb966f"
      },
      "geometry_data": "_a",
      "geometry_data_version": "xzbb. _",
@@ -68,38 +68,38 @@
     "entity_unique_id": "-890478555",
     "username": " ",
     "xbox_user_id": "b0 1",
-    "platform_chat_id": "0z1zz0x",
-    "build_platform": 1450246466,
+    "play_fab_id": "0z1zz0x",
+    "platform_chat_id": "c ca01.",
+    "build_platform": 957446857,
     "skin_data": {
-     "skin_id": " ",
-     "play_fab_id": "a",
-     "skin_resource_pack": "1..z.xc",
+     "skin_id": ".xc",
+     "skin_resource_pack": "990c",
      "skin_data": {
-      "width": 14322747,
-      "height": 1920727312,
-      "data": "cc2ddf771fc9"
+      "width": 1605356198,
+      "height": -134500799,
+      "data": ""
      },
      "animations": [],
      "cape_data": {
-      "width": 1623967439,
-      "height": -1328960707,
-      "data": "d3c3f2"
+      "width": 1225063889,
+      "height": 1623967439,
+      "data": "90"
      },
-     "geometry_data": "00x01 ",
-     "geometry_data_version": "0.:9b.:",
-     "animation_data": "",
-     "cape_id": "_z0",
-     "full_skin_id": "__",
+     "geometry_data": ".9.00x0",
+     "geometry_data_version": " 00.:9b.",
+     "animation_data": "az_z0",
+     "cape_id": "__",
+     "full_skin_id": "",
      "arm_size": "slim",
-     "skin_color": -1964731588,
+     "skin_color": 1065722748,
      "personal_pieces": [],
      "piece_tint_colors": [],
      "premium": false,
      "persona": false,
      "cape_on_classic": false,
      "primary_user": false,
-     "overriding_player_appearance": false,
-     "trusted": "x0.",
+     "overriding_player_appearance": true,
+     "trusted": "0.",
      "profile_hash": "00"
     },
     "is_teacher": false,
@@ -136,44 +136,44 @@
     "entity_unique_id": "-92224908",
     "username": "z01ybz9",
     "xbox_user_id": "9 0",
-    "platform_chat_id": "",
-    "build_platform": 501623662,
+    "play_fab_id": "",
+    "platform_chat_id": "x9_0_",
+    "build_platform": -116533724,
     "skin_data": {
-     "skin_id": "9_",
-     "play_fab_id": "__bayy_",
-     "skin_resource_pack": ":1a11",
+     "skin_id": "",
+     "skin_resource_pack": "",
      "skin_data": {
-      "width": 2003859114,
-      "height": 1193679329,
-      "data": "0897b19baa"
+      "width": -823541130,
+      "height": -658181667,
+      "data": "989ee2"
      },
      "animations": [],
      "cape_data": {
-      "width": 1752803676,
-      "height": 1276347446,
-      "data": "92d70f243b22"
+      "width": -2046418369,
+      "height": 1747001190,
+      "data": "f7c7ce0897b1"
      },
-     "geometry_data": "ca",
-     "geometry_data_version": "1_y:c0:",
-     "animation_data": "c.cya",
-     "cape_id": ".c:9y91",
-     "full_skin_id": ":.1x0_zb",
-     "arm_size": "slim",
-     "skin_color": 442657670,
+     "geometry_data": ":101 ",
+     "geometry_data_version": "abxbxca",
+     "animation_data": "1_y:c0:",
+     "cape_id": "c.cya",
+     "full_skin_id": ".c:9y91",
+     "arm_size": "wide",
+     "skin_color": 541921191,
      "personal_pieces": [],
      "piece_tint_colors": [],
      "premium": false,
      "persona": false,
      "cape_on_classic": true,
-     "primary_user": true,
+     "primary_user": false,
      "overriding_player_appearance": true,
-     "trusted": "c",
-     "profile_hash": "x"
+     "trusted": "bc ",
+     "profile_hash": "0ccccc"
     },
     "is_teacher": true,
     "is_host": true,
-    "is_subclient": false,
-    "player_color": 89939765
+    "is_subclient": true,
+    "player_color": -1578005844
    }
   ]
  }

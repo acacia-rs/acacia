@@ -1,0 +1,22 @@
+[
+ {
+  "session_id": "92722665",
+  "kind": "request",
+  "cause": "invalid_contents"
+ },
+ {
+  "session_id": "798013917",
+  "kind": "closed",
+  "cause": "server_requested"
+ },
+ {
+  "session_id": "893825060",
+  "kind": "confirmed",
+  "cause": "ui_creation_failed"
+ },
+ {
+  "session_id": "117836625",
+  "kind": "request",
+  "cause": "client_not_ready"
+ }
+]

@@ -112,7 +112,7 @@
   },
   "block_action": [
    {
-    "action": "start_spin_attack",
+    "action": "stop_spin_attack",
     "position": {
      "x": -18433,
      "y": 17822,
@@ -210,7 +210,7 @@
    "persist_sneak",
    "start_using_item"
   ],
-  "input_mode": "motion_controller",
+  "input_mode": "game_pad_and_mouse",
   "play_mode": "num_modes",
   "interaction_model": "touch",
   "interact_rotation": {
@@ -271,20 +271,19 @@
    "request_id": 11070,
    "actions": [
     {
-     "type_id": "optional",
+     "type_id": "craft_grindstone_request",
      "legacy_type_id": 31,
-     "recipe_network_id": 9004,
-     "filtered_string_index": 626916644
+     "recipe_network_id": -213816120,
+     "times_crafted": 165,
+     "cost": 4876
     }
    ],
-   "custom_names": [
-    ""
-   ],
+   "custom_names": [],
    "cause": "cartography_text"
   },
   "block_action": [
    {
-    "action": "set_enchatnment_seed",
+    "action": "swimming",
     "position": {
      "x": 5454,
      "y": -9839,

@@ -5,155 +5,6 @@ use crate::codec::*;
 use bytes::{Bytes, BytesMut};
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct LocatorBarWaypoint {
-    pub group_handle: crate::manual::Uuid,
-    pub waypoint: Waypoint,
-    pub action: LocatorBarWaypointAction,
-}
-impl LocatorBarWaypoint {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_group_handle = (|| -> Result<_> { Ok(read_uuid(r)?) })()
-            .map_err(|e| e.at("LocatorBarWaypoint.group_handle"))?;
-        let f_waypoint = (|| -> Result<_> { Ok(Waypoint::read(r)?) })()
-            .map_err(|e| e.at("LocatorBarWaypoint.waypoint"))?;
-        let f_action = (|| -> Result<_> { Ok(LocatorBarWaypointAction::read(r)?) })()
-            .map_err(|e| e.at("LocatorBarWaypoint.action"))?;
-        Ok(Self {
-            group_handle: f_group_handle,
-            waypoint: f_waypoint,
-            action: f_action,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_uuid(w, &self.group_handle);
-        self.waypoint.write(w);
-        self.action.write(w);
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum LocatorBarWaypointAction {
-    None,
-    Add,
-    Remove,
-    Update,
-    Unknown(i64),
-}
-impl LocatorBarWaypointAction {
-    pub fn from_raw(v: i64) -> Self {
-        match v {
-            0 => Self::None,
-            1 => Self::Add,
-            2 => Self::Remove,
-            3 => Self::Update,
-            v => Self::Unknown(v),
-        }
-    }
-    pub fn to_raw(self) -> i64 {
-        match self {
-            Self::None => 0,
-            Self::Add => 1,
-            Self::Remove => 2,
-            Self::Update => 3,
-            Self::Unknown(v) => v,
-        }
-    }
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_u8(r)? as i64);
-        if let Self::Unknown(value) = v {
-            crate::strict::note(crate::strict::Leniency::UnknownEnum {
-                ty: "LocatorBarWaypointAction",
-                value,
-            });
-        }
-        Ok(v)
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_u8(w, self.to_raw() as u8)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SyncWorldClockStateData {
-    pub clock_id: u64,
-    pub time: i32,
-    pub paused: bool,
-}
-impl SyncWorldClockStateData {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_clock_id = (|| -> Result<_> { Ok(read_varint64(r)?) })()
-            .map_err(|e| e.at("SyncWorldClockStateData.clock_id"))?;
-        let f_time = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
-            .map_err(|e| e.at("SyncWorldClockStateData.time"))?;
-        let f_paused = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("SyncWorldClockStateData.paused"))?;
-        Ok(Self {
-            clock_id: f_clock_id,
-            time: f_time,
-            paused: f_paused,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint64(w, self.clock_id);
-        write_zigzag32(w, self.time);
-        write_bool(w, self.paused);
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct TimeMarkerData {
-    pub id: u64,
-    pub name: String,
-    pub time: i32,
-    pub period: Option<i32>,
-}
-impl TimeMarkerData {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_id =
-            (|| -> Result<_> { Ok(read_varint64(r)?) })().map_err(|e| e.at("TimeMarkerData.id"))?;
-        let f_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("TimeMarkerData.name"))?;
-        let f_time = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
-            .map_err(|e| e.at("TimeMarkerData.time"))?;
-        let f_period = (|| -> Result<_> {
-            Ok(if read_bool(r)? {
-                Some(read_li32(r)?)
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("TimeMarkerData.period"))?;
-        Ok(Self {
-            id: f_id,
-            name: f_name,
-            time: f_time,
-            period: f_period,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint64(w, self.id);
-        {
-            let b = self.name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        write_zigzag32(w, self.time);
-        match &self.period {
-            Some(x0) => {
-                write_bool(w, true);
-                write_li32(w, *x0);
-            }
-            None => write_bool(w, false),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct WorldClockData {
     pub id: u64,
     pub name: String,
@@ -351,10 +202,9 @@ impl AttributeData {
             Ok(if f_type == AttributeDataType::Bool {
                 AttributeDataContent::Bool({
                     let f1_bool_value = read_bool(r)?;
-                    let f1_bool_operation = if read_bool(r)? {
-                        Some(read_li32(r)?)
-                    } else {
-                        None
+                    let f1_bool_operation = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
                     };
                     AttributeDataContentBool {
                         bool_value: f1_bool_value,
@@ -364,10 +214,9 @@ impl AttributeData {
             } else if f_type == AttributeDataType::Float {
                 AttributeDataContent::Float({
                     let f1_float_value = read_lf32(r)?;
-                    let f1_float_operation = if read_bool(r)? {
-                        Some(read_li32(r)?)
-                    } else {
-                        None
+                    let f1_float_operation = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
                     };
                     let f1_float_constraint_min = if read_bool(r)? {
                         Some(read_lf32(r)?)
@@ -389,14 +238,28 @@ impl AttributeData {
             } else if f_type == AttributeDataType::Colour {
                 AttributeDataContent::Colour({
                     let f1_colour_value = read_li32(r)?;
-                    let f1_colour_operation = if read_bool(r)? {
-                        Some(read_li32(r)?)
-                    } else {
-                        None
+                    let f1_colour_operation = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
                     };
                     AttributeDataContentColour {
                         colour_value: f1_colour_value,
                         colour_operation: f1_colour_operation,
+                    }
+                })
+            } else if f_type == AttributeDataType::String {
+                AttributeDataContent::String({
+                    let f1_string_value = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    let f1_string_operation = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    AttributeDataContentString {
+                        string_value: f1_string_value,
+                        string_operation: f1_string_operation,
                     }
                 })
             } else {
@@ -415,23 +278,19 @@ impl AttributeData {
             AttributeDataContent::Bool(x0) => {
                 let x1 = x0;
                 write_bool(w, x1.bool_value);
-                match &x1.bool_operation {
-                    Some(x2) => {
-                        write_bool(w, true);
-                        write_li32(w, *x2);
-                    }
-                    None => write_bool(w, false),
+                {
+                    let b = x1.bool_operation.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
                 }
             }
             AttributeDataContent::Float(x0) => {
                 let x1 = x0;
                 write_lf32(w, x1.float_value);
-                match &x1.float_operation {
-                    Some(x2) => {
-                        write_bool(w, true);
-                        write_li32(w, *x2);
-                    }
-                    None => write_bool(w, false),
+                {
+                    let b = x1.float_operation.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
                 }
                 match &x1.float_constraint_min {
                     Some(x2) => {
@@ -451,12 +310,23 @@ impl AttributeData {
             AttributeDataContent::Colour(x0) => {
                 let x1 = x0;
                 write_li32(w, x1.colour_value);
-                match &x1.colour_operation {
-                    Some(x2) => {
-                        write_bool(w, true);
-                        write_li32(w, *x2);
-                    }
-                    None => write_bool(w, false),
+                {
+                    let b = x1.colour_operation.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+            AttributeDataContent::String(x0) => {
+                let x1 = x0;
+                {
+                    let b = x1.string_value.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.string_operation.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
                 }
             }
             AttributeDataContent::Default => {}
@@ -469,6 +339,7 @@ pub enum AttributeDataType {
     Bool,
     Float,
     Colour,
+    String,
     Unknown(i64),
 }
 impl AttributeDataType {
@@ -477,6 +348,7 @@ impl AttributeDataType {
             0 => Self::Bool,
             1 => Self::Float,
             2 => Self::Colour,
+            3 => Self::String,
             v => Self::Unknown(v),
         }
     }
@@ -485,6 +357,7 @@ impl AttributeDataType {
             Self::Bool => 0,
             Self::Float => 1,
             Self::Colour => 2,
+            Self::String => 3,
             Self::Unknown(v) => v,
         }
     }
@@ -508,19 +381,20 @@ pub enum AttributeDataContent {
     Bool(AttributeDataContentBool),
     Float(AttributeDataContentFloat),
     Colour(AttributeDataContentColour),
+    String(AttributeDataContentString),
     Default,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AttributeDataContentBool {
     pub bool_value: bool,
-    pub bool_operation: Option<i32>,
+    pub bool_operation: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AttributeDataContentFloat {
     pub float_value: f32,
-    pub float_operation: Option<i32>,
+    pub float_operation: String,
     pub float_constraint_min: Option<f32>,
     pub float_constraint_max: Option<f32>,
 }
@@ -528,20 +402,20 @@ pub struct AttributeDataContentFloat {
 #[derive(Debug, Clone, PartialEq)]
 pub struct AttributeDataContentColour {
     pub colour_value: i32,
-    pub colour_operation: Option<i32>,
+    pub colour_operation: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AttributeDataContentString {
+    pub string_value: String,
+    pub string_operation: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct EnvironmentAttributeData {
     pub attribute_name: String,
-    pub from_attribute: Option<AttributeData>,
-    pub attribute: AttributeData,
-    pub to_attribute: Option<AttributeData>,
-    pub current_transition_ticks: u32,
-    pub total_transition_ticks: u32,
-    pub ease_type: i32,
-    pub local_transition_ticks: u32,
-    pub noise_transition: bool,
+    pub payload_type: EnvironmentAttributeDataPayloadType,
+    pub content: EnvironmentAttributeDataContent,
 }
 impl EnvironmentAttributeData {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -552,44 +426,14 @@ impl EnvironmentAttributeData {
             })
         })()
         .map_err(|e| e.at("EnvironmentAttributeData.attribute_name"))?;
-        let f_from_attribute = (|| -> Result<_> {
-            Ok(if read_bool(r)? {
-                Some(AttributeData::read(r)?)
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("EnvironmentAttributeData.from_attribute"))?;
-        let f_attribute = (|| -> Result<_> { Ok(AttributeData::read(r)?) })()
-            .map_err(|e| e.at("EnvironmentAttributeData.attribute"))?;
-        let f_to_attribute = (|| -> Result<_> {
-            Ok(if read_bool(r)? {
-                Some(AttributeData::read(r)?)
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("EnvironmentAttributeData.to_attribute"))?;
-        let f_current_transition_ticks = (|| -> Result<_> { Ok(read_lu32(r)?) })()
-            .map_err(|e| e.at("EnvironmentAttributeData.current_transition_ticks"))?;
-        let f_total_transition_ticks = (|| -> Result<_> { Ok(read_lu32(r)?) })()
-            .map_err(|e| e.at("EnvironmentAttributeData.total_transition_ticks"))?;
-        let f_ease_type = (|| -> Result<_> { Ok(read_li32(r)?) })()
-            .map_err(|e| e.at("EnvironmentAttributeData.ease_type"))?;
-        let f_local_transition_ticks = (|| -> Result<_> { Ok(read_lu32(r)?) })()
-            .map_err(|e| e.at("EnvironmentAttributeData.local_transition_ticks"))?;
-        let f_noise_transition = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("EnvironmentAttributeData.noise_transition"))?;
+        let f_payload_type =
+            (|| -> Result<_> { Ok(EnvironmentAttributeDataPayloadType::read(r)?) })()
+                .map_err(|e| e.at("EnvironmentAttributeData.payload_type"))?;
+        let f_content = (|| -> Result<_> { Ok(if f_payload_type == EnvironmentAttributeDataPayloadType::Constant { EnvironmentAttributeDataContent::Constant({ let f1_attribute = AttributeData::read(r)?; EnvironmentAttributeDataContentConstant { attribute: f1_attribute } }) } else if f_payload_type == EnvironmentAttributeDataPayloadType::Transition { EnvironmentAttributeDataContent::Transition({ let f1_from_attribute = AttributeData::read(r)?; let f1_to_attribute = AttributeData::read(r)?; let f1_total_transition_ticks = read_varint(r)?; let f1_current_transition_ticks = read_varint(r)?; let f1_ease_type = EaseType::read(r)?; let f1_clock_name = { let n = to_len(read_varint(r)?)?; read_utf8(r, n)? }; EnvironmentAttributeDataContentTransition { from_attribute: f1_from_attribute, to_attribute: f1_to_attribute, total_transition_ticks: f1_total_transition_ticks, current_transition_ticks: f1_current_transition_ticks, ease_type: f1_ease_type, clock_name: f1_clock_name } }) } else if f_payload_type == EnvironmentAttributeDataPayloadType::NoiseTransition { EnvironmentAttributeDataContent::NoiseTransition({ let f1_from_attribute = AttributeData::read(r)?; let f1_to_attribute = AttributeData::read(r)?; let f1_total_transition_ticks = read_varint(r)?; let f1_current_transition_ticks = read_varint(r)?; let f1_ease_type = EaseType::read(r)?; let f1_clock_name = { let n = to_len(read_varint(r)?)?; read_utf8(r, n)? }; let f1_local_transition_ticks = read_varint(r)?; let f1_noise_name = { let n = to_len(read_varint(r)?)?; read_utf8(r, n)? }; let f1_noise_alignment = { let f2_type = EnvironmentAttributeDataContentNoiseTransitionNoiseAlignmentType::read(r)?; let f2_value = read_varint(r)?; EnvironmentAttributeDataContentNoiseTransitionNoiseAlignment { r#type: f2_type, value: f2_value } }; EnvironmentAttributeDataContentNoiseTransition { from_attribute: f1_from_attribute, to_attribute: f1_to_attribute, total_transition_ticks: f1_total_transition_ticks, current_transition_ticks: f1_current_transition_ticks, ease_type: f1_ease_type, clock_name: f1_clock_name, local_transition_ticks: f1_local_transition_ticks, noise_name: f1_noise_name, noise_alignment: f1_noise_alignment } }) } else { EnvironmentAttributeDataContent::Default }) })().map_err(|e| e.at("EnvironmentAttributeData.content"))?;
         Ok(Self {
             attribute_name: f_attribute_name,
-            from_attribute: f_from_attribute,
-            attribute: f_attribute,
-            to_attribute: f_to_attribute,
-            current_transition_ticks: f_current_transition_ticks,
-            total_transition_ticks: f_total_transition_ticks,
-            ease_type: f_ease_type,
-            local_transition_ticks: f_local_transition_ticks,
-            noise_transition: f_noise_transition,
+            payload_type: f_payload_type,
+            content: f_content,
         })
     }
     pub fn write(&self, w: &mut BytesMut) {
@@ -598,33 +442,171 @@ impl EnvironmentAttributeData {
             write_varint(w, b.len() as u32);
             write_slice(w, b);
         }
-        match &self.from_attribute {
-            Some(x0) => {
-                write_bool(w, true);
-                x0.write(w);
+        self.payload_type.write(w);
+        match &self.content {
+            EnvironmentAttributeDataContent::Constant(x0) => {
+                let x1 = x0;
+                x1.attribute.write(w);
             }
-            None => write_bool(w, false),
-        }
-        self.attribute.write(w);
-        match &self.to_attribute {
-            Some(x0) => {
-                write_bool(w, true);
-                x0.write(w);
+            EnvironmentAttributeDataContent::Transition(x0) => {
+                let x1 = x0;
+                x1.from_attribute.write(w);
+                x1.to_attribute.write(w);
+                write_varint(w, x1.total_transition_ticks);
+                write_varint(w, x1.current_transition_ticks);
+                x1.ease_type.write(w);
+                {
+                    let b = x1.clock_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
             }
-            None => write_bool(w, false),
+            EnvironmentAttributeDataContent::NoiseTransition(x0) => {
+                let x1 = x0;
+                x1.from_attribute.write(w);
+                x1.to_attribute.write(w);
+                write_varint(w, x1.total_transition_ticks);
+                write_varint(w, x1.current_transition_ticks);
+                x1.ease_type.write(w);
+                {
+                    let b = x1.clock_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                write_varint(w, x1.local_transition_ticks);
+                {
+                    let b = x1.noise_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let x2 = &x1.noise_alignment;
+                    x2.r#type.write(w);
+                    write_varint(w, x2.value);
+                }
+            }
+            EnvironmentAttributeDataContent::Default => {}
         }
-        write_lu32(w, self.current_transition_ticks);
-        write_lu32(w, self.total_transition_ticks);
-        write_li32(w, self.ease_type);
-        write_lu32(w, self.local_transition_ticks);
-        write_bool(w, self.noise_transition);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EnvironmentAttributeDataPayloadType {
+    Constant,
+    Transition,
+    NoiseTransition,
+    Unknown(i64),
+}
+impl EnvironmentAttributeDataPayloadType {
+    pub fn from_raw(v: i64) -> Self {
+        match v {
+            0 => Self::Constant,
+            1 => Self::Transition,
+            2 => Self::NoiseTransition,
+            v => Self::Unknown(v),
+        }
+    }
+    pub fn to_raw(self) -> i64 {
+        match self {
+            Self::Constant => 0,
+            Self::Transition => 1,
+            Self::NoiseTransition => 2,
+            Self::Unknown(v) => v,
+        }
+    }
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let v = Self::from_raw(read_varint(r)? as i64);
+        if let Self::Unknown(value) = v {
+            crate::strict::note(crate::strict::Leniency::UnknownEnum {
+                ty: "EnvironmentAttributeDataPayloadType",
+                value,
+            });
+        }
+        Ok(v)
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint(w, self.to_raw() as u32)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum EnvironmentAttributeDataContent {
+    Constant(EnvironmentAttributeDataContentConstant),
+    Transition(EnvironmentAttributeDataContentTransition),
+    NoiseTransition(EnvironmentAttributeDataContentNoiseTransition),
+    Default,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnvironmentAttributeDataContentConstant {
+    pub attribute: AttributeData,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnvironmentAttributeDataContentTransition {
+    pub from_attribute: AttributeData,
+    pub to_attribute: AttributeData,
+    pub total_transition_ticks: u32,
+    pub current_transition_ticks: u32,
+    pub ease_type: EaseType,
+    pub clock_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnvironmentAttributeDataContentNoiseTransition {
+    pub from_attribute: AttributeData,
+    pub to_attribute: AttributeData,
+    pub total_transition_ticks: u32,
+    pub current_transition_ticks: u32,
+    pub ease_type: EaseType,
+    pub clock_name: String,
+    pub local_transition_ticks: u32,
+    pub noise_name: String,
+    pub noise_alignment: EnvironmentAttributeDataContentNoiseTransitionNoiseAlignment,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EnvironmentAttributeDataContentNoiseTransitionNoiseAlignment {
+    pub r#type: EnvironmentAttributeDataContentNoiseTransitionNoiseAlignmentType,
+    pub value: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EnvironmentAttributeDataContentNoiseTransitionNoiseAlignmentType {
+    MinLocalTransitionEnd,
+    Unknown(i64),
+}
+impl EnvironmentAttributeDataContentNoiseTransitionNoiseAlignmentType {
+    pub fn from_raw(v: i64) -> Self {
+        match v {
+            0 => Self::MinLocalTransitionEnd,
+            v => Self::Unknown(v),
+        }
+    }
+    pub fn to_raw(self) -> i64 {
+        match self {
+            Self::MinLocalTransitionEnd => 0,
+            Self::Unknown(v) => v,
+        }
+    }
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let v = Self::from_raw(read_u8(r)? as i64);
+        if let Self::Unknown(value) = v {
+            crate::strict::note(crate::strict::Leniency::UnknownEnum {
+                ty: "EnvironmentAttributeDataContentNoiseTransitionNoiseAlignmentType",
+                value,
+            });
+        }
+        Ok(v)
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_u8(w, self.to_raw() as u8)
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct AttributeLayerData {
     pub name: String,
-    pub noise_name: Option<String>,
     pub dimension_id: i32,
     pub settings: AttributeLayerSettings,
     pub environment_attributes: Vec<EnvironmentAttributeData>,
@@ -638,17 +620,6 @@ impl AttributeLayerData {
             })
         })()
         .map_err(|e| e.at("AttributeLayerData.name"))?;
-        let f_noise_name = (|| -> Result<_> {
-            Ok(if read_bool(r)? {
-                Some({
-                    let n = to_len(read_varint(r)?)?;
-                    read_utf8(r, n)?
-                })
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("AttributeLayerData.noise_name"))?;
         let f_dimension_id = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
             .map_err(|e| e.at("AttributeLayerData.dimension_id"))?;
         let f_settings = (|| -> Result<_> { Ok(AttributeLayerSettings::read(r)?) })()
@@ -666,7 +637,6 @@ impl AttributeLayerData {
         .map_err(|e| e.at("AttributeLayerData.environment_attributes"))?;
         Ok(Self {
             name: f_name,
-            noise_name: f_noise_name,
             dimension_id: f_dimension_id,
             settings: f_settings,
             environment_attributes: f_environment_attributes,
@@ -677,17 +647,6 @@ impl AttributeLayerData {
             let b = self.name.as_bytes();
             write_varint(w, b.len() as u32);
             write_slice(w, b);
-        }
-        match &self.noise_name {
-            Some(x0) => {
-                write_bool(w, true);
-                {
-                    let b = x0.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-            }
-            None => write_bool(w, false),
         }
         write_zigzag32(w, self.dimension_id);
         self.settings.write(w);
@@ -704,8 +663,8 @@ pub struct EntityDiagnosticTimingInfo {
     pub entity: String,
     pub duration_nanos: u64,
     pub percent_of_total: u8,
-    pub position: Vec3f,
-    pub dimension: String,
+    pub position: Option<Vec3f>,
+    pub dimension: Option<String>,
 }
 impl EntityDiagnosticTimingInfo {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -727,12 +686,22 @@ impl EntityDiagnosticTimingInfo {
             .map_err(|e| e.at("EntityDiagnosticTimingInfo.duration_nanos"))?;
         let f_percent_of_total = (|| -> Result<_> { Ok(read_u8(r)?) })()
             .map_err(|e| e.at("EntityDiagnosticTimingInfo.percent_of_total"))?;
-        let f_position = (|| -> Result<_> { Ok(Vec3f::read(r)?) })()
-            .map_err(|e| e.at("EntityDiagnosticTimingInfo.position"))?;
+        let f_position = (|| -> Result<_> {
+            Ok(if read_bool(r)? {
+                Some(Vec3f::read(r)?)
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("EntityDiagnosticTimingInfo.position"))?;
         let f_dimension = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
+            Ok(if read_bool(r)? {
+                Some({
+                    let n = to_len(read_varint(r)?)?;
+                    read_utf8(r, n)?
+                })
+            } else {
+                None
             })
         })()
         .map_err(|e| e.at("EntityDiagnosticTimingInfo.dimension"))?;
@@ -758,11 +727,23 @@ impl EntityDiagnosticTimingInfo {
         }
         write_lu64(w, self.duration_nanos);
         write_u8(w, self.percent_of_total);
-        self.position.write(w);
-        {
-            let b = self.dimension.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
+        match &self.position {
+            Some(x0) => {
+                write_bool(w, true);
+                x0.write(w);
+            }
+            None => write_bool(w, false),
+        }
+        match &self.dimension {
+            Some(x0) => {
+                write_bool(w, true);
+                {
+                    let b = x0.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+            None => write_bool(w, false),
         }
     }
 }
@@ -1690,7 +1671,7 @@ pub enum InputData {
     SneakReleasedRaw,
     SneakPressedRaw,
     SneakCurrentRaw,
-    InternalUpdate,
+    SwapOffhand,
     Unknown(i64),
 }
 impl InputData {
@@ -1761,7 +1742,7 @@ impl InputData {
             62 => Self::SneakReleasedRaw,
             63 => Self::SneakPressedRaw,
             64 => Self::SneakCurrentRaw,
-            65 => Self::InternalUpdate,
+            65 => Self::SwapOffhand,
             v => Self::Unknown(v),
         }
     }
@@ -1832,7 +1813,7 @@ impl InputData {
             Self::SneakReleasedRaw => 62,
             Self::SneakPressedRaw => 63,
             Self::SneakCurrentRaw => 64,
-            Self::InternalUpdate => 65,
+            Self::SwapOffhand => 65,
             Self::Unknown(v) => v,
         }
     }

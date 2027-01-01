@@ -4,7 +4,8 @@
 
 use acacia_auth::login::verify::{VerifiedLogin, Verifier, VerifyError};
 use acacia_proto::packets::{
-    ClientToServerHandshake, Disconnect, DisconnectContent, Login, NetworkSettings, NetworkSettingsCompressionAlgorithm, PlayStatus,
+    ClientToServerHandshake, Disconnect, DisconnectContent, Login, NetworkSettings, NetworkSettingsCompressionAlgorithm,
+    NetworkSettingsSctpRecoveryProfile, PlayStatus,
     PlayStatusStatus, RequestNetworkSettings,
 };
 use acacia_proto::types::DisconnectFailReason;
@@ -111,6 +112,7 @@ impl ServerLogin {
                     client_throttle: false,
                     client_throttle_threshold: 0,
                     client_throttle_scalar: 0.0,
+                    sctp_recovery_profile: NetworkSettingsSctpRecoveryProfile::Default,
                 };
                 self.conn.start_compression(&settings).map_err(|e| self.reject(e.into(), None))?;
                 step.send.push(self.conn.encode(&[encode(&settings)]));

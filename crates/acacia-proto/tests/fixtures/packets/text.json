@@ -5,10 +5,11 @@
   "type": "translation",
   "message": "",
   "parameters": [],
-  "xuid": "b9::",
-  "platform_chat_id": "y.1_.z",
+  "queue": false,
+  "xuid": "",
+  "platform_chat_id": "::.y.1_.",
   "has_filtered_message": true,
-  "filtered_message": "99_y0x"
+  "filtered_message": ".99_"
  },
  {
   "needs_translation": true,

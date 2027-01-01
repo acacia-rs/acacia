@@ -10,10 +10,11 @@
 #   reset    delete the world (a fresh scene on the next start)
 set -uo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-dir=${BDS_DIR:-work/bds-actions}
+version=${BDS_VERSION:-1.26.71.1}
+# Versioned dir: install skips an existing bedrock_server, so a shared dir would keep the old build.
+dir=${BDS_DIR:-work/bds-actions-$version}
 port=${BDS_PORT:-19170}
 host=${REMOTE_HOST:-testbox}
-version=1.26.52.3
 url=https://www.minecraft.net/bedrockdedicatedserver/bin-linux/bedrock-server-$version.zip
 pack_uuid=$(sed -n 's/.*"uuid": "\(.*\)",/\1/p' "$root/tools/actiontest-pack/manifest.json" | head -1)
 opts="-o ConnectTimeout=20 -o ServerAliveInterval=10"

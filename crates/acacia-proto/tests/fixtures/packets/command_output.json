@@ -17,7 +17,8 @@
     "success": false,
     "parameters": [
      ".xzx"
-    ]
+    ],
+    "raw_message": " ac  9 a"
    }
   ],
   "has_data": false
@@ -40,12 +41,16 @@
     "success": false,
     "parameters": [
      "abba"
-    ]
+    ],
+    "raw_message": "0 ca1z_"
    },
    {
-    "message_id": "10 ",
-    "success": true,
-    "parameters": []
+    "message_id": "",
+    "success": false,
+    "parameters": [
+     "y_xx9"
+    ],
+    "raw_message": "b:y:090y"
    }
   ],
   "has_data": false
@@ -66,7 +71,8 @@
    {
     "message_id": "c:",
     "success": false,
-    "parameters": []
+    "parameters": [],
+    "raw_message": "xz9c"
    }
   ],
   "has_data": false
@@ -90,12 +96,12 @@
     "parameters": []
    },
    {
-    "message_id": "xz",
-    "success": false,
-    "parameters": []
+    "message_id": "z.",
+    "success": true,
+    "parameters": [],
+    "raw_message": ":9"
    }
   ],
-  "has_data": true,
-  "data": "y:90a.1."
+  "has_data": false
  }
 ]

@@ -1,7 +1,7 @@
 [
  {
   "runtime_entity_id": "566322649",
-  "action": "creative_player_destroy_block",
+  "action": "dimension_change_ack",
   "position": {
    "x": -17177,
    "y": -18074,
@@ -16,7 +16,7 @@
  },
  {
   "runtime_entity_id": "569124038",
-  "action": "swimming",
+  "action": "stop_swimming",
   "position": {
    "x": 11470,
    "y": 14373,
@@ -31,7 +31,7 @@
  },
  {
   "runtime_entity_id": "381931060",
-  "action": "missed_swing",
+  "action": "start_crawling",
   "position": {
    "x": -7540,
    "y": -16308,

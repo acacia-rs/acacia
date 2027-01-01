@@ -21,7 +21,7 @@
  },
  {
   "window_id": "offhand",
-  "window_type": "smoker",
+  "window_type": "cartography",
   "size": 118,
   "entity_id": "443001042",
   "inventory": {

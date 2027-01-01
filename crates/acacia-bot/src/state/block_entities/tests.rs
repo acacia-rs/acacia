@@ -42,7 +42,7 @@ fn full_chunk(x: i32, z: i32, nbts: &[Nbt]) -> RawPacket {
     payload.extend([0xff; 23]);
     payload.push(0);
     payload.extend(encoded(nbts));
-    let c = LevelChunk { x, z, dimension: 0, sub_chunk_count: 1, highest_subchunk_count: None, cache_enabled: false, blobs: Vec::new(), payload: payload.into() };
+    let c = LevelChunk { x, z, dimension: 0, sub_chunk_count: 1, highest_subchunk_count: None, cache_enabled: false, blobs: Vec::new(), payload: payload.into(), client_biome_update: false };
     raw(&c)
 }
 

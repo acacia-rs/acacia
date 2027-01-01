@@ -3,7 +3,7 @@
   "window_id": "crafting_use_ingredient",
   "slot": 10257,
   "container": {
-   "container_id": "blast_furnace_ingredient",
+   "container_id": "trade2_ingredient1",
    "dynamic_container_id": 395239496
   },
   "item": {

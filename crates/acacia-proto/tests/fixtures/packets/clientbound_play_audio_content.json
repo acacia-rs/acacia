@@ -1,0 +1,82 @@
+[
+ {
+  "shared_metadata": "1zccz1z",
+  "playback_content": "y0z1.0.:",
+  "playback_type": " cy9",
+  "name": "",
+  "coordinates": {
+   "x": 15387,
+   "y": -5333,
+   "z": -7807
+  },
+  "volume": -2.25,
+  "pitch": 0.5,
+  "loop_count": 9599,
+  "bypass_listener_range_check": true,
+  "handle": [
+   149,
+   797941819
+  ],
+  "playback_position_seconds": 0.5,
+  "start_delay_seconds": 1.5,
+  "attach_options": {
+   "entity_runtime_id": "866629962"
+  }
+ },
+ {
+  "shared_metadata": "b.x.0.0",
+  "playback_content": "zy:ayzz",
+  "playback_type": "",
+  "name": "zxxa1",
+  "coordinates": {
+   "x": 17008,
+   "y": 16922,
+   "z": 7110
+  },
+  "volume": 1.5,
+  "pitch": 0,
+  "loop_count": 10723,
+  "bypass_listener_range_check": false,
+  "attach_options": {
+   "entity_runtime_id": "941169949"
+  }
+ },
+ {
+  "shared_metadata": "__x_",
+  "playback_content": "z",
+  "playback_type": "",
+  "name": "",
+  "coordinates": {
+   "x": 19316,
+   "y": 6560,
+   "z": 16177
+  },
+  "volume": -2.25,
+  "pitch": 100.125,
+  "loop_count": 19761,
+  "bypass_listener_range_check": false,
+  "playback_position_seconds": 100.125,
+  "attach_options": {
+   "entity_runtime_id": "60559146"
+  }
+ },
+ {
+  "shared_metadata": "a:x",
+  "playback_content": "c0",
+  "playback_type": "cz0yy",
+  "name": ":9",
+  "coordinates": {
+   "x": -17288,
+   "y": 16214,
+   "z": -3553
+  },
+  "volume": 1.5,
+  "pitch": 0.5,
+  "loop_count": 11096,
+  "bypass_listener_range_check": false,
+  "playback_position_seconds": 1.5,
+  "attach_options": {
+   "entity_runtime_id": "548264671"
+  }
+ }
+]

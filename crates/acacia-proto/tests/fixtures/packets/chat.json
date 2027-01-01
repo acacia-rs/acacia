@@ -1,0 +1,53 @@
+[
+ {
+  "signed_chat": {
+   "key_id": "ycbx_b9:",
+   "sender_id": ".y.1_.",
+   "message_id": "_.9",
+   "scan_text": "_y0x._yz",
+   "redacted_text": "",
+   "author_name": " .b0",
+   "signature": "y a"
+  },
+  "room_id": " b",
+  "formatting": {
+   "name_prefix": "yc:_a.9a",
+   "name_postfix": ": 9x.y_."
+  }
+ },
+ {
+  "signed_chat": {
+   "key_id": "::",
+   "sender_id": "0:bbyx",
+   "message_id": "x",
+   "scan_text": "x:ax1a0.",
+   "redacted_text": "xxbz.0z",
+   "author_name": "c_10",
+   "signature": ".az.x"
+  }
+ },
+ {
+  "signed_chat": {
+   "key_id": "",
+   "sender_id": ". ax:z",
+   "message_id": "az1 ._",
+   "scan_text": "zcxa_b_z",
+   "redacted_text": "cb :aaxc",
+   "author_name": "c",
+   "signature": "91bzy9z"
+  },
+  "room_id": "9z0."
+ },
+ {
+  "signed_chat": {
+   "key_id": "::a",
+   "sender_id": ".:aa",
+   "message_id": "zyx",
+   "scan_text": ":cbc:0:",
+   "redacted_text": "1x1b",
+   "author_name": "09_00_0",
+   "signature": "_90cb0z"
+  },
+  "room_id": "cb_y0"
+ }
+]

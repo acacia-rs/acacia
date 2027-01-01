@@ -6,6 +6,435 @@ use crate::types;
 use bytes::{Bytes, BytesMut};
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct PlayerSkin {
+    pub uuid: crate::manual::Uuid,
+    pub skin: types::Skin,
+    pub skin_name: String,
+    pub old_skin_name: String,
+}
+impl PlayerSkin {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_uuid =
+            (|| -> Result<_> { Ok(read_uuid(r)?) })().map_err(|e| e.at("PlayerSkin.uuid"))?;
+        let f_skin = (|| -> Result<_> { Ok(types::Skin::read(r)?) })()
+            .map_err(|e| e.at("PlayerSkin.skin"))?;
+        let f_skin_name = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("PlayerSkin.skin_name"))?;
+        let f_old_skin_name = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("PlayerSkin.old_skin_name"))?;
+        Ok(Self {
+            uuid: f_uuid,
+            skin: f_skin,
+            skin_name: f_skin_name,
+            old_skin_name: f_old_skin_name,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_uuid(w, &self.uuid);
+        self.skin.write(w);
+        {
+            let b = self.skin_name.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+        {
+            let b = self.old_skin_name.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+    }
+}
+impl crate::Packet for PlayerSkin {
+    const ID: u32 = 93;
+    const NAME: &'static str = "player_skin";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubClientLogin {
+    pub tokens: Option<types::LoginTokens>,
+}
+impl SubClientLogin {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_tokens = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                if n == 0 {
+                    None
+                } else {
+                    let mut sub = take(r, n)?;
+                    let r = &mut sub;
+                    let v = types::LoginTokens::read(r)?;
+                    if !r.is_empty() {
+                        crate::strict::note(crate::strict::Leniency::BlockRest(r.len()));
+                    }
+                    Some(v)
+                }
+            })
+        })()
+        .map_err(|e| e.at("SubClientLogin.tokens"))?;
+        Ok(Self { tokens: f_tokens })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        match &self.tokens {
+            None => {
+                write_varint(w, 0 as u32);
+            }
+            Some(x0) => write_encapsulated(
+                w,
+                |w| {
+                    x0.write(w);
+                },
+                |w, n| {
+                    write_varint(w, n as u32);
+                },
+            ),
+        }
+    }
+}
+impl crate::Packet for SubClientLogin {
+    const ID: u32 = 94;
+    const NAME: &'static str = "sub_client_login";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct InitiateWebSocketConnection {
+    pub server: String,
+}
+impl InitiateWebSocketConnection {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_server = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("InitiateWebSocketConnection.server"))?;
+        Ok(Self { server: f_server })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        {
+            let b = self.server.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+    }
+}
+impl crate::Packet for InitiateWebSocketConnection {
+    const ID: u32 = 95;
+    const NAME: &'static str = "initiate_web_socket_connection";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SetLastHurtBy {
+    pub entity_type: u32,
+}
+impl SetLastHurtBy {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_entity_type = (|| -> Result<_> { Ok(read_varint(r)?) })()
+            .map_err(|e| e.at("SetLastHurtBy.entity_type"))?;
+        Ok(Self {
+            entity_type: f_entity_type,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint(w, self.entity_type);
+    }
+}
+impl crate::Packet for SetLastHurtBy {
+    const ID: u32 = 96;
+    const NAME: &'static str = "set_last_hurt_by";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookEdit {
+    pub inventory_slot: i32,
+    pub r#type: BookEditType,
+    pub content: BookEditContent,
+}
+impl BookEdit {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_inventory_slot = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
+            .map_err(|e| e.at("BookEdit.inventory_slot"))?;
+        let f_type = (|| -> Result<_> { Ok(BookEditType::read(r)?) })()
+            .map_err(|e| e.at("BookEdit.type"))?;
+        let f_content = (|| -> Result<_> {
+            Ok(if f_type == BookEditType::ReplacePage {
+                BookEditContent::ReplacePage({
+                    let f1_page_number = read_zigzag32(r)?;
+                    let f1_text = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    let f1_photo_name = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    BookEditContentReplacePage {
+                        page_number: f1_page_number,
+                        text: f1_text,
+                        photo_name: f1_photo_name,
+                    }
+                })
+            } else if f_type == BookEditType::AddPage {
+                BookEditContent::AddPage({
+                    let f1_page_number = read_zigzag32(r)?;
+                    let f1_text = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    let f1_photo_name = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    BookEditContentAddPage {
+                        page_number: f1_page_number,
+                        text: f1_text,
+                        photo_name: f1_photo_name,
+                    }
+                })
+            } else if f_type == BookEditType::DeletePage {
+                BookEditContent::DeletePage({
+                    let f1_page_number = read_zigzag32(r)?;
+                    BookEditContentDeletePage {
+                        page_number: f1_page_number,
+                    }
+                })
+            } else if f_type == BookEditType::SwapPages {
+                BookEditContent::SwapPages({
+                    let f1_page1 = read_zigzag32(r)?;
+                    let f1_page2 = read_zigzag32(r)?;
+                    BookEditContentSwapPages {
+                        page1: f1_page1,
+                        page2: f1_page2,
+                    }
+                })
+            } else if f_type == BookEditType::Sign {
+                BookEditContent::Sign({
+                    let f1_title = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    let f1_author = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    let f1_xuid = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    BookEditContentSign {
+                        title: f1_title,
+                        author: f1_author,
+                        xuid: f1_xuid,
+                    }
+                })
+            } else {
+                BookEditContent::Default
+            })
+        })()
+        .map_err(|e| e.at("BookEdit.content"))?;
+        Ok(Self {
+            inventory_slot: f_inventory_slot,
+            r#type: f_type,
+            content: f_content,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_zigzag32(w, self.inventory_slot);
+        self.r#type.write(w);
+        match &self.content {
+            BookEditContent::ReplacePage(x0) => {
+                let x1 = x0;
+                write_zigzag32(w, x1.page_number);
+                {
+                    let b = x1.text.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.photo_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+            BookEditContent::AddPage(x0) => {
+                let x1 = x0;
+                write_zigzag32(w, x1.page_number);
+                {
+                    let b = x1.text.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.photo_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+            BookEditContent::DeletePage(x0) => {
+                let x1 = x0;
+                write_zigzag32(w, x1.page_number);
+            }
+            BookEditContent::SwapPages(x0) => {
+                let x1 = x0;
+                write_zigzag32(w, x1.page1);
+                write_zigzag32(w, x1.page2);
+            }
+            BookEditContent::Sign(x0) => {
+                let x1 = x0;
+                {
+                    let b = x1.title.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.author.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.xuid.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+            BookEditContent::Default => {}
+        }
+    }
+}
+impl crate::Packet for BookEdit {
+    const ID: u32 = 97;
+    const NAME: &'static str = "book_edit";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BookEditType {
+    ReplacePage,
+    AddPage,
+    DeletePage,
+    SwapPages,
+    Sign,
+    Unknown(i64),
+}
+impl BookEditType {
+    pub fn from_raw(v: i64) -> Self {
+        match v {
+            0 => Self::ReplacePage,
+            1 => Self::AddPage,
+            2 => Self::DeletePage,
+            3 => Self::SwapPages,
+            4 => Self::Sign,
+            v => Self::Unknown(v),
+        }
+    }
+    pub fn to_raw(self) -> i64 {
+        match self {
+            Self::ReplacePage => 0,
+            Self::AddPage => 1,
+            Self::DeletePage => 2,
+            Self::SwapPages => 3,
+            Self::Sign => 4,
+            Self::Unknown(v) => v,
+        }
+    }
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let v = Self::from_raw(read_varint(r)? as i64);
+        if let Self::Unknown(value) = v {
+            crate::strict::note(crate::strict::Leniency::UnknownEnum {
+                ty: "BookEditType",
+                value,
+            });
+        }
+        Ok(v)
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint(w, self.to_raw() as u32)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum BookEditContent {
+    ReplacePage(BookEditContentReplacePage),
+    AddPage(BookEditContentAddPage),
+    DeletePage(BookEditContentDeletePage),
+    SwapPages(BookEditContentSwapPages),
+    Sign(BookEditContentSign),
+    Default,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookEditContentReplacePage {
+    pub page_number: i32,
+    pub text: String,
+    pub photo_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookEditContentAddPage {
+    pub page_number: i32,
+    pub text: String,
+    pub photo_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookEditContentDeletePage {
+    pub page_number: i32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookEditContentSwapPages {
+    pub page1: i32,
+    pub page2: i32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookEditContentSign {
+    pub title: String,
+    pub author: String,
+    pub xuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct NpcRequest {
     pub runtime_entity_id: u64,
     pub request_type: NpcRequestRequestType,
@@ -2244,427 +2673,4 @@ impl StructureTemplateDataExportRequestRequestType {
     pub fn write(&self, w: &mut BytesMut) {
         write_u8(w, self.to_raw() as u8)
     }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct StructureTemplateDataExportResponse {
-    pub name: String,
-    pub success: bool,
-    pub nbt: Option<crate::nbt::Raw<crate::nbt::Network>>,
-    pub response_type: StructureTemplateDataExportResponseResponseType,
-}
-impl StructureTemplateDataExportResponse {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("StructureTemplateDataExportResponse.name"))?;
-        let f_success = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("StructureTemplateDataExportResponse.success"))?;
-        let f_nbt = (|| -> Result<_> {
-            Ok(if (f_success == true) {
-                Some(crate::nbt::read_raw::<crate::nbt::Network>(r)?)
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("StructureTemplateDataExportResponse.nbt"))?;
-        let f_response_type =
-            (|| -> Result<_> { Ok(StructureTemplateDataExportResponseResponseType::read(r)?) })()
-                .map_err(|e| e.at("StructureTemplateDataExportResponse.response_type"))?;
-        Ok(Self {
-            name: f_name,
-            success: f_success,
-            nbt: f_nbt,
-            response_type: f_response_type,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        {
-            let b = self.name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        write_bool(w, self.success);
-        if let Some(x0) = &self.nbt {
-            x0.write(w);
-        }
-        self.response_type.write(w);
-    }
-}
-impl crate::Packet for StructureTemplateDataExportResponse {
-    const ID: u32 = 133;
-    const NAME: &'static str = "structure_template_data_export_response";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum StructureTemplateDataExportResponseResponseType {
-    Export,
-    Query,
-    Import,
-    Unknown(i64),
-}
-impl StructureTemplateDataExportResponseResponseType {
-    pub fn from_raw(v: i64) -> Self {
-        match v {
-            1 => Self::Export,
-            2 => Self::Query,
-            3 => Self::Import,
-            v => Self::Unknown(v),
-        }
-    }
-    pub fn to_raw(self) -> i64 {
-        match self {
-            Self::Export => 1,
-            Self::Query => 2,
-            Self::Import => 3,
-            Self::Unknown(v) => v,
-        }
-    }
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_u8(r)? as i64);
-        if let Self::Unknown(value) = v {
-            crate::strict::note(crate::strict::Leniency::UnknownEnum {
-                ty: "StructureTemplateDataExportResponseResponseType",
-                value,
-            });
-        }
-        Ok(v)
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_u8(w, self.to_raw() as u8)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct UpdateBlockProperties {
-    pub nbt: crate::nbt::Raw<crate::nbt::Network>,
-}
-impl UpdateBlockProperties {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_nbt = (|| -> Result<_> { Ok(crate::nbt::read_raw::<crate::nbt::Network>(r)?) })()
-            .map_err(|e| e.at("UpdateBlockProperties.nbt"))?;
-        Ok(Self { nbt: f_nbt })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        self.nbt.write(w);
-    }
-}
-impl crate::Packet for UpdateBlockProperties {
-    const ID: u32 = 134;
-    const NAME: &'static str = "update_block_properties";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ClientCacheBlobStatus {
-    pub missing: Vec<u64>,
-    pub have: Vec<u64>,
-}
-impl ClientCacheBlobStatus {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_missing = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                let mut v = Vec::with_capacity(cap(n, r));
-                for _ in 0..n {
-                    v.push(read_lu64(r)?);
-                }
-                v
-            })
-        })()
-        .map_err(|e| e.at("ClientCacheBlobStatus.missing"))?;
-        let f_have = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                let mut v = Vec::with_capacity(cap(n, r));
-                for _ in 0..n {
-                    v.push(read_lu64(r)?);
-                }
-                v
-            })
-        })()
-        .map_err(|e| e.at("ClientCacheBlobStatus.have"))?;
-        Ok(Self {
-            missing: f_missing,
-            have: f_have,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint(w, self.missing.len() as u32);
-        for x0 in self.missing.iter() {
-            write_lu64(w, *x0);
-        }
-        write_varint(w, self.have.len() as u32);
-        for x0 in self.have.iter() {
-            write_lu64(w, *x0);
-        }
-    }
-}
-impl crate::Packet for ClientCacheBlobStatus {
-    const ID: u32 = 135;
-    const NAME: &'static str = "client_cache_blob_status";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ClientCacheMissResponse {
-    pub blobs: Vec<types::Blob>,
-}
-impl ClientCacheMissResponse {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_blobs = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                let mut v = Vec::with_capacity(cap(n, r));
-                for _ in 0..n {
-                    v.push(types::Blob::read(r)?);
-                }
-                v
-            })
-        })()
-        .map_err(|e| e.at("ClientCacheMissResponse.blobs"))?;
-        Ok(Self { blobs: f_blobs })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint(w, self.blobs.len() as u32);
-        for x0 in self.blobs.iter() {
-            x0.write(w);
-        }
-    }
-}
-impl crate::Packet for ClientCacheMissResponse {
-    const ID: u32 = 136;
-    const NAME: &'static str = "client_cache_miss_response";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct EducationSettings {
-    pub code_builder_default_uri: String,
-    pub code_builder_title: String,
-    pub can_resize_code_builder: bool,
-    pub disable_legacy_title_bar: bool,
-    pub post_process_filter: String,
-    pub screenshot_border_path: String,
-    pub has_agent_capabilities: bool,
-    pub agent_capabilities: Option<EducationSettingsAgentCapabilities>,
-    pub has_override_uri: bool,
-    pub override_uri: Option<String>,
-    pub has_quiz: bool,
-    pub has_external_link_settings: bool,
-    pub external_link_settings: Option<EducationSettingsExternalLinkSettings>,
-}
-impl EducationSettings {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_code_builder_default_uri = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("EducationSettings.code_builder_default_uri"))?;
-        let f_code_builder_title = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("EducationSettings.code_builder_title"))?;
-        let f_can_resize_code_builder = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("EducationSettings.can_resize_code_builder"))?;
-        let f_disable_legacy_title_bar = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("EducationSettings.disable_legacy_title_bar"))?;
-        let f_post_process_filter = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("EducationSettings.post_process_filter"))?;
-        let f_screenshot_border_path = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("EducationSettings.screenshot_border_path"))?;
-        let f_has_agent_capabilities = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("EducationSettings.has_agent_capabilities"))?;
-        let f_agent_capabilities = (|| -> Result<_> {
-            Ok(if (f_has_agent_capabilities == true) {
-                Some({
-                    let f1_has = read_bool(r)?;
-                    let f1_can_modify_blocks = read_bool(r)?;
-                    EducationSettingsAgentCapabilities {
-                        has: f1_has,
-                        can_modify_blocks: f1_can_modify_blocks,
-                    }
-                })
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("EducationSettings.agent_capabilities"))?;
-        let f_has_override_uri = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("EducationSettings.has_override_uri"))?;
-        let f_override_uri = (|| -> Result<_> {
-            Ok(if (f_has_override_uri == true) {
-                Some({
-                    let n = to_len(read_varint(r)?)?;
-                    read_utf8(r, n)?
-                })
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("EducationSettings.override_uri"))?;
-        let f_has_quiz = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("EducationSettings.has_quiz"))?;
-        let f_has_external_link_settings = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("EducationSettings.has_external_link_settings"))?;
-        let f_external_link_settings = (|| -> Result<_> {
-            Ok(if (f_has_external_link_settings == true) {
-                Some({
-                    let f1_has = read_bool(r)?;
-                    let f1_url = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_display_name = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    EducationSettingsExternalLinkSettings {
-                        has: f1_has,
-                        url: f1_url,
-                        display_name: f1_display_name,
-                    }
-                })
-            } else {
-                None
-            })
-        })()
-        .map_err(|e| e.at("EducationSettings.external_link_settings"))?;
-        Ok(Self {
-            code_builder_default_uri: f_code_builder_default_uri,
-            code_builder_title: f_code_builder_title,
-            can_resize_code_builder: f_can_resize_code_builder,
-            disable_legacy_title_bar: f_disable_legacy_title_bar,
-            post_process_filter: f_post_process_filter,
-            screenshot_border_path: f_screenshot_border_path,
-            has_agent_capabilities: f_has_agent_capabilities,
-            agent_capabilities: f_agent_capabilities,
-            has_override_uri: f_has_override_uri,
-            override_uri: f_override_uri,
-            has_quiz: f_has_quiz,
-            has_external_link_settings: f_has_external_link_settings,
-            external_link_settings: f_external_link_settings,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        {
-            let b = self.code_builder_default_uri.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.code_builder_title.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        write_bool(w, self.can_resize_code_builder);
-        write_bool(w, self.disable_legacy_title_bar);
-        {
-            let b = self.post_process_filter.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.screenshot_border_path.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        write_bool(w, self.has_agent_capabilities);
-        if let Some(x0) = &self.agent_capabilities {
-            {
-                let x1 = x0;
-                write_bool(w, x1.has);
-                write_bool(w, x1.can_modify_blocks);
-            }
-        }
-        write_bool(w, self.has_override_uri);
-        if let Some(x0) = &self.override_uri {
-            {
-                let b = x0.as_bytes();
-                write_varint(w, b.len() as u32);
-                write_slice(w, b);
-            }
-        }
-        write_bool(w, self.has_quiz);
-        write_bool(w, self.has_external_link_settings);
-        if let Some(x0) = &self.external_link_settings {
-            {
-                let x1 = x0;
-                write_bool(w, x1.has);
-                {
-                    let b = x1.url.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.display_name.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-            }
-        }
-    }
-}
-impl crate::Packet for EducationSettings {
-    const ID: u32 = 137;
-    const NAME: &'static str = "education_settings";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct EducationSettingsAgentCapabilities {
-    pub has: bool,
-    pub can_modify_blocks: bool,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct EducationSettingsExternalLinkSettings {
-    pub has: bool,
-    pub url: String,
-    pub display_name: String,
 }

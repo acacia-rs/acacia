@@ -109,7 +109,7 @@ mod tests {
     }
 
     fn chunk(blobs: Vec<u64>) -> RawPacket {
-        raw(&LevelChunk { x: 0, z: 0, dimension: 0, sub_chunk_count: 0, highest_subchunk_count: Some(4), cache_enabled: true, blobs, payload: Bytes::from_static(&[0]) })
+        raw(&LevelChunk { x: 0, z: 0, dimension: 0, sub_chunk_count: 0, highest_subchunk_count: Some(4), cache_enabled: true, blobs, payload: Bytes::from_static(&[0]), client_biome_update: false })
     }
 
     #[test]

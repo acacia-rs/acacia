@@ -41,7 +41,8 @@
   },
   "redstone_save_mode": 158,
   "should_trigger": true,
-  "water_logged": true
+  "water_logged": true,
+  "keep_structure_void": false
  },
  {
   "position": {
@@ -85,7 +86,8 @@
   },
   "redstone_save_mode": 114,
   "should_trigger": false,
-  "water_logged": true
+  "water_logged": true,
+  "keep_structure_void": false
  },
  {
   "position": {
@@ -129,7 +131,8 @@
   },
   "redstone_save_mode": 87,
   "should_trigger": true,
-  "water_logged": false
+  "water_logged": false,
+  "keep_structure_void": true
  },
  {
   "position": {
@@ -173,6 +176,7 @@
   },
   "redstone_save_mode": 172,
   "should_trigger": false,
-  "water_logged": false
+  "water_logged": false,
+  "keep_structure_void": true
  }
 ]

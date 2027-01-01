@@ -16,7 +16,7 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const require = createRequire(path.join(process.env.BP_DIR ?? process.cwd(), 'noop.js'))
 const { createSerializer, createDeserializer } = require('bedrock-protocol/src/transforms/serializer')
 
-const VERSION = '1.26.51'
+const VERSION = '1.26.70'
 const SHIELD_ID = 387 // keep in sync with manual::DEFAULT_SHIELD_ITEM_ID
 const SAMPLES = 4
 const ATTEMPTS = 40

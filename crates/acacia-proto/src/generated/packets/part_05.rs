@@ -6,6 +6,435 @@ use crate::types;
 use bytes::{Bytes, BytesMut};
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct StructureTemplateDataExportResponse {
+    pub name: String,
+    pub success: bool,
+    pub nbt: Option<crate::nbt::Raw<crate::nbt::Network>>,
+    pub response_type: StructureTemplateDataExportResponseResponseType,
+}
+impl StructureTemplateDataExportResponse {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_name = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("StructureTemplateDataExportResponse.name"))?;
+        let f_success = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("StructureTemplateDataExportResponse.success"))?;
+        let f_nbt = (|| -> Result<_> {
+            Ok(if (f_success == true) {
+                Some(crate::nbt::read_raw::<crate::nbt::Network>(r)?)
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("StructureTemplateDataExportResponse.nbt"))?;
+        let f_response_type =
+            (|| -> Result<_> { Ok(StructureTemplateDataExportResponseResponseType::read(r)?) })()
+                .map_err(|e| e.at("StructureTemplateDataExportResponse.response_type"))?;
+        Ok(Self {
+            name: f_name,
+            success: f_success,
+            nbt: f_nbt,
+            response_type: f_response_type,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        {
+            let b = self.name.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+        write_bool(w, self.success);
+        if let Some(x0) = &self.nbt {
+            x0.write(w);
+        }
+        self.response_type.write(w);
+    }
+}
+impl crate::Packet for StructureTemplateDataExportResponse {
+    const ID: u32 = 133;
+    const NAME: &'static str = "structure_template_data_export_response";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StructureTemplateDataExportResponseResponseType {
+    Export,
+    Query,
+    Import,
+    Unknown(i64),
+}
+impl StructureTemplateDataExportResponseResponseType {
+    pub fn from_raw(v: i64) -> Self {
+        match v {
+            1 => Self::Export,
+            2 => Self::Query,
+            3 => Self::Import,
+            v => Self::Unknown(v),
+        }
+    }
+    pub fn to_raw(self) -> i64 {
+        match self {
+            Self::Export => 1,
+            Self::Query => 2,
+            Self::Import => 3,
+            Self::Unknown(v) => v,
+        }
+    }
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let v = Self::from_raw(read_u8(r)? as i64);
+        if let Self::Unknown(value) = v {
+            crate::strict::note(crate::strict::Leniency::UnknownEnum {
+                ty: "StructureTemplateDataExportResponseResponseType",
+                value,
+            });
+        }
+        Ok(v)
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_u8(w, self.to_raw() as u8)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct UpdateBlockProperties {
+    pub nbt: crate::nbt::Raw<crate::nbt::Network>,
+}
+impl UpdateBlockProperties {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_nbt = (|| -> Result<_> { Ok(crate::nbt::read_raw::<crate::nbt::Network>(r)?) })()
+            .map_err(|e| e.at("UpdateBlockProperties.nbt"))?;
+        Ok(Self { nbt: f_nbt })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        self.nbt.write(w);
+    }
+}
+impl crate::Packet for UpdateBlockProperties {
+    const ID: u32 = 134;
+    const NAME: &'static str = "update_block_properties";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClientCacheBlobStatus {
+    pub missing: Vec<u64>,
+    pub have: Vec<u64>,
+}
+impl ClientCacheBlobStatus {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_missing = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                let mut v = Vec::with_capacity(cap(n, r));
+                for _ in 0..n {
+                    v.push(read_lu64(r)?);
+                }
+                v
+            })
+        })()
+        .map_err(|e| e.at("ClientCacheBlobStatus.missing"))?;
+        let f_have = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                let mut v = Vec::with_capacity(cap(n, r));
+                for _ in 0..n {
+                    v.push(read_lu64(r)?);
+                }
+                v
+            })
+        })()
+        .map_err(|e| e.at("ClientCacheBlobStatus.have"))?;
+        Ok(Self {
+            missing: f_missing,
+            have: f_have,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint(w, self.missing.len() as u32);
+        for x0 in self.missing.iter() {
+            write_lu64(w, *x0);
+        }
+        write_varint(w, self.have.len() as u32);
+        for x0 in self.have.iter() {
+            write_lu64(w, *x0);
+        }
+    }
+}
+impl crate::Packet for ClientCacheBlobStatus {
+    const ID: u32 = 135;
+    const NAME: &'static str = "client_cache_blob_status";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClientCacheMissResponse {
+    pub blobs: Vec<types::Blob>,
+}
+impl ClientCacheMissResponse {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_blobs = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                let mut v = Vec::with_capacity(cap(n, r));
+                for _ in 0..n {
+                    v.push(types::Blob::read(r)?);
+                }
+                v
+            })
+        })()
+        .map_err(|e| e.at("ClientCacheMissResponse.blobs"))?;
+        Ok(Self { blobs: f_blobs })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint(w, self.blobs.len() as u32);
+        for x0 in self.blobs.iter() {
+            x0.write(w);
+        }
+    }
+}
+impl crate::Packet for ClientCacheMissResponse {
+    const ID: u32 = 136;
+    const NAME: &'static str = "client_cache_miss_response";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EducationSettings {
+    pub code_builder_default_uri: String,
+    pub code_builder_title: String,
+    pub can_resize_code_builder: bool,
+    pub disable_legacy_title_bar: bool,
+    pub post_process_filter: String,
+    pub screenshot_border_path: String,
+    pub has_agent_capabilities: bool,
+    pub agent_capabilities: Option<EducationSettingsAgentCapabilities>,
+    pub has_override_uri: bool,
+    pub override_uri: Option<String>,
+    pub has_quiz: bool,
+    pub has_external_link_settings: bool,
+    pub external_link_settings: Option<EducationSettingsExternalLinkSettings>,
+}
+impl EducationSettings {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_code_builder_default_uri = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("EducationSettings.code_builder_default_uri"))?;
+        let f_code_builder_title = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("EducationSettings.code_builder_title"))?;
+        let f_can_resize_code_builder = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("EducationSettings.can_resize_code_builder"))?;
+        let f_disable_legacy_title_bar = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("EducationSettings.disable_legacy_title_bar"))?;
+        let f_post_process_filter = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("EducationSettings.post_process_filter"))?;
+        let f_screenshot_border_path = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("EducationSettings.screenshot_border_path"))?;
+        let f_has_agent_capabilities = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("EducationSettings.has_agent_capabilities"))?;
+        let f_agent_capabilities = (|| -> Result<_> {
+            Ok(if (f_has_agent_capabilities == true) {
+                Some({
+                    let f1_can_modify_blocks = if read_bool(r)? {
+                        Some(read_bool(r)?)
+                    } else {
+                        None
+                    };
+                    EducationSettingsAgentCapabilities {
+                        can_modify_blocks: f1_can_modify_blocks,
+                    }
+                })
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("EducationSettings.agent_capabilities"))?;
+        let f_has_override_uri = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("EducationSettings.has_override_uri"))?;
+        let f_override_uri = (|| -> Result<_> {
+            Ok(if (f_has_override_uri == true) {
+                Some({
+                    let n = to_len(read_varint(r)?)?;
+                    read_utf8(r, n)?
+                })
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("EducationSettings.override_uri"))?;
+        let f_has_quiz = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("EducationSettings.has_quiz"))?;
+        let f_has_external_link_settings = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("EducationSettings.has_external_link_settings"))?;
+        let f_external_link_settings = (|| -> Result<_> {
+            Ok(if (f_has_external_link_settings == true) {
+                Some({
+                    let f1_has = read_bool(r)?;
+                    let f1_url = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    let f1_display_name = {
+                        let n = to_len(read_varint(r)?)?;
+                        read_utf8(r, n)?
+                    };
+                    EducationSettingsExternalLinkSettings {
+                        has: f1_has,
+                        url: f1_url,
+                        display_name: f1_display_name,
+                    }
+                })
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("EducationSettings.external_link_settings"))?;
+        Ok(Self {
+            code_builder_default_uri: f_code_builder_default_uri,
+            code_builder_title: f_code_builder_title,
+            can_resize_code_builder: f_can_resize_code_builder,
+            disable_legacy_title_bar: f_disable_legacy_title_bar,
+            post_process_filter: f_post_process_filter,
+            screenshot_border_path: f_screenshot_border_path,
+            has_agent_capabilities: f_has_agent_capabilities,
+            agent_capabilities: f_agent_capabilities,
+            has_override_uri: f_has_override_uri,
+            override_uri: f_override_uri,
+            has_quiz: f_has_quiz,
+            has_external_link_settings: f_has_external_link_settings,
+            external_link_settings: f_external_link_settings,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        {
+            let b = self.code_builder_default_uri.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+        {
+            let b = self.code_builder_title.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+        write_bool(w, self.can_resize_code_builder);
+        write_bool(w, self.disable_legacy_title_bar);
+        {
+            let b = self.post_process_filter.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+        {
+            let b = self.screenshot_border_path.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+        write_bool(w, self.has_agent_capabilities);
+        if let Some(x0) = &self.agent_capabilities {
+            {
+                let x1 = x0;
+                match &x1.can_modify_blocks {
+                    Some(x2) => {
+                        write_bool(w, true);
+                        write_bool(w, *x2);
+                    }
+                    None => write_bool(w, false),
+                }
+            }
+        }
+        write_bool(w, self.has_override_uri);
+        if let Some(x0) = &self.override_uri {
+            {
+                let b = x0.as_bytes();
+                write_varint(w, b.len() as u32);
+                write_slice(w, b);
+            }
+        }
+        write_bool(w, self.has_quiz);
+        write_bool(w, self.has_external_link_settings);
+        if let Some(x0) = &self.external_link_settings {
+            {
+                let x1 = x0;
+                write_bool(w, x1.has);
+                {
+                    let b = x1.url.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.display_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+        }
+    }
+}
+impl crate::Packet for EducationSettings {
+    const ID: u32 = 137;
+    const NAME: &'static str = "education_settings";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EducationSettingsAgentCapabilities {
+    pub can_modify_blocks: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct EducationSettingsExternalLinkSettings {
+    pub has: bool,
+    pub url: String,
+    pub display_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Emote {
     pub entity_id: u64,
     pub emote_id: String,
@@ -374,6 +803,7 @@ pub struct NetworkSettings {
     pub client_throttle: bool,
     pub client_throttle_threshold: u8,
     pub client_throttle_scalar: f32,
+    pub sctp_recovery_profile: NetworkSettingsSctpRecoveryProfile,
 }
 impl NetworkSettings {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -388,12 +818,16 @@ impl NetworkSettings {
             .map_err(|e| e.at("NetworkSettings.client_throttle_threshold"))?;
         let f_client_throttle_scalar = (|| -> Result<_> { Ok(read_lf32(r)?) })()
             .map_err(|e| e.at("NetworkSettings.client_throttle_scalar"))?;
+        let f_sctp_recovery_profile =
+            (|| -> Result<_> { Ok(NetworkSettingsSctpRecoveryProfile::read(r)?) })()
+                .map_err(|e| e.at("NetworkSettings.sctp_recovery_profile"))?;
         Ok(Self {
             compression_threshold: f_compression_threshold,
             compression_algorithm: f_compression_algorithm,
             client_throttle: f_client_throttle,
             client_throttle_threshold: f_client_throttle_threshold,
             client_throttle_scalar: f_client_throttle_scalar,
+            sctp_recovery_profile: f_sctp_recovery_profile,
         })
     }
     pub fn write(&self, w: &mut BytesMut) {
@@ -402,6 +836,7 @@ impl NetworkSettings {
         write_bool(w, self.client_throttle);
         write_u8(w, self.client_throttle_threshold);
         write_lf32(w, self.client_throttle_scalar);
+        self.sctp_recovery_profile.write(w);
     }
 }
 impl crate::Packet for NetworkSettings {
@@ -448,6 +883,45 @@ impl NetworkSettingsCompressionAlgorithm {
     }
     pub fn write(&self, w: &mut BytesMut) {
         write_lu16(w, self.to_raw() as u16)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NetworkSettingsSctpRecoveryProfile {
+    Default,
+    Fast,
+    Balanced,
+    Unknown(i64),
+}
+impl NetworkSettingsSctpRecoveryProfile {
+    pub fn from_raw(v: i64) -> Self {
+        match v {
+            0 => Self::Default,
+            1 => Self::Fast,
+            2 => Self::Balanced,
+            v => Self::Unknown(v),
+        }
+    }
+    pub fn to_raw(self) -> i64 {
+        match self {
+            Self::Default => 0,
+            Self::Fast => 1,
+            Self::Balanced => 2,
+            Self::Unknown(v) => v,
+        }
+    }
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let v = Self::from_raw(read_u8(r)? as i64);
+        if let Self::Unknown(value) = v {
+            crate::strict::note(crate::strict::Leniency::UnknownEnum {
+                ty: "NetworkSettingsSctpRecoveryProfile",
+                value,
+            });
+        }
+        Ok(v)
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_u8(w, self.to_raw() as u8)
     }
 }
 
@@ -744,7 +1218,7 @@ pub enum PlayerAuthInputInputMode {
     Mouse,
     Touch,
     GamePad,
-    MotionController,
+    GamePadAndMouse,
     Unknown(i64),
 }
 impl PlayerAuthInputInputMode {
@@ -754,7 +1228,7 @@ impl PlayerAuthInputInputMode {
             1 => Self::Mouse,
             2 => Self::Touch,
             3 => Self::GamePad,
-            4 => Self::MotionController,
+            5 => Self::GamePadAndMouse,
             v => Self::Unknown(v),
         }
     }
@@ -764,7 +1238,7 @@ impl PlayerAuthInputInputMode {
             Self::Mouse => 1,
             Self::Touch => 2,
             Self::GamePad => 3,
-            Self::MotionController => 4,
+            Self::GamePadAndMouse => 5,
             Self::Unknown(v) => v,
         }
     }
@@ -2089,512 +2563,6 @@ impl ItemRegistry {
 impl crate::Packet for ItemRegistry {
     const ID: u32 = 162;
     const NAME: &'static str = "item_registry";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct FilterTextPacket {
-    pub text: String,
-    pub from_server: bool,
-}
-impl FilterTextPacket {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_text = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("FilterTextPacket.text"))?;
-        let f_from_server = (|| -> Result<_> { Ok(read_bool(r)?) })()
-            .map_err(|e| e.at("FilterTextPacket.from_server"))?;
-        Ok(Self {
-            text: f_text,
-            from_server: f_from_server,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        {
-            let b = self.text.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        write_bool(w, self.from_server);
-    }
-}
-impl crate::Packet for FilterTextPacket {
-    const ID: u32 = 163;
-    const NAME: &'static str = "filter_text_packet";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct PrimitiveShapes {
-    pub shapes: Vec<types::PrimitiveShape>,
-}
-impl PrimitiveShapes {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_shapes = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                let mut v = Vec::with_capacity(cap(n, r));
-                for _ in 0..n {
-                    v.push(types::PrimitiveShape::read(r)?);
-                }
-                v
-            })
-        })()
-        .map_err(|e| e.at("PrimitiveShapes.shapes"))?;
-        Ok(Self { shapes: f_shapes })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint(w, self.shapes.len() as u32);
-        for x0 in self.shapes.iter() {
-            x0.write(w);
-        }
-    }
-}
-impl crate::Packet for PrimitiveShapes {
-    const ID: u32 = 164;
-    const NAME: &'static str = "primitive_shapes";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SyncEntityProperty {
-    pub nbt: crate::nbt::Raw<crate::nbt::Network>,
-}
-impl SyncEntityProperty {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_nbt = (|| -> Result<_> { Ok(crate::nbt::read_raw::<crate::nbt::Network>(r)?) })()
-            .map_err(|e| e.at("SyncEntityProperty.nbt"))?;
-        Ok(Self { nbt: f_nbt })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        self.nbt.write(w);
-    }
-}
-impl crate::Packet for SyncEntityProperty {
-    const ID: u32 = 165;
-    const NAME: &'static str = "sync_entity_property";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct AddVolumeEntity {
-    pub runtime_id: u64,
-    pub nbt: crate::nbt::Raw<crate::nbt::Network>,
-    pub encoding_identifier: String,
-    pub instance_name: String,
-    pub bounds: AddVolumeEntityBounds,
-    pub dimension: i32,
-    pub engine_version: String,
-}
-impl AddVolumeEntity {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_runtime_id = (|| -> Result<_> { Ok(read_varint64(r)?) })()
-            .map_err(|e| e.at("AddVolumeEntity.runtime_id"))?;
-        let f_nbt = (|| -> Result<_> { Ok(crate::nbt::read_raw::<crate::nbt::Network>(r)?) })()
-            .map_err(|e| e.at("AddVolumeEntity.nbt"))?;
-        let f_encoding_identifier = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("AddVolumeEntity.encoding_identifier"))?;
-        let f_instance_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("AddVolumeEntity.instance_name"))?;
-        let f_bounds = (|| -> Result<_> {
-            Ok({
-                let f1_min = types::BlockCoordinates::read(r)?;
-                let f1_max = types::BlockCoordinates::read(r)?;
-                AddVolumeEntityBounds {
-                    min: f1_min,
-                    max: f1_max,
-                }
-            })
-        })()
-        .map_err(|e| e.at("AddVolumeEntity.bounds"))?;
-        let f_dimension = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
-            .map_err(|e| e.at("AddVolumeEntity.dimension"))?;
-        let f_engine_version = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("AddVolumeEntity.engine_version"))?;
-        Ok(Self {
-            runtime_id: f_runtime_id,
-            nbt: f_nbt,
-            encoding_identifier: f_encoding_identifier,
-            instance_name: f_instance_name,
-            bounds: f_bounds,
-            dimension: f_dimension,
-            engine_version: f_engine_version,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint64(w, self.runtime_id);
-        self.nbt.write(w);
-        {
-            let b = self.encoding_identifier.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.instance_name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let x0 = &self.bounds;
-            x0.min.write(w);
-            x0.max.write(w);
-        }
-        write_zigzag32(w, self.dimension);
-        {
-            let b = self.engine_version.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-    }
-}
-impl crate::Packet for AddVolumeEntity {
-    const ID: u32 = 166;
-    const NAME: &'static str = "add_volume_entity";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct AddVolumeEntityBounds {
-    pub min: types::BlockCoordinates,
-    pub max: types::BlockCoordinates,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct RemoveVolumeEntity {
-    pub entity_id: u64,
-}
-impl RemoveVolumeEntity {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_entity_id = (|| -> Result<_> { Ok(read_varint64(r)?) })()
-            .map_err(|e| e.at("RemoveVolumeEntity.entity_id"))?;
-        Ok(Self {
-            entity_id: f_entity_id,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint64(w, self.entity_id);
-    }
-}
-impl crate::Packet for RemoveVolumeEntity {
-    const ID: u32 = 167;
-    const NAME: &'static str = "remove_volume_entity";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SimulationType {
-    pub r#type: SimulationTypeType,
-}
-impl SimulationType {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_type = (|| -> Result<_> { Ok(SimulationTypeType::read(r)?) })()
-            .map_err(|e| e.at("SimulationType.type"))?;
-        Ok(Self { r#type: f_type })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        self.r#type.write(w);
-    }
-}
-impl crate::Packet for SimulationType {
-    const ID: u32 = 168;
-    const NAME: &'static str = "simulation_type";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum SimulationTypeType {
-    Game,
-    Editor,
-    Test,
-    Invalid,
-    Unknown(i64),
-}
-impl SimulationTypeType {
-    pub fn from_raw(v: i64) -> Self {
-        match v {
-            0 => Self::Game,
-            1 => Self::Editor,
-            2 => Self::Test,
-            3 => Self::Invalid,
-            v => Self::Unknown(v),
-        }
-    }
-    pub fn to_raw(self) -> i64 {
-        match self {
-            Self::Game => 0,
-            Self::Editor => 1,
-            Self::Test => 2,
-            Self::Invalid => 3,
-            Self::Unknown(v) => v,
-        }
-    }
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_u8(r)? as i64);
-        if let Self::Unknown(value) = v {
-            crate::strict::note(crate::strict::Leniency::UnknownEnum {
-                ty: "SimulationTypeType",
-                value,
-            });
-        }
-        Ok(v)
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_u8(w, self.to_raw() as u8)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct NpcDialogue {
-    pub entity_id: u64,
-    pub action_type: NpcDialogueActionType,
-    pub dialogue: String,
-    pub screen_name: String,
-    pub npc_name: String,
-    pub action_json: String,
-}
-impl NpcDialogue {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_entity_id =
-            (|| -> Result<_> { Ok(read_lu64(r)?) })().map_err(|e| e.at("NpcDialogue.entity_id"))?;
-        let f_action_type = (|| -> Result<_> { Ok(NpcDialogueActionType::read(r)?) })()
-            .map_err(|e| e.at("NpcDialogue.action_type"))?;
-        let f_dialogue = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("NpcDialogue.dialogue"))?;
-        let f_screen_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("NpcDialogue.screen_name"))?;
-        let f_npc_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("NpcDialogue.npc_name"))?;
-        let f_action_json = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("NpcDialogue.action_json"))?;
-        Ok(Self {
-            entity_id: f_entity_id,
-            action_type: f_action_type,
-            dialogue: f_dialogue,
-            screen_name: f_screen_name,
-            npc_name: f_npc_name,
-            action_json: f_action_json,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_lu64(w, self.entity_id);
-        self.action_type.write(w);
-        {
-            let b = self.dialogue.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.screen_name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.npc_name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.action_json.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-    }
-}
-impl crate::Packet for NpcDialogue {
-    const ID: u32 = 169;
-    const NAME: &'static str = "npc_dialogue";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum NpcDialogueActionType {
-    Open,
-    Close,
-    Unknown(i64),
-}
-impl NpcDialogueActionType {
-    pub fn from_raw(v: i64) -> Self {
-        match v {
-            0 => Self::Open,
-            1 => Self::Close,
-            v => Self::Unknown(v),
-        }
-    }
-    pub fn to_raw(self) -> i64 {
-        match self {
-            Self::Open => 0,
-            Self::Close => 1,
-            Self::Unknown(v) => v,
-        }
-    }
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_varint(r)? as i64);
-        if let Self::Unknown(value) = v {
-            crate::strict::note(crate::strict::Leniency::UnknownEnum {
-                ty: "NpcDialogueActionType",
-                value,
-            });
-        }
-        Ok(v)
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint(w, self.to_raw() as u32)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct EduUriResourcePacket {
-    pub resource: types::EducationSharedResourceURI,
-}
-impl EduUriResourcePacket {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_resource = (|| -> Result<_> { Ok(types::EducationSharedResourceURI::read(r)?) })()
-            .map_err(|e| e.at("EduUriResourcePacket.resource"))?;
-        Ok(Self {
-            resource: f_resource,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        self.resource.write(w);
-    }
-}
-impl crate::Packet for EduUriResourcePacket {
-    const ID: u32 = 170;
-    const NAME: &'static str = "edu_uri_resource_packet";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct CreatePhoto {
-    pub entity_unique_id: i64,
-    pub photo_name: String,
-    pub item_name: String,
-}
-impl CreatePhoto {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_entity_unique_id = (|| -> Result<_> { Ok(read_li64(r)?) })()
-            .map_err(|e| e.at("CreatePhoto.entity_unique_id"))?;
-        let f_photo_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("CreatePhoto.photo_name"))?;
-        let f_item_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("CreatePhoto.item_name"))?;
-        Ok(Self {
-            entity_unique_id: f_entity_unique_id,
-            photo_name: f_photo_name,
-            item_name: f_item_name,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_li64(w, self.entity_unique_id);
-        {
-            let b = self.photo_name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.item_name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-    }
-}
-impl crate::Packet for CreatePhoto {
-    const ID: u32 = 171;
-    const NAME: &'static str = "create_photo";
     fn encode(&self, w: &mut BytesMut) {
         self.write(w)
     }

@@ -33,7 +33,7 @@ async fn a_transfer_is_followed_through_the_proxy() {
 
     let mut client = join(addr).await;
     soon("the lobby's spawn", lobby.spawned()).await.unwrap();
-    lobby.send(&Transfer { server_address: "127.0.0.1".into(), port: game.addr().port(), reload_world: false, gatherings_configuration: None });
+    lobby.send(&Transfer { server_address: "127.0.0.1".into(), port: game.addr().port(), reload_world: false, gatherings_configuration: None, server_transfer_settings: None });
     let sent_to = soon("the transfer", async {
         loop {
             match client.recv().await.expect("client still connected") {

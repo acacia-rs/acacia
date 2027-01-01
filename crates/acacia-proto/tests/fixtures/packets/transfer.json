@@ -16,7 +16,15 @@
  {
   "server_address": "1::xx",
   "port": 601,
-  "reload_world": true
+  "reload_world": true,
+  "server_transfer_settings": {
+   "title_text": "y :1.aa",
+   "body_text": "0:b",
+   "body_visible": true,
+   "cancel_button_text": "0z.ay9_",
+   "cancel_button_visible": true,
+   "cancel_button_delay_seconds": -2.25
+  }
  },
  {
   "server_address": "",
@@ -29,6 +37,11 @@
    "creator_id": "x1: 0__b",
    "scenario_id": "a1_",
    "server_id": "bx90y"
+  },
+  "server_transfer_settings": {
+   "title_visible": true,
+   "cancel_button_text": "yx0ax",
+   "cancel_button_delay_seconds": -2.25
   }
  },
  {

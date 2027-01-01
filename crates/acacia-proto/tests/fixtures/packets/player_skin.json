@@ -3,174 +3,194 @@
   "uuid": "8899d818-977d-6aa2-2466-92996dcc5940",
   "skin": {
    "skin_id": "9xb.y ",
-   "play_fab_id": "0b10z",
-   "skin_resource_pack": "",
+   "skin_resource_pack": "0b10z",
    "skin_data": {
-    "width": -1817972399,
-    "height": 1465919545,
-    "data": "864580"
+    "width": -2038320636,
+    "height": -1817972399,
+    "data": "7f864580bb"
    },
-   "animations": [
-    {
-     "skin_image": {
-      "width": -1765659336,
-      "height": 618898630,
-      "data": ""
-     },
-     "animation_type": 8891,
-     "animation_frames": 100.125,
-     "expression_type": 19688
-    },
-    {
-     "skin_image": {
-      "width": -308417299,
-      "height": -145284367,
-      "data": "0cbb"
-     },
-     "animation_type": 8389,
-     "animation_frames": 100.125,
-     "expression_type": 6007
-    }
-   ],
+   "animations": [],
    "cape_data": {
-    "width": 235347830,
-    "height": -653587916,
-    "data": "291ea19f20"
+    "width": 618898630,
+    "height": -1953772772,
+    "data": "a2fb6d"
    },
-   "geometry_data": "y91",
-   "geometry_data_version": "z1 zy",
-   "animation_data": "a1xz",
-   "cape_id": "b",
-   "full_skin_id": " _b :1",
+   "geometry_data": "ya.z",
+   "geometry_data_version": "x y0cb",
+   "animation_data": ":byy9",
+   "cape_id": ":z1 zy_",
+   "full_skin_id": "",
    "arm_size": "wide",
-   "skin_color": 421723429,
+   "skin_color": -852138897,
    "personal_pieces": [
     {
-     "piece_id": "_b::9",
-     "piece_type": "left_leg",
-     "pack_id": "22af5e6c-a14a-7a3b-5186-2dec06d9ba07",
+     "piece_id": "b",
+     "piece_type": "arms",
+     "pack_id": "88189ef9-9971-aafb-22af-5e6ca14a7a3b",
      "is_default_piece": true,
-     "product_id": "0"
-    },
-    {
-     "piece_id": "",
-     "piece_type": "body",
-     "pack_id": "f9bdef02-9668-0074-6b65-95f473a58a02",
-     "is_default_piece": true,
-     "product_id": "b0c:0.0"
+     "product_id": ""
     }
    ],
-   "piece_tint_colors": [],
-   "premium": true,
+   "piece_tint_colors": [
+    {
+     "piece_type": "c09",
+     "colors": [
+      1076343283,
+      -2125827804,
+      -287687000,
+      1504924486
+     ]
+    },
+    {
+     "piece_type": ".:a__",
+     "colors": [
+      -1446819288,
+      1320028159,
+      -1873904153,
+      -1783369418
+     ]
+    }
+   ],
+   "premium": false,
    "persona": false,
-   "cape_on_classic": true,
-   "primary_user": true,
-   "overriding_player_appearance": true,
-   "trusted": "",
-   "profile_hash": ":. ..y."
+   "cape_on_classic": false,
+   "primary_user": false,
+   "overriding_player_appearance": false,
+   "trusted": "ac zz_aa",
+   "profile_hash": "xz.z"
   },
-  "skin_name": "cb",
-  "old_skin_name": "a 91_"
+  "skin_name": " y9",
+  "old_skin_name": "zx"
  },
  {
   "uuid": "e629f56e-9174-2dd2-7399-fa1eab8da6e3",
   "skin": {
    "skin_id": "0z09",
-   "play_fab_id": "",
-   "skin_resource_pack": "c1.aa_9x",
+   "skin_resource_pack": "",
    "skin_data": {
-    "width": 2122257246,
-    "height": -1644731447,
-    "data": "20"
+    "width": 1768175908,
+    "height": -1426288974,
+    "data": "b5070380f73d"
    },
    "animations": [
     {
      "skin_image": {
-      "width": -1453237554,
-      "height": -428009735,
-      "data": "6d05b8741397"
-     },
-     "animation_type": 3960,
-     "animation_frames": -2.25,
-     "expression_type": 19409
-    },
-    {
-     "skin_image": {
-      "width": -1235684392,
-      "height": 1038514851,
+      "width": -1644731447,
+      "height": -1479554552,
       "data": ""
      },
-     "animation_type": 669,
-     "animation_frames": 100.125,
-     "expression_type": 1095
+     "animation_type": 18519,
+     "animation_frames": 0,
+     "expression_type": 8007
     },
     {
      "skin_image": {
-      "width": -1456669093,
-      "height": 285258953,
-      "data": "15cc97"
+      "width": 1996913455,
+      "height": -317179820,
+      "data": ""
      },
-     "animation_type": 17630,
-     "animation_frames": 0.5,
-     "expression_type": 16138
+     "animation_type": 14385,
+     "animation_frames": -2.25,
+     "expression_type": 1553
+    },
+    {
+     "skin_image": {
+      "width": 400009363,
+      "height": -1296942086,
+      "data": "f836bd"
+     },
+     "animation_type": 1653,
+     "animation_frames": 0,
+     "expression_type": 13548
     }
    ],
    "cape_data": {
-    "width": -372789582,
-    "height": 1758682885,
-    "data": "64d548"
+    "width": -1912288135,
+    "height": -1456669093,
+    "data": "8415cc"
    },
-   "geometry_data": "c ca01.",
-   "geometry_data_version": "z.xc_9",
-   "animation_data": "0c1_b01c",
-   "cape_id": "0.9.0",
-   "full_skin_id": "x01 00.",
+   "geometry_data": "100z1",
+   "geometry_data_version": "z0x0",
+   "animation_data": " ",
+   "cape_id": "a",
+   "full_skin_id": "1..z.xc",
    "arm_size": "wide",
-   "skin_color": 1883652458,
-   "personal_pieces": [],
+   "skin_color": 1920727312,
+   "personal_pieces": [
+    {
+     "piece_id": "c1_b01c",
+     "piece_type": "back",
+     "pack_id": "dcfccc3d-e9dd-baf1-ba16-76c37810bb9e",
+     "is_default_piece": false,
+     "product_id": "x0."
+    },
+    {
+     "piece_id": "00",
+     "piece_type": "head",
+     "pack_id": "9851febd-8bc3-69c5-e7a3-ee713ed0b179",
+     "is_default_piece": true,
+     "product_id": "0 b"
+    },
+    {
+     "piece_id": "c_ _ba",
+     "piece_type": "legs",
+     "pack_id": "7fa4be9b-0156-34ce-df64-f3a2561b6e5d",
+     "is_default_piece": false,
+     "product_id": "::c"
+    }
+   ],
    "piece_tint_colors": [
     {
-     "piece_type": "az_z0",
+     "piece_type": ": :",
      "colors": [
-      -1184232511,
-      -25372833,
-      87050869,
-      -1693158457
+      -1590839340,
+      -981714281,
+      -513399544,
+      1617294444
      ]
     },
     {
-     "piece_type": "",
+     "piece_type": ".xzc_",
      "colors": [
-      1065722748,
-      1052255009,
-      408791467,
-      1666050634
+      -1247794530,
+      -1638020981,
+      1489263888,
+      1181454877
      ]
     }
    ],
-   "premium": false,
+   "premium": true,
    "persona": true,
    "cape_on_classic": true,
    "primary_user": false,
    "overriding_player_appearance": false,
-   "trusted": "00",
-   "profile_hash": " _ya9"
+   "trusted": ":009",
+   "profile_hash": "ac0.9:1 "
   },
-  "skin_name": ".1_..xz",
-  "old_skin_name": ".y1_:"
+  "skin_name": "",
+  "old_skin_name": "c10b c"
  },
  {
   "uuid": "05dad62d-b125-b4f0-8319-c97359e89cae",
   "skin": {
    "skin_id": "1ca.0c_",
-   "play_fab_id": " bac111",
-   "skin_resource_pack": ".x_09",
+   "skin_resource_pack": " bac111",
    "skin_data": {
-    "width": -1831715710,
-    "height": 786733397,
-    "data": "bf27f2f7f0"
+    "width": 506084697,
+    "height": 1102572013,
+    "data": "83"
    },
    "animations": [
+    {
+     "skin_image": {
+      "width": 1941414577,
+      "height": -1831715710,
+      "data": "c8bf27f2"
+     },
+     "animation_type": 19324,
+     "animation_frames": 0.5,
+     "expression_type": 7827
+    },
     {
      "skin_image": {
       "width": -1385135525,
@@ -180,37 +200,47 @@
      "animation_type": 8617,
      "animation_frames": 100.125,
      "expression_type": 10391
+    },
+    {
+     "skin_image": {
+      "width": -2118007263,
+      "height": 347049093,
+      "data": "d052"
+     },
+     "animation_type": 8007,
+     "animation_frames": 0.5,
+     "expression_type": 8613
     }
    ],
    "cape_data": {
-    "width": -2118007263,
-    "height": 347049093,
-    "data": "d052"
+    "width": -1396878643,
+    "height": 304674790,
+    "data": "edaf9a15ed61"
    },
-   "geometry_data": "1zc",
-   "geometry_data_version": "19: b",
-   "animation_data": "ya.abb0:",
-   "cape_id": ":cz:",
-   "full_skin_id": ".1__0b",
+   "geometry_data": "",
+   "geometry_data_version": "abb0:_",
+   "animation_data": "cz::.",
+   "cape_id": "__0b111",
+   "full_skin_id": "xa9 yz",
    "arm_size": "wide",
-   "skin_color": 1486844973,
+   "skin_color": 2037823246,
    "personal_pieces": [
     {
-     "piece_id": "xa9 yz",
-     "piece_type": "head",
-     "pack_id": "fe4b2d67-2808-3efa-2ac2-5aa8331f6110",
+     "piece_id": ".b",
+     "piece_type": "classic_skin",
+     "pack_id": "6728083e-fa2a-c25a-a833-1f611093997b",
      "is_default_piece": false,
-     "product_id": " "
+     "product_id": "z"
     },
     {
-     "piece_id": "z.:cz",
-     "piece_type": "unknown",
-     "pack_id": "930ae5b9-59c9-e60c-d654-562f07331a77",
+     "piece_id": "",
+     "piece_type": "face_accessory",
+     "pack_id": "30ae5b95-9c9e-60cd-6545-62f07331a77f",
      "is_default_piece": false,
-     "product_id": "9zb..cyy"
+     "product_id": "zb..cyy:"
     },
     {
-     "piece_id": "_:_cx",
+     "piece_id": ":_cx",
      "piece_type": "hood",
      "pack_id": "0431cbbd-76c3-80a7-ab7a-dc1e411dd313",
      "is_default_piece": false,
@@ -243,20 +273,19 @@
   "uuid": "e168b29d-b8b0-d087-8056-789d6b1ebf60",
   "skin": {
    "skin_id": "c1bz",
-   "play_fab_id": "",
-   "skin_resource_pack": "y",
+   "skin_resource_pack": "",
    "skin_data": {
-    "width": 898743945,
-    "height": 399411297,
-    "data": "7537049cbfd8"
+    "width": -1510255783,
+    "height": -703829780,
+    "data": "97f07537"
    },
    "animations": [],
    "cape_data": {
-    "width": -1600952629,
-    "height": -1788853338,
-    "data": "05a6127850"
+    "width": 472787088,
+    "height": 1060884092,
+    "data": "382015c305"
    },
-   "geometry_data": "x",
+   "geometry_data": "a_ybx",
    "geometry_data_version": "a9",
    "animation_data": "_c",
    "cape_id": ":...z",

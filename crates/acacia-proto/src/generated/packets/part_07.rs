@@ -6,6 +6,268 @@ use crate::types;
 use bytes::{Bytes, BytesMut};
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct CompressedBiomeDefinitions {
+    pub raw_payload: Bytes,
+}
+impl CompressedBiomeDefinitions {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_raw_payload = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_bytes(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("CompressedBiomeDefinitions.raw_payload"))?;
+        Ok(Self {
+            raw_payload: f_raw_payload,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint(w, self.raw_payload.len() as u32);
+        write_slice(w, &self.raw_payload[..]);
+    }
+}
+impl crate::Packet for CompressedBiomeDefinitions {
+    const ID: u32 = 301;
+    const NAME: &'static str = "compressed_biome_definitions";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrimData {
+    pub patterns: Vec<TrimDataPatternsItem>,
+    pub materials: Vec<TrimDataMaterialsItem>,
+}
+impl TrimData {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_patterns = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                let mut v = Vec::with_capacity(cap(n, r));
+                for _ in 0..n {
+                    v.push({
+                        let f1_item_name = {
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        };
+                        let f1_pattern = {
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        };
+                        TrimDataPatternsItem {
+                            item_name: f1_item_name,
+                            pattern: f1_pattern,
+                        }
+                    });
+                }
+                v
+            })
+        })()
+        .map_err(|e| e.at("TrimData.patterns"))?;
+        let f_materials = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                let mut v = Vec::with_capacity(cap(n, r));
+                for _ in 0..n {
+                    v.push({
+                        let f1_material = {
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        };
+                        let f1_color = {
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        };
+                        let f1_item_name = {
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        };
+                        TrimDataMaterialsItem {
+                            material: f1_material,
+                            color: f1_color,
+                            item_name: f1_item_name,
+                        }
+                    });
+                }
+                v
+            })
+        })()
+        .map_err(|e| e.at("TrimData.materials"))?;
+        Ok(Self {
+            patterns: f_patterns,
+            materials: f_materials,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint(w, self.patterns.len() as u32);
+        for x0 in self.patterns.iter() {
+            {
+                let x1 = x0;
+                {
+                    let b = x1.item_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.pattern.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+        }
+        write_varint(w, self.materials.len() as u32);
+        for x0 in self.materials.iter() {
+            {
+                let x1 = x0;
+                {
+                    let b = x1.material.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.color.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+                {
+                    let b = x1.item_name.as_bytes();
+                    write_varint(w, b.len() as u32);
+                    write_slice(w, b);
+                }
+            }
+        }
+    }
+}
+impl crate::Packet for TrimData {
+    const ID: u32 = 302;
+    const NAME: &'static str = "trim_data";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrimDataPatternsItem {
+    pub item_name: String,
+    pub pattern: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrimDataMaterialsItem {
+    pub material: String,
+    pub color: String,
+    pub item_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct OpenSign {
+    pub position: types::BlockCoordinates,
+    pub is_front: bool,
+}
+impl OpenSign {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_position = (|| -> Result<_> { Ok(types::BlockCoordinates::read(r)?) })()
+            .map_err(|e| e.at("OpenSign.position"))?;
+        let f_is_front =
+            (|| -> Result<_> { Ok(read_bool(r)?) })().map_err(|e| e.at("OpenSign.is_front"))?;
+        Ok(Self {
+            position: f_position,
+            is_front: f_is_front,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        self.position.write(w);
+        write_bool(w, self.is_front);
+    }
+}
+impl crate::Packet for OpenSign {
+    const ID: u32 = 303;
+    const NAME: &'static str = "open_sign";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AgentAnimation {
+    pub animation: AgentAnimationAnimation,
+    pub entity_runtime_id: u64,
+}
+impl AgentAnimation {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_animation = (|| -> Result<_> { Ok(AgentAnimationAnimation::read(r)?) })()
+            .map_err(|e| e.at("AgentAnimation.animation"))?;
+        let f_entity_runtime_id = (|| -> Result<_> { Ok(read_varint64(r)?) })()
+            .map_err(|e| e.at("AgentAnimation.entity_runtime_id"))?;
+        Ok(Self {
+            animation: f_animation,
+            entity_runtime_id: f_entity_runtime_id,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        self.animation.write(w);
+        write_varint64(w, self.entity_runtime_id);
+    }
+}
+impl crate::Packet for AgentAnimation {
+    const ID: u32 = 304;
+    const NAME: &'static str = "agent_animation";
+    fn encode(&self, w: &mut BytesMut) {
+        self.write(w)
+    }
+    fn decode(r: &mut &[u8]) -> Result<Self> {
+        Self::read(r)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AgentAnimationAnimation {
+    ArmSwing,
+    Shrug,
+    Unknown(i64),
+}
+impl AgentAnimationAnimation {
+    pub fn from_raw(v: i64) -> Self {
+        match v {
+            0 => Self::ArmSwing,
+            1 => Self::Shrug,
+            v => Self::Unknown(v),
+        }
+    }
+    pub fn to_raw(self) -> i64 {
+        match self {
+            Self::ArmSwing => 0,
+            Self::Shrug => 1,
+            Self::Unknown(v) => v,
+        }
+    }
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let v = Self::from_raw(read_u8(r)? as i64);
+        if let Self::Unknown(value) = v {
+            crate::strict::note(crate::strict::Leniency::UnknownEnum {
+                ty: "AgentAnimationAnimation",
+                value,
+            });
+        }
+        Ok(v)
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_u8(w, self.to_raw() as u8)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct RefreshEntitlements {}
 impl RefreshEntitlements {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -561,7 +823,7 @@ pub struct ServerboundDiagnostics {
     pub memory_category_values: Vec<types::MemoryCategoryCounter>,
     pub entity_diagnostics: Vec<types::EntityDiagnosticTimingInfo>,
     pub system_diagnostics: Vec<types::SystemDiagnosticTimingInfo>,
-    pub system_categories: Vec<types::SystemCategory>,
+    pub system_categories: Option<Vec<types::SystemCategory>>,
     pub whisker_scopes: Vec<types::WhiskerScopeDataSummary>,
 }
 impl ServerboundDiagnostics {
@@ -618,13 +880,17 @@ impl ServerboundDiagnostics {
         })()
         .map_err(|e| e.at("ServerboundDiagnostics.system_diagnostics"))?;
         let f_system_categories = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                let mut v = Vec::with_capacity(cap(n, r));
-                for _ in 0..n {
-                    v.push(types::SystemCategory::read(r)?);
-                }
-                v
+            Ok(if read_bool(r)? {
+                Some({
+                    let n = to_len(read_varint(r)?)?;
+                    let mut v = Vec::with_capacity(cap(n, r));
+                    for _ in 0..n {
+                        v.push(types::SystemCategory::read(r)?);
+                    }
+                    v
+                })
+            } else {
+                None
             })
         })()
         .map_err(|e| e.at("ServerboundDiagnostics.system_categories"))?;
@@ -678,9 +944,15 @@ impl ServerboundDiagnostics {
         for x0 in self.system_diagnostics.iter() {
             x0.write(w);
         }
-        write_varint(w, self.system_categories.len() as u32);
-        for x0 in self.system_categories.iter() {
-            x0.write(w);
+        match &self.system_categories {
+            Some(x0) => {
+                write_bool(w, true);
+                write_varint(w, x0.len() as u32);
+                for x1 in x0.iter() {
+                    x1.write(w);
+                }
+            }
+            None => write_bool(w, false),
         }
         write_varint(w, self.whisker_scopes.len() as u32);
         for x0 in self.whisker_scopes.iter() {
@@ -2407,163 +2679,4 @@ impl ServerScriptDebugDrawerShapesItemShapeType {
     pub fn write(&self, w: &mut BytesMut) {
         write_u8(w, self.to_raw() as u8)
     }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ServerboundPackSettingChange {
-    pub pack_id: crate::manual::Uuid,
-    pub pack_setting: ServerboundPackSettingChangePackSetting,
-}
-impl ServerboundPackSettingChange {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_pack_id = (|| -> Result<_> { Ok(read_uuid(r)?) })()
-            .map_err(|e| e.at("ServerboundPackSettingChange.pack_id"))?;
-        let f_pack_setting = (|| -> Result<_> {
-            Ok({
-                let f1_name = {
-                    let n = to_len(read_varint(r)?)?;
-                    read_utf8(r, n)?
-                };
-                let f1_type = ServerboundPackSettingChangePackSettingType::read(r)?;
-                let f1_value = if f1_type == ServerboundPackSettingChangePackSettingType::Float {
-                    ServerboundPackSettingChangePackSettingValue::Float(read_lf32(r)?)
-                } else if f1_type == ServerboundPackSettingChangePackSettingType::Bool {
-                    ServerboundPackSettingChangePackSettingValue::Bool(read_bool(r)?)
-                } else if f1_type == ServerboundPackSettingChangePackSettingType::String {
-                    ServerboundPackSettingChangePackSettingValue::String({
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    })
-                } else if f1_type == ServerboundPackSettingChangePackSettingType::StringList {
-                    ServerboundPackSettingChangePackSettingValue::StringList({
-                        let n = to_len(read_varint(r)?)?;
-                        let mut v = Vec::with_capacity(cap(n, r));
-                        for _ in 0..n {
-                            v.push({
-                                let n = to_len(read_varint(r)?)?;
-                                read_utf8(r, n)?
-                            });
-                        }
-                        v
-                    })
-                } else {
-                    ServerboundPackSettingChangePackSettingValue::Default
-                };
-                ServerboundPackSettingChangePackSetting {
-                    name: f1_name,
-                    r#type: f1_type,
-                    value: f1_value,
-                }
-            })
-        })()
-        .map_err(|e| e.at("ServerboundPackSettingChange.pack_setting"))?;
-        Ok(Self {
-            pack_id: f_pack_id,
-            pack_setting: f_pack_setting,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_uuid(w, &self.pack_id);
-        {
-            let x0 = &self.pack_setting;
-            {
-                let b = x0.name.as_bytes();
-                write_varint(w, b.len() as u32);
-                write_slice(w, b);
-            }
-            x0.r#type.write(w);
-            match &x0.value {
-                ServerboundPackSettingChangePackSettingValue::Float(x1) => {
-                    write_lf32(w, *x1);
-                }
-                ServerboundPackSettingChangePackSettingValue::Bool(x1) => {
-                    write_bool(w, *x1);
-                }
-                ServerboundPackSettingChangePackSettingValue::String(x1) => {
-                    let b = x1.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                ServerboundPackSettingChangePackSettingValue::StringList(x1) => {
-                    write_varint(w, x1.len() as u32);
-                    for x2 in x1.iter() {
-                        {
-                            let b = x2.as_bytes();
-                            write_varint(w, b.len() as u32);
-                            write_slice(w, b);
-                        }
-                    }
-                }
-                ServerboundPackSettingChangePackSettingValue::Default => {}
-            }
-        }
-    }
-}
-impl crate::Packet for ServerboundPackSettingChange {
-    const ID: u32 = 329;
-    const NAME: &'static str = "serverbound_pack_setting_change";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ServerboundPackSettingChangePackSetting {
-    pub name: String,
-    pub r#type: ServerboundPackSettingChangePackSettingType,
-    pub value: ServerboundPackSettingChangePackSettingValue,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ServerboundPackSettingChangePackSettingType {
-    Float,
-    Bool,
-    String,
-    StringList,
-    Unknown(i64),
-}
-impl ServerboundPackSettingChangePackSettingType {
-    pub fn from_raw(v: i64) -> Self {
-        match v {
-            0 => Self::Float,
-            1 => Self::Bool,
-            2 => Self::String,
-            3 => Self::StringList,
-            v => Self::Unknown(v),
-        }
-    }
-    pub fn to_raw(self) -> i64 {
-        match self {
-            Self::Float => 0,
-            Self::Bool => 1,
-            Self::String => 2,
-            Self::StringList => 3,
-            Self::Unknown(v) => v,
-        }
-    }
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_varint(r)? as i64);
-        if let Self::Unknown(value) = v {
-            crate::strict::note(crate::strict::Leniency::UnknownEnum {
-                ty: "ServerboundPackSettingChangePackSettingType",
-                value,
-            });
-        }
-        Ok(v)
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint(w, self.to_raw() as u32)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum ServerboundPackSettingChangePackSettingValue {
-    Float(f32),
-    Bool(bool),
-    String(String),
-    StringList(Vec<String>),
-    Default,
 }

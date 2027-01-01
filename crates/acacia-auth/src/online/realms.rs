@@ -17,7 +17,7 @@ use crate::{Error, Result};
 const BASE: &str = "https://bedrock.frontendlegacy.realms.minecraft-services.net";
 pub const REALMS_RELYING_PARTY: &str = "https://pocket.realms.minecraft.net/";
 /// Keep equal to acacia-proto's protocol for `GAME_VERSION`.
-const NETWORK_PROTOCOL: &str = "2193";
+const NETWORK_PROTOCOL: &str = "2259";
 /// TODO: per-build id seen from Windows 1.26.52; capture the Android build's value.
 const CLIENT_REF: &str = "54116bb5ee0b7aee0b5591efbcc8bc3cf64f168a";
 /// TODO: vanilla Windows sends `Windows`; bots log in as Android, capture what Android sends.

@@ -9,7 +9,8 @@
   "volume": 0,
   "pitch": 0.5,
   "loop_count": 18442,
-  "bypass_listener_range_check": true
+  "bypass_listener_range_check": true,
+  "start_delay_seconds": 0.5
  },
  {
   "name": ":y yb1",
@@ -26,7 +27,11 @@
    81,
    3045920289
   ],
-  "playback_position_seconds": 0
+  "playback_position_seconds": 0,
+  "start_delay_seconds": 0.5,
+  "attach_options": {
+   "entity_runtime_id": "771703430"
+  }
  },
  {
   "name": "_c",
@@ -43,7 +48,8 @@
    120,
    1345288277
   ],
-  "playback_position_seconds": 0
+  "playback_position_seconds": 0,
+  "start_delay_seconds": 0
  },
  {
   "name": "9aa1cz9",
@@ -56,6 +62,9 @@
   "pitch": -2.25,
   "loop_count": 7876,
   "bypass_listener_range_check": false,
-  "playback_position_seconds": -2.25
+  "playback_position_seconds": -2.25,
+  "attach_options": {
+   "entity_runtime_id": "248498110"
+  }
  }
 ]

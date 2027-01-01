@@ -1611,7 +1611,7 @@ impl EaseType {
         }
     }
     pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_u8(r)? as i64);
+        let v = Self::from_raw(read_varint(r)? as i64);
         if let Self::Unknown(value) = v {
             crate::strict::note(crate::strict::Leniency::UnknownEnum {
                 ty: "EaseType",
@@ -1621,7 +1621,7 @@ impl EaseType {
         Ok(v)
     }
     pub fn write(&self, w: &mut BytesMut) {
-        write_u8(w, self.to_raw() as u8)
+        write_varint(w, self.to_raw() as u32)
     }
 }
 
@@ -1884,25 +1884,14 @@ impl DataStorePropertyValue {
         let f_type = (|| -> Result<_> { Ok(DataStorePropertyValueType::read(r)?) })()
             .map_err(|e| e.at("DataStorePropertyValue.type"))?;
         let f_value = (|| -> Result<_> {
-            Ok(if f_type == DataStorePropertyValueType::None {
-                DataStorePropertyValueValue::None
+            Ok(if f_type == DataStorePropertyValueType::Double {
+                DataStorePropertyValueValue::Double(read_lf64(r)?)
             } else if f_type == DataStorePropertyValueType::Bool {
                 DataStorePropertyValueValue::Bool(read_bool(r)?)
-            } else if f_type == DataStorePropertyValueType::Int64 {
-                DataStorePropertyValueValue::Int64(read_li64(r)?)
             } else if f_type == DataStorePropertyValueType::String {
                 DataStorePropertyValueValue::String({
                     let n = to_len(read_varint(r)?)?;
                     read_utf8(r, n)?
-                })
-            } else if f_type == DataStorePropertyValueType::Map {
-                DataStorePropertyValueValue::Map({
-                    let n = to_len(read_varint(r)?)?;
-                    let mut v = Vec::with_capacity(cap(n, r));
-                    for _ in 0..n {
-                        v.push(DataStoreMapEntry::read(r)?);
-                    }
-                    v
                 })
             } else {
                 DataStorePropertyValueValue::Default
@@ -1917,23 +1906,16 @@ impl DataStorePropertyValue {
     pub fn write(&self, w: &mut BytesMut) {
         self.r#type.write(w);
         match &self.value {
-            DataStorePropertyValueValue::None => {}
+            DataStorePropertyValueValue::Double(x0) => {
+                write_lf64(w, *x0);
+            }
             DataStorePropertyValueValue::Bool(x0) => {
                 write_bool(w, *x0);
-            }
-            DataStorePropertyValueValue::Int64(x0) => {
-                write_li64(w, *x0);
             }
             DataStorePropertyValueValue::String(x0) => {
                 let b = x0.as_bytes();
                 write_varint(w, b.len() as u32);
                 write_slice(w, b);
-            }
-            DataStorePropertyValueValue::Map(x0) => {
-                write_varint(w, x0.len() as u32);
-                for x1 in x0.iter() {
-                    x1.write(w);
-                }
             }
             DataStorePropertyValueValue::Default => {}
         }
@@ -1942,36 +1924,30 @@ impl DataStorePropertyValue {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DataStorePropertyValueType {
-    None,
+    Double,
     Bool,
-    Int64,
     String,
-    Map,
     Unknown(i64),
 }
 impl DataStorePropertyValueType {
     pub fn from_raw(v: i64) -> Self {
         match v {
-            0 => Self::None,
+            0 => Self::Double,
             1 => Self::Bool,
-            2 => Self::Int64,
-            4 => Self::String,
-            6 => Self::Map,
+            2 => Self::String,
             v => Self::Unknown(v),
         }
     }
     pub fn to_raw(self) -> i64 {
         match self {
-            Self::None => 0,
+            Self::Double => 0,
             Self::Bool => 1,
-            Self::Int64 => 2,
-            Self::String => 4,
-            Self::Map => 6,
+            Self::String => 2,
             Self::Unknown(v) => v,
         }
     }
     pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_li32(r)? as i64);
+        let v = Self::from_raw(read_varint(r)? as i64);
         if let Self::Unknown(value) = v {
             crate::strict::note(crate::strict::Leniency::UnknownEnum {
                 ty: "DataStorePropertyValueType",
@@ -1981,129 +1957,56 @@ impl DataStorePropertyValueType {
         Ok(v)
     }
     pub fn write(&self, w: &mut BytesMut) {
-        write_li32(w, self.to_raw() as i32)
+        write_varint(w, self.to_raw() as u32)
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum DataStorePropertyValueValue {
-    None,
+    Double(f64),
     Bool(bool),
-    Int64(i64),
     String(String),
-    Map(Vec<DataStoreMapEntry>),
     Default,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct DataStoreMapEntry {
-    pub key: String,
-    pub value: DataStorePropertyValue,
-}
-impl DataStoreMapEntry {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_key = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("DataStoreMapEntry.key"))?;
-        let f_value = (|| -> Result<_> { Ok(DataStorePropertyValue::read(r)?) })()
-            .map_err(|e| e.at("DataStoreMapEntry.value"))?;
-        Ok(Self {
-            key: f_key,
-            value: f_value,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        {
-            let b = self.key.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        self.value.write(w);
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DataStoreChangeEntry {
     pub change_type: DataStoreChangeEntryChangeType,
+    pub name: String,
     pub content: DataStoreChangeEntryContent,
 }
 impl DataStoreChangeEntry {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
         let f_change_type = (|| -> Result<_> { Ok(DataStoreChangeEntryChangeType::read(r)?) })()
             .map_err(|e| e.at("DataStoreChangeEntry.change_type"))?;
+        let f_name = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("DataStoreChangeEntry.name"))?;
         let f_content = (|| -> Result<_> {
             Ok(if f_change_type == DataStoreChangeEntryChangeType::Update {
                 DataStoreChangeEntryContent::Update({
-                    let f1_name = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_property = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_path = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_data_type = DataStoreChangeEntryContentUpdateDataType::read(r)?;
-                    let f1_data = if f1_data_type
-                        == DataStoreChangeEntryContentUpdateDataType::Double
-                    {
-                        DataStoreChangeEntryContentUpdateData::Double(read_lf64(r)?)
-                    } else if f1_data_type == DataStoreChangeEntryContentUpdateDataType::Bool {
-                        DataStoreChangeEntryContentUpdateData::Bool(read_bool(r)?)
-                    } else if f1_data_type == DataStoreChangeEntryContentUpdateDataType::String {
-                        DataStoreChangeEntryContentUpdateData::String({
-                            let n = to_len(read_varint(r)?)?;
-                            read_utf8(r, n)?
-                        })
-                    } else {
-                        DataStoreChangeEntryContentUpdateData::Default
-                    };
+                    let f1_data = DataStorePropertyValue::read(r)?;
                     let f1_update_count = read_lu32(r)?;
-                    let f1_path_update_count = read_lu32(r)?;
                     DataStoreChangeEntryContentUpdate {
-                        name: f1_name,
-                        property: f1_property,
-                        path: f1_path,
-                        data_type: f1_data_type,
                         data: f1_data,
                         update_count: f1_update_count,
-                        path_update_count: f1_path_update_count,
                     }
                 })
             } else if f_change_type == DataStoreChangeEntryChangeType::Change {
                 DataStoreChangeEntryContent::Change({
-                    let f1_name = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_property = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
                     let f1_update_count = read_lu32(r)?;
                     let f1_new_value = DataStorePropertyValue::read(r)?;
                     DataStoreChangeEntryContentChange {
-                        name: f1_name,
-                        property: f1_property,
                         update_count: f1_update_count,
                         new_value: f1_new_value,
                     }
                 })
             } else if f_change_type == DataStoreChangeEntryChangeType::Removal {
-                DataStoreChangeEntryContent::Removal({
-                    let f1_name = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    DataStoreChangeEntryContentRemoval { name: f1_name }
-                })
+                DataStoreChangeEntryContent::Removal
             } else {
                 DataStoreChangeEntryContent::Default
             })
@@ -2111,70 +2014,29 @@ impl DataStoreChangeEntry {
         .map_err(|e| e.at("DataStoreChangeEntry.content"))?;
         Ok(Self {
             change_type: f_change_type,
+            name: f_name,
             content: f_content,
         })
     }
     pub fn write(&self, w: &mut BytesMut) {
         self.change_type.write(w);
+        {
+            let b = self.name.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
         match &self.content {
             DataStoreChangeEntryContent::Update(x0) => {
                 let x1 = x0;
-                {
-                    let b = x1.name.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.property.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.path.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                x1.data_type.write(w);
-                match &x1.data {
-                    DataStoreChangeEntryContentUpdateData::Double(x2) => {
-                        write_lf64(w, *x2);
-                    }
-                    DataStoreChangeEntryContentUpdateData::Bool(x2) => {
-                        write_bool(w, *x2);
-                    }
-                    DataStoreChangeEntryContentUpdateData::String(x2) => {
-                        let b = x2.as_bytes();
-                        write_varint(w, b.len() as u32);
-                        write_slice(w, b);
-                    }
-                    DataStoreChangeEntryContentUpdateData::Default => {}
-                }
+                x1.data.write(w);
                 write_lu32(w, x1.update_count);
-                write_lu32(w, x1.path_update_count);
             }
             DataStoreChangeEntryContent::Change(x0) => {
                 let x1 = x0;
-                {
-                    let b = x1.name.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.property.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
                 write_lu32(w, x1.update_count);
                 x1.new_value.write(w);
             }
-            DataStoreChangeEntryContent::Removal(x0) => {
-                let x1 = x0;
-                {
-                    let b = x1.name.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-            }
+            DataStoreChangeEntryContent::Removal => {}
             DataStoreChangeEntryContent::Default => {}
         }
     }
@@ -2205,7 +2067,7 @@ impl DataStoreChangeEntryChangeType {
         }
     }
     pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_lu32(r)? as i64);
+        let v = Self::from_raw(read_varint(r)? as i64);
         if let Self::Unknown(value) = v {
             crate::strict::note(crate::strict::Leniency::UnknownEnum {
                 ty: "DataStoreChangeEntryChangeType",
@@ -2215,7 +2077,7 @@ impl DataStoreChangeEntryChangeType {
         Ok(v)
     }
     pub fn write(&self, w: &mut BytesMut) {
-        write_lu32(w, self.to_raw() as u32)
+        write_varint(w, self.to_raw() as u32)
     }
 }
 
@@ -2223,79 +2085,20 @@ impl DataStoreChangeEntryChangeType {
 pub enum DataStoreChangeEntryContent {
     Update(DataStoreChangeEntryContentUpdate),
     Change(DataStoreChangeEntryContentChange),
-    Removal(DataStoreChangeEntryContentRemoval),
+    Removal,
     Default,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DataStoreChangeEntryContentUpdate {
-    pub name: String,
-    pub property: String,
-    pub path: String,
-    pub data_type: DataStoreChangeEntryContentUpdateDataType,
-    pub data: DataStoreChangeEntryContentUpdateData,
+    pub data: DataStorePropertyValue,
     pub update_count: u32,
-    pub path_update_count: u32,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum DataStoreChangeEntryContentUpdateDataType {
-    Double,
-    Bool,
-    String,
-    Unknown(i64),
-}
-impl DataStoreChangeEntryContentUpdateDataType {
-    pub fn from_raw(v: i64) -> Self {
-        match v {
-            0 => Self::Double,
-            1 => Self::Bool,
-            2 => Self::String,
-            v => Self::Unknown(v),
-        }
-    }
-    pub fn to_raw(self) -> i64 {
-        match self {
-            Self::Double => 0,
-            Self::Bool => 1,
-            Self::String => 2,
-            Self::Unknown(v) => v,
-        }
-    }
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_lu32(r)? as i64);
-        if let Self::Unknown(value) = v {
-            crate::strict::note(crate::strict::Leniency::UnknownEnum {
-                ty: "DataStoreChangeEntryContentUpdateDataType",
-                value,
-            });
-        }
-        Ok(v)
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_lu32(w, self.to_raw() as u32)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum DataStoreChangeEntryContentUpdateData {
-    Double(f64),
-    Bool(bool),
-    String(String),
-    Default,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DataStoreChangeEntryContentChange {
-    pub name: String,
-    pub property: String,
     pub update_count: u32,
     pub new_value: DataStorePropertyValue,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct DataStoreChangeEntryContentRemoval {
-    pub name: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2457,6 +2260,155 @@ impl Waypoint {
             Some(x0) => {
                 write_bool(w, true);
                 write_zigzag64(w, *x0);
+            }
+            None => write_bool(w, false),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LocatorBarWaypoint {
+    pub group_handle: crate::manual::Uuid,
+    pub waypoint: Waypoint,
+    pub action: LocatorBarWaypointAction,
+}
+impl LocatorBarWaypoint {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_group_handle = (|| -> Result<_> { Ok(read_uuid(r)?) })()
+            .map_err(|e| e.at("LocatorBarWaypoint.group_handle"))?;
+        let f_waypoint = (|| -> Result<_> { Ok(Waypoint::read(r)?) })()
+            .map_err(|e| e.at("LocatorBarWaypoint.waypoint"))?;
+        let f_action = (|| -> Result<_> { Ok(LocatorBarWaypointAction::read(r)?) })()
+            .map_err(|e| e.at("LocatorBarWaypoint.action"))?;
+        Ok(Self {
+            group_handle: f_group_handle,
+            waypoint: f_waypoint,
+            action: f_action,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_uuid(w, &self.group_handle);
+        self.waypoint.write(w);
+        self.action.write(w);
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LocatorBarWaypointAction {
+    None,
+    Add,
+    Remove,
+    Update,
+    Unknown(i64),
+}
+impl LocatorBarWaypointAction {
+    pub fn from_raw(v: i64) -> Self {
+        match v {
+            0 => Self::None,
+            1 => Self::Add,
+            2 => Self::Remove,
+            3 => Self::Update,
+            v => Self::Unknown(v),
+        }
+    }
+    pub fn to_raw(self) -> i64 {
+        match self {
+            Self::None => 0,
+            Self::Add => 1,
+            Self::Remove => 2,
+            Self::Update => 3,
+            Self::Unknown(v) => v,
+        }
+    }
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let v = Self::from_raw(read_u8(r)? as i64);
+        if let Self::Unknown(value) = v {
+            crate::strict::note(crate::strict::Leniency::UnknownEnum {
+                ty: "LocatorBarWaypointAction",
+                value,
+            });
+        }
+        Ok(v)
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_u8(w, self.to_raw() as u8)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SyncWorldClockStateData {
+    pub clock_id: u64,
+    pub time: i32,
+    pub paused: bool,
+}
+impl SyncWorldClockStateData {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_clock_id = (|| -> Result<_> { Ok(read_varint64(r)?) })()
+            .map_err(|e| e.at("SyncWorldClockStateData.clock_id"))?;
+        let f_time = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
+            .map_err(|e| e.at("SyncWorldClockStateData.time"))?;
+        let f_paused = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("SyncWorldClockStateData.paused"))?;
+        Ok(Self {
+            clock_id: f_clock_id,
+            time: f_time,
+            paused: f_paused,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint64(w, self.clock_id);
+        write_zigzag32(w, self.time);
+        write_bool(w, self.paused);
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeMarkerData {
+    pub id: u64,
+    pub name: String,
+    pub time: i32,
+    pub period: Option<i32>,
+}
+impl TimeMarkerData {
+    pub fn read(r: &mut &[u8]) -> Result<Self> {
+        let f_id =
+            (|| -> Result<_> { Ok(read_varint64(r)?) })().map_err(|e| e.at("TimeMarkerData.id"))?;
+        let f_name = (|| -> Result<_> {
+            Ok({
+                let n = to_len(read_varint(r)?)?;
+                read_utf8(r, n)?
+            })
+        })()
+        .map_err(|e| e.at("TimeMarkerData.name"))?;
+        let f_time = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
+            .map_err(|e| e.at("TimeMarkerData.time"))?;
+        let f_period = (|| -> Result<_> {
+            Ok(if read_bool(r)? {
+                Some(read_li32(r)?)
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("TimeMarkerData.period"))?;
+        Ok(Self {
+            id: f_id,
+            name: f_name,
+            time: f_time,
+            period: f_period,
+        })
+    }
+    pub fn write(&self, w: &mut BytesMut) {
+        write_varint64(w, self.id);
+        {
+            let b = self.name.as_bytes();
+            write_varint(w, b.len() as u32);
+            write_slice(w, b);
+        }
+        write_zigzag32(w, self.time);
+        match &self.period {
+            Some(x0) => {
+                write_bool(w, true);
+                write_li32(w, *x0);
             }
             None => write_bool(w, false),
         }

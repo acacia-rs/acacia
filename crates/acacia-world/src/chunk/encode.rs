@@ -47,6 +47,7 @@ impl LevelChunkData {
             cache_enabled: !self.blobs.is_empty(),
             blobs: self.blobs.iter().map(|b| b.hash).collect(),
             payload: self.payload.clone(),
+            client_biome_update: false,
         }
     }
 }

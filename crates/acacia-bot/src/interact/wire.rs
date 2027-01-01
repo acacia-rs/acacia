@@ -2,14 +2,15 @@
 
 use acacia_client::proto::manual::shield_item_id;
 use acacia_client::proto::packets::{
-    Animate, AnimateActionId, Interact, InteractActionId, InventoryTransaction, MobEquipment, PlayerAction, PlayerAuthInputBlockActionItem,
+    Animate, AnimateActionId, AnimateHand, Interact, InteractActionId, InventoryTransaction, MobEquipment, PlayerAction, PlayerAuthInputBlockActionItem,
 };
 use acacia_client::proto::types::{
     Action, BlockCoordinates, ItemExtraDataWithBlockingTick, ItemExtraDataWithBlockingTickHasNbt,
     ItemExtraDataWithBlockingTickNbt, ItemExtraDataWithoutBlockingTick, ItemExtraDataWithoutBlockingTickHasNbt,
     ItemExtraDataWithoutBlockingTickNbt, ItemV4, ItemV4Extra, Transaction, TransactionLegacy, TransactionTransactionData,
     TransactionTransactionDataItemRelease, TransactionTransactionDataItemReleaseActionType,
-    TransactionTransactionDataItemUseOnEntity, TransactionTransactionDataItemUseOnEntityActionType,
+    TransactionTransactionDataItemReleaseHand, TransactionTransactionDataItemUseOnEntity,
+    TransactionTransactionDataItemUseOnEntityActionType, TransactionTransactionDataItemUseOnEntityHand,
     TransactionTransactionType, TransactionUseItem, TransactionUseItemActionType, TransactionUseItemClientCooldownState,
     TransactionUseItemClientPrediction, TransactionUseItemHand, TransactionUseItemTriggerType, Vec3f, Vec3i, WindowID,
 };
@@ -101,6 +102,7 @@ pub(crate) fn swing(runtime_id: u64, source: Option<SwingSource>) -> Animate {
         data: 0.0,
         has_swing_source: source.is_some(),
         swing_source: source.map(|s| s.name().to_owned()),
+        hand: AnimateHand::MainHand,
     }
 }
 
@@ -139,6 +141,11 @@ impl Hand {
     /// The offhand stack as the held item, the selected hotbar slot unchanged (see `Bot::use_item_in`).
     pub fn offhand(slot: u8, item: ItemV4, eye: Vec3) -> Self {
         Self { slot, item, eye, hand: TransactionUseItemHand::OffHand }
+    }
+
+    /// The schema inlines a separate main/off-hand enum per transaction type; this maps onto any of them.
+    fn pick<T>(&self, main: T, off: T) -> T {
+        if self.hand == TransactionUseItemHand::OffHand { off } else { main }
     }
 }
 
@@ -224,6 +231,10 @@ pub(crate) fn use_on_entity(hand: Hand, runtime_id: u64, attack: bool, click: Ve
             entity_runtime_id: runtime_id,
             action_type,
             hotbar_slot: i32::from(hand.slot),
+            hand: hand.pick(
+                TransactionTransactionDataItemUseOnEntityHand::MainHand,
+                TransactionTransactionDataItemUseOnEntityHand::OffHand,
+            ),
             held_item: hand.item,
             player_pos: vec3f(hand.eye),
             click_pos: vec3f(click),
@@ -238,6 +249,7 @@ pub(crate) fn release(hand: Hand) -> InventoryTransaction {
         TransactionTransactionData::ItemRelease(TransactionTransactionDataItemRelease {
             action_type: TransactionTransactionDataItemReleaseActionType::Release,
             hotbar_slot: i32::from(hand.slot),
+            hand: hand.pick(TransactionTransactionDataItemReleaseHand::MainHand, TransactionTransactionDataItemReleaseHand::OffHand),
             held_item: hand.item,
             head_pos: vec3f(hand.eye),
         }),

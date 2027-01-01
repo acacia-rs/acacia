@@ -998,6 +998,7 @@ pub struct CommandBlockUpdate {
     pub should_track_output: bool,
     pub tick_delay: i32,
     pub execute_on_first_tick: bool,
+    pub last_output_is_raw_message: bool,
 }
 impl CommandBlockUpdate {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -1063,6 +1064,8 @@ impl CommandBlockUpdate {
             .map_err(|e| e.at("CommandBlockUpdate.tick_delay"))?;
         let f_execute_on_first_tick = (|| -> Result<_> { Ok(read_bool(r)?) })()
             .map_err(|e| e.at("CommandBlockUpdate.execute_on_first_tick"))?;
+        let f_last_output_is_raw_message = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("CommandBlockUpdate.last_output_is_raw_message"))?;
         Ok(Self {
             is_block: f_is_block,
             content: f_content,
@@ -1073,6 +1076,7 @@ impl CommandBlockUpdate {
             should_track_output: f_should_track_output,
             tick_delay: f_tick_delay,
             execute_on_first_tick: f_execute_on_first_tick,
+            last_output_is_raw_message: f_last_output_is_raw_message,
         })
     }
     pub fn write(&self, w: &mut BytesMut) {
@@ -1114,6 +1118,7 @@ impl CommandBlockUpdate {
         write_bool(w, self.should_track_output);
         write_li32(w, self.tick_delay);
         write_bool(w, self.execute_on_first_tick);
+        write_bool(w, self.last_output_is_raw_message);
     }
 }
 impl crate::Packet for CommandBlockUpdate {
@@ -1230,10 +1235,19 @@ impl CommandOutput {
                             }
                             v
                         };
+                        let f1_raw_message = if read_bool(r)? {
+                            Some({
+                                let n = to_len(read_varint(r)?)?;
+                                read_utf8(r, n)?
+                            })
+                        } else {
+                            None
+                        };
                         CommandOutputOutputItem {
                             message_id: f1_message_id,
                             success: f1_success,
                             parameters: f1_parameters,
+                            raw_message: f1_raw_message,
                         }
                     });
                 }
@@ -1289,6 +1303,17 @@ impl CommandOutput {
                         write_slice(w, b);
                     }
                 }
+                match &x1.raw_message {
+                    Some(x2) => {
+                        write_bool(w, true);
+                        {
+                            let b = x2.as_bytes();
+                            write_varint(w, b.len() as u32);
+                            write_slice(w, b);
+                        }
+                    }
+                    None => write_bool(w, false),
+                }
             }
         }
         write_bool(w, self.has_data);
@@ -1317,6 +1342,7 @@ pub struct CommandOutputOutputItem {
     pub message_id: String,
     pub success: bool,
     pub parameters: Vec<String>,
+    pub raw_message: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1678,6 +1704,7 @@ pub struct Transfer {
     pub port: u16,
     pub reload_world: bool,
     pub gatherings_configuration: Option<types::GatheringJoinInfo>,
+    pub server_transfer_settings: Option<TransferServerTransferSettings>,
 }
 impl Transfer {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -1700,11 +1727,74 @@ impl Transfer {
             })
         })()
         .map_err(|e| e.at("Transfer.gatherings_configuration"))?;
+        let f_server_transfer_settings = (|| -> Result<_> {
+            Ok(if read_bool(r)? {
+                Some({
+                    let f1_title_text = if read_bool(r)? {
+                        Some({
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        })
+                    } else {
+                        None
+                    };
+                    let f1_body_text = if read_bool(r)? {
+                        Some({
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        })
+                    } else {
+                        None
+                    };
+                    let f1_title_visible = if read_bool(r)? {
+                        Some(read_bool(r)?)
+                    } else {
+                        None
+                    };
+                    let f1_body_visible = if read_bool(r)? {
+                        Some(read_bool(r)?)
+                    } else {
+                        None
+                    };
+                    let f1_cancel_button_text = if read_bool(r)? {
+                        Some({
+                            let n = to_len(read_varint(r)?)?;
+                            read_utf8(r, n)?
+                        })
+                    } else {
+                        None
+                    };
+                    let f1_cancel_button_visible = if read_bool(r)? {
+                        Some(read_bool(r)?)
+                    } else {
+                        None
+                    };
+                    let f1_cancel_button_delay_seconds = if read_bool(r)? {
+                        Some(read_lf32(r)?)
+                    } else {
+                        None
+                    };
+                    TransferServerTransferSettings {
+                        title_text: f1_title_text,
+                        body_text: f1_body_text,
+                        title_visible: f1_title_visible,
+                        body_visible: f1_body_visible,
+                        cancel_button_text: f1_cancel_button_text,
+                        cancel_button_visible: f1_cancel_button_visible,
+                        cancel_button_delay_seconds: f1_cancel_button_delay_seconds,
+                    }
+                })
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("Transfer.server_transfer_settings"))?;
         Ok(Self {
             server_address: f_server_address,
             port: f_port,
             reload_world: f_reload_world,
             gatherings_configuration: f_gatherings_configuration,
+            server_transfer_settings: f_server_transfer_settings,
         })
     }
     pub fn write(&self, w: &mut BytesMut) {
@@ -1722,6 +1812,76 @@ impl Transfer {
             }
             None => write_bool(w, false),
         }
+        match &self.server_transfer_settings {
+            Some(x0) => {
+                write_bool(w, true);
+                {
+                    let x1 = x0;
+                    match &x1.title_text {
+                        Some(x2) => {
+                            write_bool(w, true);
+                            {
+                                let b = x2.as_bytes();
+                                write_varint(w, b.len() as u32);
+                                write_slice(w, b);
+                            }
+                        }
+                        None => write_bool(w, false),
+                    }
+                    match &x1.body_text {
+                        Some(x2) => {
+                            write_bool(w, true);
+                            {
+                                let b = x2.as_bytes();
+                                write_varint(w, b.len() as u32);
+                                write_slice(w, b);
+                            }
+                        }
+                        None => write_bool(w, false),
+                    }
+                    match &x1.title_visible {
+                        Some(x2) => {
+                            write_bool(w, true);
+                            write_bool(w, *x2);
+                        }
+                        None => write_bool(w, false),
+                    }
+                    match &x1.body_visible {
+                        Some(x2) => {
+                            write_bool(w, true);
+                            write_bool(w, *x2);
+                        }
+                        None => write_bool(w, false),
+                    }
+                    match &x1.cancel_button_text {
+                        Some(x2) => {
+                            write_bool(w, true);
+                            {
+                                let b = x2.as_bytes();
+                                write_varint(w, b.len() as u32);
+                                write_slice(w, b);
+                            }
+                        }
+                        None => write_bool(w, false),
+                    }
+                    match &x1.cancel_button_visible {
+                        Some(x2) => {
+                            write_bool(w, true);
+                            write_bool(w, *x2);
+                        }
+                        None => write_bool(w, false),
+                    }
+                    match &x1.cancel_button_delay_seconds {
+                        Some(x2) => {
+                            write_bool(w, true);
+                            write_lf32(w, *x2);
+                        }
+                        None => write_bool(w, false),
+                    }
+                }
+            }
+            None => write_bool(w, false),
+        }
     }
 }
 impl crate::Packet for Transfer {
@@ -1736,6 +1896,17 @@ impl crate::Packet for Transfer {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct TransferServerTransferSettings {
+    pub title_text: Option<String>,
+    pub body_text: Option<String>,
+    pub title_visible: Option<bool>,
+    pub body_visible: Option<bool>,
+    pub cancel_button_text: Option<String>,
+    pub cancel_button_visible: Option<bool>,
+    pub cancel_button_delay_seconds: Option<f32>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct PlaySound {
     pub name: String,
     pub coordinates: types::BlockCoordinates,
@@ -1745,6 +1916,8 @@ pub struct PlaySound {
     pub bypass_listener_range_check: bool,
     pub handle: Option<u64>,
     pub playback_position_seconds: Option<f32>,
+    pub start_delay_seconds: Option<f32>,
+    pub attach_options: Option<PlaySoundAttachOptions>,
 }
 impl PlaySound {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -1781,6 +1954,27 @@ impl PlaySound {
             })
         })()
         .map_err(|e| e.at("PlaySound.playback_position_seconds"))?;
+        let f_start_delay_seconds = (|| -> Result<_> {
+            Ok(if read_bool(r)? {
+                Some(read_lf32(r)?)
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("PlaySound.start_delay_seconds"))?;
+        let f_attach_options = (|| -> Result<_> {
+            Ok(if read_bool(r)? {
+                Some({
+                    let f1_entity_runtime_id = read_varint64(r)?;
+                    PlaySoundAttachOptions {
+                        entity_runtime_id: f1_entity_runtime_id,
+                    }
+                })
+            } else {
+                None
+            })
+        })()
+        .map_err(|e| e.at("PlaySound.attach_options"))?;
         Ok(Self {
             name: f_name,
             coordinates: f_coordinates,
@@ -1790,6 +1984,8 @@ impl PlaySound {
             bypass_listener_range_check: f_bypass_listener_range_check,
             handle: f_handle,
             playback_position_seconds: f_playback_position_seconds,
+            start_delay_seconds: f_start_delay_seconds,
+            attach_options: f_attach_options,
         })
     }
     pub fn write(&self, w: &mut BytesMut) {
@@ -1817,6 +2013,23 @@ impl PlaySound {
             }
             None => write_bool(w, false),
         }
+        match &self.start_delay_seconds {
+            Some(x0) => {
+                write_bool(w, true);
+                write_lf32(w, *x0);
+            }
+            None => write_bool(w, false),
+        }
+        match &self.attach_options {
+            Some(x0) => {
+                write_bool(w, true);
+                {
+                    let x1 = x0;
+                    write_varint64(w, x1.entity_runtime_id);
+                }
+            }
+            None => write_bool(w, false),
+        }
     }
 }
 impl crate::Packet for PlaySound {
@@ -1828,6 +2041,11 @@ impl crate::Packet for PlaySound {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Self::read(r)
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaySoundAttachOptions {
+    pub entity_runtime_id: u64,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -2080,6 +2298,7 @@ pub struct StructureBlockUpdate {
     pub redstone_save_mode: u8,
     pub should_trigger: bool,
     pub water_logged: bool,
+    pub keep_structure_void: bool,
 }
 impl StructureBlockUpdate {
     pub fn read(r: &mut &[u8]) -> Result<Self> {
@@ -2120,6 +2339,8 @@ impl StructureBlockUpdate {
             .map_err(|e| e.at("StructureBlockUpdate.should_trigger"))?;
         let f_water_logged = (|| -> Result<_> { Ok(read_bool(r)?) })()
             .map_err(|e| e.at("StructureBlockUpdate.water_logged"))?;
+        let f_keep_structure_void = (|| -> Result<_> { Ok(read_bool(r)?) })()
+            .map_err(|e| e.at("StructureBlockUpdate.keep_structure_void"))?;
         Ok(Self {
             position: f_position,
             structure_name: f_structure_name,
@@ -2132,6 +2353,7 @@ impl StructureBlockUpdate {
             redstone_save_mode: f_redstone_save_mode,
             should_trigger: f_should_trigger,
             water_logged: f_water_logged,
+            keep_structure_void: f_keep_structure_void,
         })
     }
     pub fn write(&self, w: &mut BytesMut) {
@@ -2158,6 +2380,7 @@ impl StructureBlockUpdate {
         write_u8(w, self.redstone_save_mode);
         write_bool(w, self.should_trigger);
         write_bool(w, self.water_logged);
+        write_bool(w, self.keep_structure_void);
     }
 }
 impl crate::Packet for StructureBlockUpdate {
@@ -2286,433 +2509,4 @@ impl crate::Packet for PurchaseReceipt {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Self::read(r)
     }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct PlayerSkin {
-    pub uuid: crate::manual::Uuid,
-    pub skin: types::Skin,
-    pub skin_name: String,
-    pub old_skin_name: String,
-}
-impl PlayerSkin {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_uuid =
-            (|| -> Result<_> { Ok(read_uuid(r)?) })().map_err(|e| e.at("PlayerSkin.uuid"))?;
-        let f_skin = (|| -> Result<_> { Ok(types::Skin::read(r)?) })()
-            .map_err(|e| e.at("PlayerSkin.skin"))?;
-        let f_skin_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("PlayerSkin.skin_name"))?;
-        let f_old_skin_name = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("PlayerSkin.old_skin_name"))?;
-        Ok(Self {
-            uuid: f_uuid,
-            skin: f_skin,
-            skin_name: f_skin_name,
-            old_skin_name: f_old_skin_name,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_uuid(w, &self.uuid);
-        self.skin.write(w);
-        {
-            let b = self.skin_name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-        {
-            let b = self.old_skin_name.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-    }
-}
-impl crate::Packet for PlayerSkin {
-    const ID: u32 = 93;
-    const NAME: &'static str = "player_skin";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SubClientLogin {
-    pub tokens: Option<types::LoginTokens>,
-}
-impl SubClientLogin {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_tokens = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                if n == 0 {
-                    None
-                } else {
-                    let mut sub = take(r, n)?;
-                    let r = &mut sub;
-                    let v = types::LoginTokens::read(r)?;
-                    if !r.is_empty() {
-                        crate::strict::note(crate::strict::Leniency::BlockRest(r.len()));
-                    }
-                    Some(v)
-                }
-            })
-        })()
-        .map_err(|e| e.at("SubClientLogin.tokens"))?;
-        Ok(Self { tokens: f_tokens })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        match &self.tokens {
-            None => {
-                write_varint(w, 0 as u32);
-            }
-            Some(x0) => write_encapsulated(
-                w,
-                |w| {
-                    x0.write(w);
-                },
-                |w, n| {
-                    write_varint(w, n as u32);
-                },
-            ),
-        }
-    }
-}
-impl crate::Packet for SubClientLogin {
-    const ID: u32 = 94;
-    const NAME: &'static str = "sub_client_login";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct InitiateWebSocketConnection {
-    pub server: String,
-}
-impl InitiateWebSocketConnection {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_server = (|| -> Result<_> {
-            Ok({
-                let n = to_len(read_varint(r)?)?;
-                read_utf8(r, n)?
-            })
-        })()
-        .map_err(|e| e.at("InitiateWebSocketConnection.server"))?;
-        Ok(Self { server: f_server })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        {
-            let b = self.server.as_bytes();
-            write_varint(w, b.len() as u32);
-            write_slice(w, b);
-        }
-    }
-}
-impl crate::Packet for InitiateWebSocketConnection {
-    const ID: u32 = 95;
-    const NAME: &'static str = "initiate_web_socket_connection";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct SetLastHurtBy {
-    pub entity_type: u32,
-}
-impl SetLastHurtBy {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_entity_type = (|| -> Result<_> { Ok(read_varint(r)?) })()
-            .map_err(|e| e.at("SetLastHurtBy.entity_type"))?;
-        Ok(Self {
-            entity_type: f_entity_type,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint(w, self.entity_type);
-    }
-}
-impl crate::Packet for SetLastHurtBy {
-    const ID: u32 = 96;
-    const NAME: &'static str = "set_last_hurt_by";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BookEdit {
-    pub inventory_slot: i32,
-    pub r#type: BookEditType,
-    pub content: BookEditContent,
-}
-impl BookEdit {
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let f_inventory_slot = (|| -> Result<_> { Ok(read_zigzag32(r)?) })()
-            .map_err(|e| e.at("BookEdit.inventory_slot"))?;
-        let f_type = (|| -> Result<_> { Ok(BookEditType::read(r)?) })()
-            .map_err(|e| e.at("BookEdit.type"))?;
-        let f_content = (|| -> Result<_> {
-            Ok(if f_type == BookEditType::ReplacePage {
-                BookEditContent::ReplacePage({
-                    let f1_page_number = read_zigzag32(r)?;
-                    let f1_text = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_photo_name = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    BookEditContentReplacePage {
-                        page_number: f1_page_number,
-                        text: f1_text,
-                        photo_name: f1_photo_name,
-                    }
-                })
-            } else if f_type == BookEditType::AddPage {
-                BookEditContent::AddPage({
-                    let f1_page_number = read_zigzag32(r)?;
-                    let f1_text = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_photo_name = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    BookEditContentAddPage {
-                        page_number: f1_page_number,
-                        text: f1_text,
-                        photo_name: f1_photo_name,
-                    }
-                })
-            } else if f_type == BookEditType::DeletePage {
-                BookEditContent::DeletePage({
-                    let f1_page_number = read_zigzag32(r)?;
-                    BookEditContentDeletePage {
-                        page_number: f1_page_number,
-                    }
-                })
-            } else if f_type == BookEditType::SwapPages {
-                BookEditContent::SwapPages({
-                    let f1_page1 = read_zigzag32(r)?;
-                    let f1_page2 = read_zigzag32(r)?;
-                    BookEditContentSwapPages {
-                        page1: f1_page1,
-                        page2: f1_page2,
-                    }
-                })
-            } else if f_type == BookEditType::Sign {
-                BookEditContent::Sign({
-                    let f1_title = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_author = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    let f1_xuid = {
-                        let n = to_len(read_varint(r)?)?;
-                        read_utf8(r, n)?
-                    };
-                    BookEditContentSign {
-                        title: f1_title,
-                        author: f1_author,
-                        xuid: f1_xuid,
-                    }
-                })
-            } else {
-                BookEditContent::Default
-            })
-        })()
-        .map_err(|e| e.at("BookEdit.content"))?;
-        Ok(Self {
-            inventory_slot: f_inventory_slot,
-            r#type: f_type,
-            content: f_content,
-        })
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_zigzag32(w, self.inventory_slot);
-        self.r#type.write(w);
-        match &self.content {
-            BookEditContent::ReplacePage(x0) => {
-                let x1 = x0;
-                write_zigzag32(w, x1.page_number);
-                {
-                    let b = x1.text.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.photo_name.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-            }
-            BookEditContent::AddPage(x0) => {
-                let x1 = x0;
-                write_zigzag32(w, x1.page_number);
-                {
-                    let b = x1.text.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.photo_name.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-            }
-            BookEditContent::DeletePage(x0) => {
-                let x1 = x0;
-                write_zigzag32(w, x1.page_number);
-            }
-            BookEditContent::SwapPages(x0) => {
-                let x1 = x0;
-                write_zigzag32(w, x1.page1);
-                write_zigzag32(w, x1.page2);
-            }
-            BookEditContent::Sign(x0) => {
-                let x1 = x0;
-                {
-                    let b = x1.title.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.author.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-                {
-                    let b = x1.xuid.as_bytes();
-                    write_varint(w, b.len() as u32);
-                    write_slice(w, b);
-                }
-            }
-            BookEditContent::Default => {}
-        }
-    }
-}
-impl crate::Packet for BookEdit {
-    const ID: u32 = 97;
-    const NAME: &'static str = "book_edit";
-    fn encode(&self, w: &mut BytesMut) {
-        self.write(w)
-    }
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Self::read(r)
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum BookEditType {
-    ReplacePage,
-    AddPage,
-    DeletePage,
-    SwapPages,
-    Sign,
-    Unknown(i64),
-}
-impl BookEditType {
-    pub fn from_raw(v: i64) -> Self {
-        match v {
-            0 => Self::ReplacePage,
-            1 => Self::AddPage,
-            2 => Self::DeletePage,
-            3 => Self::SwapPages,
-            4 => Self::Sign,
-            v => Self::Unknown(v),
-        }
-    }
-    pub fn to_raw(self) -> i64 {
-        match self {
-            Self::ReplacePage => 0,
-            Self::AddPage => 1,
-            Self::DeletePage => 2,
-            Self::SwapPages => 3,
-            Self::Sign => 4,
-            Self::Unknown(v) => v,
-        }
-    }
-    pub fn read(r: &mut &[u8]) -> Result<Self> {
-        let v = Self::from_raw(read_varint(r)? as i64);
-        if let Self::Unknown(value) = v {
-            crate::strict::note(crate::strict::Leniency::UnknownEnum {
-                ty: "BookEditType",
-                value,
-            });
-        }
-        Ok(v)
-    }
-    pub fn write(&self, w: &mut BytesMut) {
-        write_varint(w, self.to_raw() as u32)
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum BookEditContent {
-    ReplacePage(BookEditContentReplacePage),
-    AddPage(BookEditContentAddPage),
-    DeletePage(BookEditContentDeletePage),
-    SwapPages(BookEditContentSwapPages),
-    Sign(BookEditContentSign),
-    Default,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BookEditContentReplacePage {
-    pub page_number: i32,
-    pub text: String,
-    pub photo_name: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BookEditContentAddPage {
-    pub page_number: i32,
-    pub text: String,
-    pub photo_name: String,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BookEditContentDeletePage {
-    pub page_number: i32,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BookEditContentSwapPages {
-    pub page1: i32,
-    pub page2: i32,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct BookEditContentSign {
-    pub title: String,
-    pub author: String,
-    pub xuid: String,
 }

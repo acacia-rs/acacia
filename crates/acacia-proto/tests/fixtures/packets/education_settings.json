@@ -38,13 +38,16 @@
   "post_process_filter": "0x",
   "screenshot_border_path": "",
   "has_agent_capabilities": true,
-  "agent_capabilities": {
-   "has": true,
-   "can_modify_blocks": true
-  },
-  "HasOverrideURI": false,
+  "agent_capabilities": {},
+  "HasOverrideURI": true,
+  "OverrideURI": "a00yzc0",
   "HasQuiz": true,
-  "has_external_link_settings": false
+  "has_external_link_settings": true,
+  "external_link_settings": {
+   "has": true,
+   "url": "bx",
+   "display_name": " y"
+  }
  },
  {
   "CodeBuilderDefaultURI": "",

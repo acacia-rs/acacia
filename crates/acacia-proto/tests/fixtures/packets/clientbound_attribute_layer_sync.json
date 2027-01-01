@@ -22,40 +22,56 @@
   "layers": [
    {
     "name": " ",
-    "noise_name": "",
-    "dimension_id": -16999,
+    "dimension_id": -636,
     "settings": {
-     "priority": -2042197869,
-     "weight_type": "float",
-     "float_weight": 1.5,
-     "enabled": false,
-     "transitions_paused": true
-    },
-    "environment_attributes": []
-   },
-   {
-    "name": "9:za0",
-    "noise_name": ":x0",
-    "dimension_id": 4322,
-    "settings": {
-     "priority": 1811890515,
+     "priority": -1940360815,
      "weight_type": "float",
      "float_weight": 0,
-     "enabled": false,
+     "enabled": true,
      "transitions_paused": true
     },
-    "environment_attributes": []
+    "environment_attributes": [
+     {
+      "attribute_name": "c 9",
+      "payload_type": "transition",
+      "from_attribute": {
+       "type": "float",
+       "float_value": 0,
+       "float_operation": "1y:x0 1"
+      },
+      "to_attribute": {
+       "type": "bool",
+       "bool_value": true,
+       "bool_operation": "cx..9_"
+      },
+      "total_transition_ticks": 13802,
+      "current_transition_ticks": 7573,
+      "ease_type": "InOutBack",
+      "clock_name": "_:zaz.1"
+     }
+    ]
    },
    {
-    "name": ".9_:y1",
-    "noise_name": ":zaz",
-    "dimension_id": 10360,
+    "name": "::",
+    "dimension_id": -7797,
     "settings": {
-     "priority": 1652916616,
+     "priority": -1068721277,
      "weight_type": "float",
      "float_weight": 100.125,
      "enabled": false,
-     "transitions_paused": true
+     "transitions_paused": false
+    },
+    "environment_attributes": []
+   },
+   {
+    "name": "b",
+    "dimension_id": -2146,
+    "settings": {
+     "priority": 383415244,
+     "weight_type": "string",
+     "string_weight": "aaac1__",
+     "enabled": true,
+     "transitions_paused": false
     },
     "environment_attributes": []
    }
@@ -68,43 +84,51 @@
   "environment_attributes": [
    {
     "attribute_name": "x9a0 y",
+    "payload_type": "noise_transition",
     "from_attribute": {
-     "type": "colour",
-     "colour_value": 178360381
-    },
-    "attribute": {
-     "type": "bool",
-     "bool_value": true
+     "type": "string",
+     "string_value": "xy91",
+     "string_operation": "z1.b0z :"
     },
     "to_attribute": {
      "type": "colour",
-     "colour_value": 1796648578
+     "colour_value": 1097641378,
+     "colour_operation": "::zzzx"
     },
-    "current_transition_ticks": 940433366,
-    "total_transition_ticks": 1860543886,
-    "ease_type": 902599903,
-    "local_transition_ticks": 241407153,
-    "noise_transition": false
+    "total_transition_ticks": 12944,
+    "current_transition_ticks": 1310,
+    "ease_type": "OutBack",
+    "clock_name": "z:b_ccc",
+    "local_transition_ticks": 8002,
+    "noise_name": "xzb1x9_",
+    "noise_alignment": {
+     "type": "min_local_transition_end",
+     "value": 9406
+    }
    },
    {
-    "attribute_name": " : ",
+    "attribute_name": "cc1b  c_",
+    "payload_type": "noise_transition",
     "from_attribute": {
-     "type": "colour",
-     "colour_value": 747009945
-    },
-    "attribute": {
-     "type": "colour",
-     "colour_value": -285781499
+     "type": "bool",
+     "bool_value": true,
+     "bool_operation": "bb"
     },
     "to_attribute": {
-     "type": "float",
-     "float_value": 1.5
+     "type": "string",
+     "string_value": "__b",
+     "string_operation": ".9z9 _.c"
     },
-    "current_transition_ticks": 1389851372,
-    "total_transition_ticks": 140752466,
-    "ease_type": 1429642025,
-    "local_transition_ticks": 1683868660,
-    "noise_transition": true
+    "total_transition_ticks": 12278,
+    "current_transition_ticks": 19085,
+    "ease_type": "InSine",
+    "clock_name": "czx_yc:",
+    "local_transition_ticks": 6807,
+    "noise_name": "_c1.ab",
+    "noise_alignment": {
+     "type": "min_local_transition_end",
+     "value": 14418
+    }
    }
   ]
  }

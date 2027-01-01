@@ -31,7 +31,7 @@
     "containers": [
      {
       "slot_type": {
-       "container_id": "cursor"
+       "container_id": "dynamic"
       },
       "slots": []
      }

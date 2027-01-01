@@ -1,0 +1,54 @@
+[
+ {
+  "entity_unique_id": "243736665"
+ },
+ {
+  "entity_unique_id": "559188151",
+  "data": {
+   "block_position": {
+    "x": 6036,
+    "y": -6197,
+    "z": -6699
+   },
+   "offset": {
+    "x": -2.25,
+    "y": -2.25,
+    "z": 100.125
+   },
+   "rotation": 0,
+   "rotation_limit": -2.25,
+   "emote_type": "laying",
+   "block_type": [
+    206,
+    2276021479
+   ],
+   "pack_id": "2c9ce16e-dec6-8be8-111e-7e41fdc6ad88"
+  }
+ },
+ {
+  "entity_unique_id": "-575440188"
+ },
+ {
+  "entity_unique_id": "779739982",
+  "data": {
+   "block_position": {
+    "x": 14512,
+    "y": 13608,
+    "z": -10366
+   },
+   "offset": {
+    "x": 0.5,
+    "y": 100.125,
+    "z": -2.25
+   },
+   "rotation": 0,
+   "rotation_limit": -2.25,
+   "emote_type": "standing",
+   "block_type": [
+    58,
+    3878337267
+   ],
+   "pack_id": "ba84d383-e415-e124-abe9-feef3da0fdad"
+  }
+ }
+]

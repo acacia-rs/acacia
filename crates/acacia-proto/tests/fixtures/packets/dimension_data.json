@@ -8,7 +8,9 @@
     "generator": "legacy",
     "dimension_type": 17408,
     "pack_id": "e51c0256-e1a4-c6fa-e430-a32940f9cca4",
-    "default_biome": " az."
+    "default_biome": " az.",
+    "cloud_height": 15694,
+    "render_clouds": true
    }
   ]
  },
@@ -21,25 +23,31 @@
     "generator": "overworld",
     "dimension_type": -2539,
     "pack_id": "3368203c-a74e-fbdf-ab34-08eef0b0eaec",
-    "default_biome": "1a1.:"
+    "default_biome": "1a1.:",
+    "cloud_height": 3045,
+    "render_clouds": false
    },
    {
-    "id": "1",
-    "min_y": 18226,
-    "height_range": 4182,
+    "id": " 9.  abb",
+    "min_y": -17660,
+    "height_range": -2665,
     "generator": "void",
-    "dimension_type": 9306,
-    "pack_id": "8801106d-c930-e681-cba5-843fbf2a59de",
-    "default_biome": "y:10x0c"
+    "dimension_type": 12322,
+    "pack_id": "930e681c-ba58-43fb-f2a5-9ded4aec4d28",
+    "default_biome": "",
+    "cloud_height": 19718,
+    "render_clouds": true
    },
    {
-    "id": "b9b_",
-    "min_y": 9896,
-    "height_range": 15824,
+    "id": ".11.",
+    "min_y": 4190,
+    "height_range": -15402,
     "generator": "void",
-    "dimension_type": 10188,
-    "pack_id": "91d5dbb0-98af-ae2e-fe46-5089864263a2",
-    "default_biome": "ycx19z"
+    "dimension_type": -6742,
+    "pack_id": "dbb098af-ae2e-fe46-5089-864263a2b533",
+    "default_biome": "9z cb:bb",
+    "cloud_height": 12163,
+    "render_clouds": true
    }
   ]
  },
@@ -52,7 +60,9 @@
     "generator": "overworld",
     "dimension_type": 16384,
     "pack_id": "21dada2a-b4b5-e8cb-4c65-388e910d9224",
-    "default_biome": "ayc01z"
+    "default_biome": "ayc01z",
+    "cloud_height": 6494,
+    "render_clouds": true
    }
   ]
  },
@@ -65,16 +75,20 @@
     "generator": "void",
     "dimension_type": -13728,
     "pack_id": "bf6fc90f-5644-74a8-7e4d-bd62ecfe0faa",
-    "default_biome": "y:xc"
+    "default_biome": "y:xc",
+    "cloud_height": 6862,
+    "render_clouds": false
    },
    {
-    "id": ".a:",
-    "min_y": 17270,
-    "height_range": 12210,
+    "id": "",
+    "min_y": 5556,
+    "height_range": 17270,
     "generator": "end",
-    "dimension_type": -9127,
-    "pack_id": "d8c51dd0-6714-446b-54e5-aed0bebd4dc3",
-    "default_biome": "y "
+    "dimension_type": 11348,
+    "pack_id": "4d8c51dd-0671-4446-b54e-5aed0bebd4dc",
+    "default_biome": "x",
+    "cloud_height": 6521,
+    "render_clouds": false
    }
   ]
  }

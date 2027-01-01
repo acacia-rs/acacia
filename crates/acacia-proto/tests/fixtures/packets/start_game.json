@@ -32,113 +32,136 @@
   "editor_world_type": "not_editor",
   "created_in_editor": false,
   "exported_from_editor": true,
-  "day_cycle_stop_time": -17028,
-  "edu_offer": 4081,
+  "editor_level_migration_version": "legacy",
+  "day_cycle_stop_time": -11838,
+  "edu_offer": 2930,
   "edu_features_enabled": true,
-  "edu_product_uuid": "",
-  "rain_level": 0,
-  "lightning_level": 100.125,
-  "has_confirmed_platform_locked_content": true,
-  "is_multiplayer": true,
-  "broadcast_to_lan": false,
-  "xbox_live_broadcast_mode": 15902,
-  "platform_broadcast_mode": 3157,
+  "edu_product_uuid": ".",
+  "rain_level": -2.25,
+  "lightning_level": -2.25,
+  "has_confirmed_platform_locked_content": false,
+  "is_multiplayer": false,
+  "broadcast_to_lan": true,
+  "xbox_live_broadcast_mode": 8893,
+  "platform_broadcast_mode": 18359,
   "enable_commands": true,
   "is_texturepacks_required": false,
-  "gamerules": [],
-  "experiments": [
+  "gamerules": [
    {
-    "name": "b 1 a.",
-    "enabled": false
+    "name": " ",
+    "editable": false,
+    "type": "int",
+    "value": -2080344742
    },
    {
-    "name": "0 zy.",
-    "enabled": true
-   },
-   {
-    "name": "ca1",
-    "enabled": true
+    "name": ".:0 zy",
+    "editable": false,
+    "type": "bool",
+    "value": true
    }
   ],
+  "experiments": [],
   "experiments_previously_used": true,
-  "bonus_chest": true,
-  "map_enabled": false,
+  "bonus_chest": false,
+  "map_enabled": true,
   "permission_level": "member",
-  "server_chunk_tick_range": 1577948241,
+  "server_chunk_tick_range": -1467461410,
   "has_locked_behavior_pack": false,
   "has_locked_resource_pack": true,
-  "is_from_locked_world_template": true,
-  "msa_gamertags_only": true,
-  "is_from_world_template": false,
-  "is_world_template_option_locked": false,
-  "only_spawn_v1_villagers": false,
-  "persona_disabled": true,
-  "custom_skins_disabled": true,
-  "emote_chat_muted": true,
-  "game_version": "110ycx",
-  "limited_world_width": 2051660542,
-  "limited_world_length": 1729224188,
+  "is_from_locked_world_template": false,
+  "msa_gamertags_only": false,
+  "is_from_world_template": true,
+  "is_world_template_option_locked": true,
+  "only_spawn_v1_villagers": true,
+  "persona_disabled": false,
+  "custom_skins_disabled": false,
+  "emote_chat_muted": false,
+  "game_version": "",
+  "limited_world_width": -1274017745,
+  "limited_world_length": -756607098,
   "is_new_nether": false,
   "edu_resource_uri": {
-   "button_name": "_zxx:y",
-   "link_uri": "a 10_z"
+   "button_name": "10ycx91",
+   "link_uri": "0_zxx:"
   },
-  "experimental_gameplay_override": false,
+  "experimental_gameplay_override": true,
   "chat_restriction_level": "disabled",
   "disable_player_interactions": true,
-  "server_editor_connection_policy": -11179,
-  "allow_anonymous_block_drops_in_editor_worlds": true,
-  "level_id": "",
-  "world_name": "y:: xyx ",
-  "premium_world_template_id": ":x.9",
-  "is_trial": false,
-  "rewind_history_size": -14842,
+  "server_editor_connection_policy": 1765,
+  "allow_anonymous_block_drops_in_editor_worlds": false,
+  "level_id": "_z01_cx",
+  "world_name": "",
+  "premium_world_template_id": "y:: xyx ",
+  "is_trial": true,
+  "rewind_history_size": 7360,
   "server_authoritative_block_breaking": true,
   "current_tick": [
-   -152,
-   -682796089
+   109,
+   -926801960
   ],
-  "enchantment_seed": 12301,
+  "enchantment_seed": 18018,
   "block_properties": [
    {
-    "name": ":0a_x_",
+    "name": "a",
     "state": {
      "type": "compound",
      "name": "",
      "value": {}
     }
+   },
+   {
+    "name": "_::0a_x",
+    "state": {
+     "type": "compound",
+     "name": "",
+     "value": {
+      "ka": {
+       "type": "int",
+       "value": -49462
+      }
+     }
+    }
    }
   ],
-  "multiplayer_correlation_id": "c1",
-  "server_authoritative_inventory": false,
-  "engine": "zcy09cx",
+  "multiplayer_correlation_id": ".1zcy09c",
+  "server_authoritative_inventory": true,
+  "engine": "x.1c",
   "property_data": {
    "type": "compound",
    "name": "",
    "value": {
     "ka": {
-     "type": "string",
-     "value": "1cyc19"
+     "type": "int",
+     "value": 70185
     },
     "kb": {
-     "type": "float",
-     "value": 1.5
+     "type": "compound",
+     "value": {
+      "ka": {
+       "type": "string",
+       "value": ""
+      },
+      "kb": {
+       "type": "float",
+       "value": -2.25
+      }
+     }
     }
    }
   },
   "block_pallette_checksum": [
-   192,
-   1963404438
+   122,
+   971760370
   ],
-  "world_template_id": "d8528385-8900-8776-7d38-d6f90259ac2b",
-  "client_side_generation": false,
+  "world_template_id": "38589008-7767-d38d-6f90-259ac2bfd5d5",
+  "client_side_generation": true,
   "block_network_ids_are_hashes": false,
-  "server_controlled_sound": true,
+  "server_controlled_sound": false,
   "has_server_join_info": false,
-  "server_identifier": "b 0",
-  "scenario_identifier": "_x._:zb",
-  "world_identifier": ":.19.9",
-  "owner_identifier": "_z.xbc"
+  "server_identifier": "x._:",
+  "scenario_identifier": "b.:",
+  "world_identifier": "19.9:_",
+  "owner_identifier": ".xb"
  },
  {
   "entity_id": "411514437",
@@ -173,70 +196,77 @@
   "editor_world_type": "test_level",
   "created_in_editor": false,
   "exported_from_editor": false,
-  "day_cycle_stop_time": -9325,
-  "edu_offer": 4167,
-  "edu_features_enabled": true,
-  "edu_product_uuid": "a. bx",
-  "rain_level": 1.5,
-  "lightning_level": 100.125,
+  "editor_level_migration_version": "legacy",
+  "day_cycle_stop_time": -11666,
+  "edu_offer": 9096,
+  "edu_features_enabled": false,
+  "edu_product_uuid": "",
+  "rain_level": 100.125,
+  "lightning_level": -2.25,
   "has_confirmed_platform_locked_content": true,
   "is_multiplayer": true,
-  "broadcast_to_lan": false,
-  "xbox_live_broadcast_mode": 2083,
-  "platform_broadcast_mode": 15457,
+  "broadcast_to_lan": true,
+  "xbox_live_broadcast_mode": 14678,
+  "platform_broadcast_mode": 5414,
   "enable_commands": true,
-  "is_texturepacks_required": true,
-  "gamerules": [
+  "is_texturepacks_required": false,
+  "gamerules": [],
+  "experiments": [
    {
-    "name": "x:00xc: ",
-    "editable": false,
-    "type": "bool",
-    "value": false
+    "name": "",
+    "enabled": true
+   },
+   {
+    "name": "9x",
+    "enabled": false
+   },
+   {
+    "name": "0xc: 9x",
+    "enabled": false
    }
   ],
-  "experiments": [],
   "experiments_previously_used": true,
-  "bonus_chest": false,
+  "bonus_chest": true,
   "map_enabled": false,
-  "permission_level": "visitor",
-  "server_chunk_tick_range": -956349736,
+  "permission_level": "custom",
+  "server_chunk_tick_range": -1209724167,
   "has_locked_behavior_pack": true,
-  "has_locked_resource_pack": false,
+  "has_locked_resource_pack": true,
   "is_from_locked_world_template": false,
-  "msa_gamertags_only": true,
-  "is_from_world_template": false,
-  "is_world_template_option_locked": true,
-  "only_spawn_v1_villagers": false,
-  "persona_disabled": true,
+  "msa_gamertags_only": false,
+  "is_from_world_template": true,
+  "is_world_template_option_locked": false,
+  "only_spawn_v1_villagers": true,
+  "persona_disabled": false,
   "custom_skins_disabled": true,
   "emote_chat_muted": true,
-  "game_version": "1zx11",
-  "limited_world_width": -958757868,
-  "limited_world_length": -397426815,
+  "game_version": "",
+  "limited_world_width": 681402152,
+  "limited_world_length": 1553703771,
   "is_new_nether": true,
   "edu_resource_uri": {
-   "button_name": "0czxac",
-   "link_uri": "xx"
+   "button_name": "11",
+   "link_uri": "za"
   },
-  "experimental_gameplay_override": true,
+  "experimental_gameplay_override": false,
   "chat_restriction_level": "disabled",
-  "disable_player_interactions": false,
-  "server_editor_connection_policy": 18885,
-  "allow_anonymous_block_drops_in_editor_worlds": false,
-  "level_id": "z91",
-  "world_name": "",
-  "premium_world_template_id": "b1c_:",
-  "is_trial": true,
-  "rewind_history_size": 5444,
-  "server_authoritative_block_breaking": true,
+  "disable_player_interactions": true,
+  "server_editor_connection_policy": -1986,
+  "allow_anonymous_block_drops_in_editor_worlds": true,
+  "level_id": "",
+  "world_name": "x",
+  "premium_world_template_id": "xc",
+  "is_trial": false,
+  "rewind_history_size": 18156,
+  "server_authoritative_block_breaking": false,
   "current_tick": [
-   -153,
-   -1752904802
+   147,
+   1173743784
   ],
-  "enchantment_seed": -13951,
+  "enchantment_seed": -3481,
   "block_properties": [
    {
-    "name": "c_z9:b",
+    "name": "1b b1c_:",
     "state": {
      "type": "compound",
      "name": "",
@@ -244,27 +274,27 @@
     }
    }
   ],
-  "multiplayer_correlation_id": "c _1",
+  "multiplayer_correlation_id": "_cbz.",
   "server_authoritative_inventory": true,
-  "engine": "..x",
+  "engine": "z9:b",
   "property_data": {
    "type": "compound",
    "name": "",
    "value": {}
   },
   "block_pallette_checksum": [
-   100,
-   3317563941
+   120,
+   3357313609
   ],
-  "world_template_id": "f5f1c8d7-3879-6f17-01ce-592bb1cd9329",
-  "client_side_generation": true,
+  "world_template_id": "397e57bc-436f-5f1c-8d73-8796f1701ce5",
+  "client_side_generation": false,
   "block_network_ids_are_hashes": true,
-  "server_controlled_sound": true,
+  "server_controlled_sound": false,
   "has_server_join_info": false,
-  "server_identifier": ":.z",
-  "scenario_identifier": "",
-  "world_identifier": "ya: .x.",
-  "owner_identifier": ""
+  "server_identifier": "",
+  "scenario_identifier": "1 xc zz",
+  "world_identifier": " y:",
+  "owner_identifier": "za1ya:"
  },
  {
   "entity_id": "-537715463",
@@ -299,28 +329,23 @@
   "editor_world_type": "realms_upload",
   "created_in_editor": true,
   "exported_from_editor": true,
-  "day_cycle_stop_time": -2365,
-  "edu_offer": 8148,
-  "edu_features_enabled": false,
-  "edu_product_uuid": "",
-  "rain_level": 100.125,
+  "editor_level_migration_version": "legacy",
+  "day_cycle_stop_time": -3703,
+  "edu_offer": 10487,
+  "edu_features_enabled": true,
+  "edu_product_uuid": "9c.b0:",
+  "rain_level": 0.5,
   "lightning_level": 0.5,
-  "has_confirmed_platform_locked_content": true,
+  "has_confirmed_platform_locked_content": false,
   "is_multiplayer": false,
-  "broadcast_to_lan": true,
-  "xbox_live_broadcast_mode": 15539,
-  "platform_broadcast_mode": 12522,
+  "broadcast_to_lan": false,
+  "xbox_live_broadcast_mode": 5666,
+  "platform_broadcast_mode": 19097,
   "enable_commands": false,
   "is_texturepacks_required": false,
   "gamerules": [
    {
-    "name": ".x9:1_",
-    "editable": false,
-    "type": "int",
-    "value": -466427852
-   },
-   {
-    "name": " ",
+    "name": "zzb ",
     "editable": true,
     "type": "bool",
     "value": true
@@ -468,12 +493,15 @@
    "presence_info": {
     "world_name": "b",
     "rich_presence_id": "b1.9"
+   },
+   "managed_chat_join_info": {
+    "enabled": false
    }
   },
-  "server_identifier": "0_bxa_:1",
-  "scenario_identifier": "9:b99 ",
-  "world_identifier": "yax ",
-  "owner_identifier": " .ayyb0"
+  "server_identifier": "bxa_",
+  "scenario_identifier": "1.9:b",
+  "world_identifier": "9 zyax 0",
+  "owner_identifier": ".ayy"
  },
  {
   "entity_id": "558066635",
@@ -508,170 +536,121 @@
   "editor_world_type": "realms_upload",
   "created_in_editor": true,
   "exported_from_editor": false,
-  "day_cycle_stop_time": 1851,
-  "edu_offer": 12460,
+  "editor_level_migration_version": "editor_achievements",
+  "day_cycle_stop_time": 4920,
+  "edu_offer": 17288,
   "edu_features_enabled": false,
-  "edu_product_uuid": "a y1c1",
+  "edu_product_uuid": "",
   "rain_level": -2.25,
-  "lightning_level": 0.5,
+  "lightning_level": 1.5,
   "has_confirmed_platform_locked_content": false,
-  "is_multiplayer": false,
-  "broadcast_to_lan": true,
-  "xbox_live_broadcast_mode": 18383,
-  "platform_broadcast_mode": 3923,
-  "enable_commands": true,
+  "is_multiplayer": true,
+  "broadcast_to_lan": false,
+  "xbox_live_broadcast_mode": 8106,
+  "platform_broadcast_mode": 18534,
+  "enable_commands": false,
   "is_texturepacks_required": false,
   "gamerules": [
    {
-    "name": "xabyca",
-    "editable": false,
+    "name": "cb19:xab",
+    "editable": true,
     "type": "bool",
-    "value": false
-   },
-   {
-    "name": " _c0",
-    "editable": false,
-    "type": "float",
-    "value": 100.125
-   },
-   {
-    "name": "ya:z",
-    "editable": false,
-    "type": "float",
-    "value": -2.25
+    "value": true
    }
   ],
   "experiments": [
    {
-    "name": "x00zba9",
+    "name": "",
+    "enabled": false
+   },
+   {
+    "name": " _c0",
+    "enabled": false
+   },
+   {
+    "name": ".zya:z0",
     "enabled": false
    }
   ],
   "experiments_previously_used": true,
-  "bonus_chest": false,
+  "bonus_chest": true,
   "map_enabled": false,
   "permission_level": "member",
-  "server_chunk_tick_range": -1704217218,
+  "server_chunk_tick_range": 1387267126,
   "has_locked_behavior_pack": false,
   "has_locked_resource_pack": true,
-  "is_from_locked_world_template": false,
+  "is_from_locked_world_template": true,
   "msa_gamertags_only": true,
   "is_from_world_template": false,
-  "is_world_template_option_locked": true,
-  "only_spawn_v1_villagers": false,
-  "persona_disabled": true,
-  "custom_skins_disabled": true,
+  "is_world_template_option_locked": false,
+  "only_spawn_v1_villagers": true,
+  "persona_disabled": false,
+  "custom_skins_disabled": false,
   "emote_chat_muted": true,
-  "game_version": "ba0_x.0",
-  "limited_world_width": 1275233356,
-  "limited_world_length": 1629453789,
-  "is_new_nether": true,
+  "game_version": "",
+  "limited_world_width": 1548592612,
+  "limited_world_length": -1030487552,
+  "is_new_nether": false,
   "edu_resource_uri": {
-   "button_name": "ycc",
-   "link_uri": "zz  "
+   "button_name": "",
+   "link_uri": "y9zxx"
   },
   "experimental_gameplay_override": false,
-  "chat_restriction_level": "disabled",
+  "chat_restriction_level": "none",
   "disable_player_interactions": true,
-  "server_editor_connection_policy": -9345,
+  "server_editor_connection_policy": 11081,
   "allow_anonymous_block_drops_in_editor_worlds": true,
-  "level_id": "c:0a9",
-  "world_name": "b0ax",
-  "premium_world_template_id": "",
+  "level_id": ".0",
+  "world_name": "1czycc_",
+  "premium_world_template_id": "z   ",
   "is_trial": false,
-  "rewind_history_size": -7345,
-  "server_authoritative_block_breaking": false,
+  "rewind_history_size": -136,
+  "server_authoritative_block_breaking": true,
   "current_tick": [
-   73,
-   1595101929
+   -193,
+   -1053063164
   ],
-  "enchantment_seed": 16436,
-  "block_properties": [
-   {
-    "name": "",
-    "state": {
-     "type": "compound",
-     "name": "",
-     "value": {
-      "ka": {
-       "type": "compound",
-       "value": {}
-      }
-     }
-    }
-   },
-   {
-    "name": "a::bb0",
-    "state": {
-     "type": "compound",
-     "name": "",
-     "value": {
-      "ka": {
-       "type": "list",
-       "value": {
-        "type": "int",
-        "value": [
-         10,
-         47
-        ]
-       }
-      }
-     }
-    }
-   },
-   {
-    "name": "x0.:bya",
-    "state": {
-     "type": "compound",
-     "name": "",
-     "value": {
-      "ka": {
-       "type": "float",
-       "value": 0.5
-      }
-     }
-    }
-   }
-  ],
-  "multiplayer_correlation_id": "c y_",
-  "server_authoritative_inventory": true,
-  "engine": "19_90 __",
+  "enchantment_seed": 6413,
+  "block_properties": [],
+  "multiplayer_correlation_id": "0a9 b",
+  "server_authoritative_inventory": false,
+  "engine": "",
   "property_data": {
    "type": "compound",
    "name": "",
-   "value": {
-    "ka": {
-     "type": "float",
-     "value": 100.125
-    },
-    "kb": {
-     "type": "list",
-     "value": {
-      "type": "int",
-      "value": [
-       15,
-       40
-      ]
-     }
-    },
-    "kc": {
-     "type": "int",
-     "value": -96433
-    }
-   }
+   "value": {}
   },
   "block_pallette_checksum": [
-   183,
-   22330441
+   6,
+   579276019
   ],
-  "world_template_id": "a634a740-fbd4-52c8-5302-8ade8d34c802",
-  "client_side_generation": true,
+  "world_template_id": "859aed1d-b23b-0aa1-1dd8-3e3d4cba150d",
+  "client_side_generation": false,
   "block_network_ids_are_hashes": false,
-  "server_controlled_sound": false,
-  "has_server_join_info": false,
-  "server_identifier": "0",
-  "scenario_identifier": "c01 yc1b",
-  "world_identifier": "cy_1_xa",
-  "owner_identifier": "9cz_xxa"
+  "server_controlled_sound": true,
+  "has_server_join_info": true,
+  "server_join_info": {
+   "has_gathering_info": true,
+   "gathering_info": {
+    "experience_id": "9686fef8-fc98-7bfb-e74c-e000ca634a74",
+    "experience_name": "",
+    "experience_world_id": "bd452c85-3028-ade8-d34c-80219f92df3c",
+    "experience_world_name": "yc1b0",
+    "creator_id": "y",
+    "target_id": "d840cf27-7441-114a-75d0-b2e570980f8d",
+    "scenario_id": ""
+   },
+   "store_entry_point_info": {
+    "store_id": "xyb",
+    "store_name": " _9a:yaz"
+   },
+   "presence_info": {
+    "world_name": "x .1"
+   }
+  },
+  "server_identifier": "a1 aa0a",
+  "scenario_identifier": "",
+  "world_identifier": "1yyc0y",
+  "owner_identifier": "0aca:x"
  }
 ]

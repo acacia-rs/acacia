@@ -1,7 +1,7 @@
 [
  {
   "window_id": "trading_use_inputs",
-  "window_type": "command_block",
+  "window_type": "jukebox",
   "coordinates": {
    "x": 428,
    "y": -5846,
@@ -11,7 +11,7 @@
  },
  {
   "window_id": "anvil_material",
-  "window_type": "grindstone",
+  "window_type": "blast_furnace",
   "coordinates": {
    "x": -6975,
    "y": -12856,
@@ -31,7 +31,7 @@
  },
  {
   "window_id": "enchant_material",
-  "window_type": "minecart_hopper",
+  "window_type": "horse",
   "coordinates": {
    "x": -14626,
    "y": 19151,

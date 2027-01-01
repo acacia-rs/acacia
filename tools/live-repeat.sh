@@ -11,7 +11,7 @@ opts="-o ConnectTimeout=20 -o ServerAliveInterval=10"
 runs=${1:?usage: tools/live-repeat.sh <runs> [idle]}
 shift
 names=(a b)
-dirs=(work/bds-actions work/bds-actions2)
+dirs=(work/bds-actions-1.26.71.1 work/bds-actions2-1.26.71.1)
 ports=(19170 19172)
 
 for k in "${!names[@]}"; do

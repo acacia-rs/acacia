@@ -1,4 +1,4 @@
-use acacia_proto::packets::{NetworkSettingsCompressionAlgorithm, SetTime, Text, TextCategory, TextContent, TextContentRaw, TextType};
+use acacia_proto::packets::{NetworkSettingsCompressionAlgorithm, NetworkSettingsSctpRecoveryProfile, SetTime, Text, TextCategory, TextContent, TextContentRaw, TextType};
 
 use super::*;
 use crate::intercept::{encode, Interceptor, Verdict};
@@ -104,6 +104,7 @@ fn rewritten_packets_are_recompressed_per_side_after_network_settings() {
         client_throttle: false,
         client_throttle_threshold: 0,
         client_throttle_scalar: 0.0,
+        sctp_recovery_profile: NetworkSettingsSctpRecoveryProfile::Default,
     };
     let (mut server, mut game) = (BatchCodec::default(), BatchCodec::default());
     let out = relay.on_server_message(&batch(&mut server, &[encode(&settings), encode(&text("hi"))])).unwrap();

@@ -1,0 +1,30 @@
+[
+ {
+  "state": "matchmaking",
+  "destination_name": "y"
+ },
+ {
+  "state": "player_left_server",
+  "destination_name": " 09.1xc:",
+  "options": {
+   "triggering_player_name": " 99",
+   "triggered_by_local_player": false
+  }
+ },
+ {
+  "state": "server_shutdown",
+  "destination_name": "c",
+  "options": {
+   "triggering_player_name": "c9._",
+   "triggered_by_local_player": false
+  }
+ },
+ {
+  "state": "match_found",
+  "destination_name": "_ab",
+  "options": {
+   "triggering_player_name": "1_ _cc:0",
+   "triggered_by_local_player": false
+  }
+ }
+]

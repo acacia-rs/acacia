@@ -8,7 +8,8 @@
   "filtered_name": "9",
   "should_track_output": true,
   "tick_delay": -1518532467,
-  "execute_on_first_tick": true
+  "execute_on_first_tick": true,
+  "last_output_is_raw_message": true
  },
  {
   "is_block": true,
@@ -26,7 +27,8 @@
   "filtered_name": "c",
   "should_track_output": false,
   "tick_delay": -466833959,
-  "execute_on_first_tick": true
+  "execute_on_first_tick": true,
+  "last_output_is_raw_message": true
  },
  {
   "is_block": false,
@@ -37,7 +39,8 @@
   "filtered_name": "0..zc",
   "should_track_output": false,
   "tick_delay": -988334150,
-  "execute_on_first_tick": false
+  "execute_on_first_tick": false,
+  "last_output_is_raw_message": false
  },
  {
   "is_block": true,
@@ -55,6 +58,7 @@
   "filtered_name": "cxc .",
   "should_track_output": true,
   "tick_delay": -69168145,
-  "execute_on_first_tick": false
+  "execute_on_first_tick": false,
+  "last_output_is_raw_message": false
  }
 ]

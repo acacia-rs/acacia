@@ -121,7 +121,7 @@ mod tests {
     }
 
     fn chunk(x: i32, z: i32, limit: i32) -> RawPacket {
-        raw(&LevelChunk { x, z, dimension: 0, sub_chunk_count: 0, highest_subchunk_count: Some(limit), cache_enabled: false, blobs: Vec::new(), payload: Default::default() })
+        raw(&LevelChunk { x, z, dimension: 0, sub_chunk_count: 0, highest_subchunk_count: Some(limit), cache_enabled: false, blobs: Vec::new(), payload: Default::default(), client_biome_update: false })
     }
 
     fn response() -> RawPacket {

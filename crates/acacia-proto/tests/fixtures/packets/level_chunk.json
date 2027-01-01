@@ -16,7 +16,8 @@
     3648291885
    ]
   ],
-  "payload": "d76bab"
+  "payload": "d76bab",
+  "client_biome_update": false
  },
  {
   "x": 17146,
@@ -39,7 +40,8 @@
     4103259908
    ]
   ],
-  "payload": "2cd3"
+  "payload": "2cd3",
+  "client_biome_update": false
  },
  {
   "x": -19398,
@@ -62,7 +64,8 @@
     2004388136
    ]
   ],
-  "payload": "b449"
+  "payload": "b449",
+  "client_biome_update": false
  },
  {
   "x": 15256,
@@ -85,6 +88,7 @@
     244446838
    ]
   ],
-  "payload": ""
+  "payload": "",
+  "client_biome_update": false
  }
 ]

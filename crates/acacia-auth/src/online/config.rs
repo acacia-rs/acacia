@@ -66,9 +66,9 @@ impl Default for AuthConfig {
     }
 }
 
-/// The current vanilla release on protocol 2193; keep equal to acacia-proto's `GAME_VERSION`
+/// The current vanilla release on protocol 2259; keep equal to acacia-proto's `GAME_VERSION`
 /// (tools/codegen/data/version.json).
-pub const GAME_VERSION: &str = "1.26.52";
+pub const GAME_VERSION: &str = "1.26.70";
 
 pub(crate) mod endpoints {
     pub const LIVE_DEVICE_CODE: &str = "https://login.live.com/oauth20_connect.srf";

@@ -1,22 +1,22 @@
 [
  {
-  "reason": "empty_auth_from_discovery",
+  "reason": "unspecified_client_instance_disconnection",
   "hide_disconnect_reason": false,
   "message": "0zzcba",
   "filtered_message": "1bzzz9x0"
  },
  {
-  "reason": "world_transfer_not_primary_client",
+  "reason": "service_sign_in_issue",
   "hide_disconnect_reason": false,
   "message": " yb",
   "filtered_message": ":b_xbxa"
  },
  {
-  "reason": "outdated_server",
+  "reason": "no_premium_platform",
   "hide_disconnect_reason": true
  },
  {
-  "reason": "sub_client_login_disabled",
+  "reason": "host_without_keys",
   "hide_disconnect_reason": false,
   "message": "",
   "filtered_message": ""
