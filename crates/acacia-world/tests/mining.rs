@@ -14,7 +14,7 @@ fn hardness_and_material() {
     let stone = mining("minecraft:stone");
     assert_eq!((stone.hardness, stone.material), (1.5, Material::Pickaxe));
     assert_eq!((mining("minecraft:dirt").hardness, mining("minecraft:dirt").material), (0.5, Material::Shovel));
-    assert_eq!(mining("minecraft:obsidian").hardness, 50.0);
+    assert_eq!(mining("minecraft:obsidian").hardness, 35.0);
     assert_eq!(mining("minecraft:oak_log").material, Material::Axe);
     assert_eq!(mining("minecraft:oak_leaves").material, Material::Leaves);
     assert_eq!(mining("minecraft:web").material, Material::Cobweb);

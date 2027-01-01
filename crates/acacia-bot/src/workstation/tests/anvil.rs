@@ -121,7 +121,7 @@ fn grindstone_keeps_curses_and_prices_them() {
     open(&mut state, WindowType::Grindstone);
     state.inventory.ui[usize::from(ui::GRINDSTONE_INPUT)] = enchanted(stack("minecraft:diamond_sword", 1, 51), &[(9, 2)]);
     let request = encode(&state, &grindstone_plan(&state).unwrap());
-    assert_eq!(kinds(&request), [(TypeId::CraftGrindstoneRequest, 16), (TypeId::ResultsDeprecated, 19), (TypeId::Consume, 5), (TypeId::Place, 1)]);
+    assert_eq!(kinds(&request), [(TypeId::CraftGrindstoneRequest, 16), (TypeId::ResultsDeprecated, 20), (TypeId::Consume, 5), (TypeId::Place, 1)]);
     let Content::CraftGrindstoneRequest(grind) = &request.actions[0].content else { panic!() };
     assert_eq!((grind.recipe_network_id, grind.times_crafted, grind.cost), (51, 1, 0), "names the input stack");
     let (craft, _) = grindstone_plan(&state).unwrap();

@@ -2,7 +2,7 @@
 #![allow(unused_parens, unused_imports, unused_variables, clippy::all)]
 
 pub const PROTOCOL_VERSION: i32 = 2259;
-pub const GAME_VERSION: &str = "1.26.70";
+pub const GAME_VERSION: &str = "1.26.71";
 
 pub mod packets;
 pub mod types;

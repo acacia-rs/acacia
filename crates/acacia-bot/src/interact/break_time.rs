@@ -188,11 +188,11 @@ mod tests {
     #[test]
     fn vanilla_times() {
         // Bedrock wiki / in-game: stone by hand 7.5 s, wooden pickaxe 1.15 s; dirt by hand 0.75 s;
-        // obsidian with a diamond pickaxe 9.4 s.
+        // obsidian with a diamond pickaxe 6.6 s (hardness 35; Java has 50).
         assert_eq!(ticks("minecraft:stone", "", |_| {}), Some(150));
         assert_eq!(ticks("minecraft:stone", "minecraft:wooden_pickaxe", |_| {}), Some(23));
         assert_eq!(ticks("minecraft:dirt", "", |_| {}), Some(15));
-        assert_eq!(ticks("minecraft:obsidian", "minecraft:diamond_pickaxe", |_| {}), Some(188));
+        assert_eq!(ticks("minecraft:obsidian", "minecraft:diamond_pickaxe", |_| {}), Some(132));
         assert_eq!(ticks("minecraft:oak_log", "minecraft:stone_axe", |_| {}), Some(15));
         assert_eq!(ticks("minecraft:dirt", "minecraft:iron_shovel", |_| {}), Some(3));
     }

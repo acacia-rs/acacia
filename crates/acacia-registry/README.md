@@ -1,6 +1,6 @@
 # acacia-registry
 
-Edition-neutral Minecraft blocks for Java 26.3 and Bedrock 26.50: a `Block` kind, a `BlockState`, and typed
+Edition-neutral Minecraft blocks for Java 26.3 and Bedrock 26.70: a `Block` kind, a `BlockState`, and typed
 properties. No dependencies, no I/O. Plan: docs/java-edition.md.
 
 ```rust
@@ -52,6 +52,8 @@ Regenerate with `node crates/acacia-registry/tools/gen.mjs crates/acacia-registr
 - `java-26.3-block-dump.json`: `tools/javadump/BlockDump.java` run against the unobfuscated server jar (classpath:
   the bundler's `versions/26.3/*.jar` plus `libraries/**.jar`, which the report run extracts). It gives each
   property's declaring constant and value class, each item's block, and collision boxes per state.
-- `geyser-blocks.nbt`: GeyserMC/mappings `blocks.nbt` at `81700ab` (MIT), the same commit as acacia-anvil.
-- `bedrock-states.tsv`: `cargo run -p acacia-world --example dump_states`. Regenerate it whenever acacia-world's
-  `blocks.bin` changes, then rerun the generator.
+- `geyser-blocks.nbt`: GeyserMC/mappings `blocks.nbt` at `4d3f66f` (MIT), the same commit as acacia-anvil.
+- `geyser-java-blocks.json`: the `reports/blocks.json` of the Java version that commit is for (26.4.1). Its state ids
+  are joined to 26.3's by name and properties (`tools/geyser.mjs`).
+- `bedrock-states.tsv`: written to its cache by acacia-world's `tools/gen-blocks.mjs`. Copy it whenever `blocks.bin` changes,
+  then rerun the generator.

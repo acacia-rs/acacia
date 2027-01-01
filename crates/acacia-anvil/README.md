@@ -38,8 +38,8 @@ coalesce `ChunkChange`s every 500 ms, feed the store, flush. Block entities come
 Output `data/mapping.bin` (layout in the generator, parsed by `src/mapping/blob.rs`) and `data/ambiguous.txt`.
 Inputs in `tools/.cache` (git-ignored):
 
-- `blocks.nbt`, `biomes.json`: GeyserMC/mappings at `81700ab` (Java 26.3 + Bedrock 26.50, MIT), fetched by
-  the generator. `blocks.nbt` is indexed by Java state id; a missing `bedrock_identifier` means the Java name,
+- `blocks.nbt`, `biomes.json`: GeyserMC/mappings at `4d3f66f` (Java 26.4 + Bedrock 26.70, MIT), fetched by
+  the generator. `blocks.nbt` is indexed by that Java version's state id (`geyser-java-blocks.json`, its data report); a missing `bedrock_identifier` means the Java name,
   as in Geyser's `BlockRegistryPopulator`.
 - `java-26.3-blocks.json`: the vanilla data report,
   `java -DbundlerMainClass=net.minecraft.data.Main -jar server-26.3.jar --reports` (`reports/blocks.json`).

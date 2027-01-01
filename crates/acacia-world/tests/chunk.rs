@@ -3,7 +3,7 @@ mod common;
 use acacia_world::{Chunk, Dimension, Error};
 use common::*;
 
-const AIR: u32 = 17025;
+const AIR: u32 = 19888;
 const OW: Dimension = Dimension::overworld(AIR);
 
 fn pattern(seed: u32, distinct: u32) -> Vec<u32> {

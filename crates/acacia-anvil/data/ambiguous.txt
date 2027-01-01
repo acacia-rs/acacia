@@ -110,7 +110,6 @@ minecraft:cherry_trapdoor powered,waterlogged
 minecraft:cherry_wall_hanging_sign waterlogged
 minecraft:cherry_wall_sign waterlogged
 minecraft:chest type,waterlogged
-minecraft:chorus_plant down,east,north,south,up,west
 minecraft:cinnabar_brick_slab waterlogged
 minecraft:cinnabar_brick_stairs waterlogged
 minecraft:cinnabar_brick_wall waterlogged
@@ -219,7 +218,6 @@ minecraft:exposed_copper_trapdoor powered,waterlogged
 minecraft:exposed_cut_copper_slab waterlogged
 minecraft:exposed_cut_copper_stairs waterlogged
 minecraft:exposed_lightning_rod waterlogged
-minecraft:fire east,north,south,up,west
 minecraft:fire_coral waterlogged
 minecraft:fire_coral_fan waterlogged
 minecraft:fire_coral_wall_fan waterlogged
@@ -536,8 +534,6 @@ minecraft:red_stained_glass_pane waterlogged
 minecraft:red_wall_banner <block>
 minecraft:red_wool_slab waterlogged
 minecraft:red_wool_stairs waterlogged
-minecraft:redstone_wire east,north,south,west
-minecraft:repeater locked
 minecraft:resin_brick_slab waterlogged
 minecraft:resin_brick_stairs waterlogged
 minecraft:resin_brick_wall waterlogged
@@ -545,7 +541,7 @@ minecraft:resin_clump waterlogged
 minecraft:sandstone_slab waterlogged
 minecraft:sandstone_stairs waterlogged
 minecraft:sandstone_wall waterlogged
-minecraft:scaffolding bottom,waterlogged
+minecraft:scaffolding waterlogged
 minecraft:sculk_sensor power,waterlogged
 minecraft:sculk_shrieker waterlogged
 minecraft:sculk_vein waterlogged

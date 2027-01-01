@@ -157,7 +157,7 @@ mod tests {
         assert_eq!(shape(&[([0, 0, 0], vine), ([0, 1, 0], stone)], [0, 0, 0]), vec![b([0.0, 0.9375, 0.0], [1.0; 3])]);
         assert_eq!(shape(&[([0, 0, 0], vine)], [0, 0, 0]), vec![FULL]);
 
-        let chorus = id("minecraft:chorus_plant", "");
+        let chorus = first("minecraft:chorus_plant");
         let got = shape(&[([0, 0, 0], chorus), ([0, -1, 0], id("minecraft:end_stone", "")), ([1, 0, 0], chorus)], [0, 0, 0]);
         assert_eq!(got, vec![b([0.125, 0.0, 0.125], [1.0, 0.875, 0.875])]);
 

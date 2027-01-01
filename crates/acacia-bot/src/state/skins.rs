@@ -18,7 +18,8 @@ impl SkinTexture {
     /// `None` when the image doesn't match its size (persona skins without a baked texture).
     fn from_wire(image: SkinImage) -> Option<Self> {
         let (width, height) = (u32::try_from(image.width).ok()?, u32::try_from(image.height).ok()?);
-        (width > 0 && image.data.len() == (width * height * 4) as usize).then(|| Self { width, height, rgba: image.data.to_vec() })
+        let size = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
+        (width > 0 && image.data.len() == size).then(|| Self { width, height, rgba: image.data.to_vec() })
     }
 }
 

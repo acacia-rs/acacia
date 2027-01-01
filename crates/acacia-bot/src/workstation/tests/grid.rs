@@ -39,7 +39,7 @@ fn grid_craft_lays_out_then_shift_clicks_all_crafts() {
     let request = encode(&state, &grid_craft_plan(&state, &recipe, false, 2).unwrap());
     assert_eq!(kinds(&request), [
         (TypeId::CraftRecipe, 12),
-        (TypeId::ResultsDeprecated, 19),
+        (TypeId::ResultsDeprecated, 20),
         (TypeId::Consume, 5),
         (TypeId::Consume, 5),
         (TypeId::Place, 1),
@@ -116,7 +116,7 @@ fn several_results_are_created_one_by_one() {
     let request = encode(&state, &auto_craft_plan(&state, &recipe, 1).unwrap());
     assert_eq!(kinds(&request), [
         (TypeId::CraftRecipeAuto, 13),
-        (TypeId::ResultsDeprecated, 19),
+        (TypeId::ResultsDeprecated, 20),
         (TypeId::Consume, 5),
         (TypeId::Create, 6),
         (TypeId::Place, 1),

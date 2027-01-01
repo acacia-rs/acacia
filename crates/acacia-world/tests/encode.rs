@@ -3,7 +3,7 @@
 use acacia_proto::xxh64;
 use acacia_world::{Chunk, Dimension, Heightmap, SECTION_VOLUME, level_chunk_block_entities, sub_chunk_block_entities};
 
-const AIR: u32 = 17025;
+const AIR: u32 = 19888;
 const WATER: u32 = 900;
 const DIMENSIONS: [Dimension; 3] = [Dimension::overworld(AIR), Dimension::nether(AIR), Dimension::end(AIR)];
 /// Palette sizes on both sides of every bits-per-block step (1, 2, 3, 4, 5, 6, 8, 16).

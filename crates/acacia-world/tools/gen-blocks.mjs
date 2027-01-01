@@ -8,14 +8,16 @@ import * as R from './rules.mjs';
 import { miningTable, UNKNOWN_MINING } from './mining.mjs';
 import { lightFor } from './light.mjs';
 
-const GEYSER_PALETTE = 'block_palette.26_50.nbt';
-const MCDATA_VERSION = '1.26.30';
+const GEYSER_PALETTE = 'block_palette.26_70.nbt';
+const MCDATA_VERSION = '1.26.70';
+const J2B_VERSION = '1.26.30'; // the newest minecraft-data has; only doors read it
 const SOURCES = {
   [GEYSER_PALETTE]: `https://raw.githubusercontent.com/GeyserMC/Geyser/master/core/src/main/resources/bedrock/${GEYSER_PALETTE}`,
   'blockStates.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blockStates.json`,
   'blocks.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blocks.json`,
+  'items.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/items.json`,
   'blockCollisionShapes.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blockCollisionShapes.json`,
-  'blocksJ2B.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${MCDATA_VERSION}/blocksJ2B.json`,
+  'blocksJ2B.json': `https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/bedrock/${J2B_VERSION}/blocksJ2B.json`,
 };
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -84,9 +86,10 @@ function shapeFor({ name, props }) {
   if (computed) return computed;
   const n = R.short(name);
   const key = propsKey(props);
-  const direct = shapeByState.get(`${n}|${key}`) ?? shapeByBlock.get(n);
-  if (direct) return direct;
   const t = R.templateFor(name);
+  // minecraft-data has one shape for every state of a door J2B lacks.
+  const direct = !(t && R.isDoor(name)) && (shapeByState.get(`${n}|${key}`) ?? shapeByBlock.get(n));
+  if (direct) return direct;
   const templ = t && (shapeByState.get(`${t}|${key}`) ?? shapeByBlock.get(t));
   if (templ) return templ;
   unresolved.add(n);
@@ -103,7 +106,7 @@ const shp = (boxes) => {
   return shapeIds.get(k);
 };
 
-const mining = miningTable(mcBlocks);
+const mining = miningTable(mcBlocks, JSON.parse(await load('items.json')));
 const mcByName = new Map(mcBlocks.map((b) => [b.name, b]));
 const noMining = new Set();
 const miningIds = new Map();
@@ -151,6 +154,8 @@ for (const [n, p, sh, fl, lq, fr, h, mi, li] of states) { u16(n); u16(p); u16(sh
 mkdirSync(dirname(out), { recursive: true });
 const blob = Buffer.concat(parts);
 writeFileSync(out, blob);
+// Input of acacia-registry's tools/gen.mjs: the dump_states example can't load a blocks.bin newer than neutral.bin.
+writeFileSync(join(cache, 'bedrock-states.tsv'), palette.map((s) => `${s.name}\t${propsKey(s.props)}\n`).join(''));
 const air = palette.findIndex((s) => s.name === 'minecraft:air');
 console.log(`${states.length} states, ${strings.size} strings, ${shapeList.length} shapes, air=${air}, ${blob.length} bytes`);
 if (unresolved.size) console.log(`full-cube fallback (no shape source): ${[...unresolved].join(' ')}`);

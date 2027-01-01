@@ -38,7 +38,8 @@ pub struct Script {
 }
 
 impl Script {
-    /// BDS 1.26.52 (local test server) from login to ~25 s after spawn, recorded from a bot's join.
+    /// BDS 1.26.52 (local test server) from login to ~25 s after spawn, recorded from a bot's join
+    /// and rewritten for the current protocol (tools/transcode).
     pub fn bds_spawn() -> Self {
         Self::decode(include_bytes!("../fixtures/bds-1.26.52.script")).expect("bundled script decodes")
     }

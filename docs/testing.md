@@ -16,6 +16,9 @@
   self-signed identity, which only hosts like sapling accept):
   `BEDROCK_TRANSPORT=nethernet cargo run -p acacia-client --example afk -- 127.0.0.1:19160 @default 30`.
   In Git Bash, set `MSYS_NO_PATHCONV=1`, or it rewrites `/list` into a Windows path.
+- BDS 1.26.70+ only takes NetherNet, so the offline live runs (live-repeat, drills, swarm benches) need a BDS ≤ 1.26.52
+  and a build on its protocol. Check a bump with `--example online_check` (signed in): strict walk, mining time.
+- After a bump, rewrite the recorded fixtures and traces with `tools/transcode`.
 - `cargo run -p acacia-client --example ping -- play.example.net` pings a server; set `BEDROCK_PROXY` to go through a proxy.
 - Java look against Java Edition itself: `tools/parity/remote.sh [harness]` (docs/parity.md).
 

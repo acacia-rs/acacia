@@ -37,7 +37,7 @@ fn trade_takes_the_result_onto_the_cursor() {
     assert!(fill_ops(&state, 0).unwrap().is_empty(), "already paid");
 
     let request = encode(&state, &trade_plan(&state, 0).unwrap());
-    assert_eq!(kinds(&request), [(TypeId::CraftRecipe, 12), (TypeId::ResultsDeprecated, 19), (TypeId::Consume, 5), (TypeId::Take, 0)]);
+    assert_eq!(kinds(&request), [(TypeId::CraftRecipe, 12), (TypeId::ResultsDeprecated, 20), (TypeId::Consume, 5), (TypeId::Take, 0)]);
     let Content::CraftRecipe(craft) = &request.actions[0].content else { panic!() };
     assert_eq!((craft.recipe_network_id, craft.times_crafted), (4771, 1));
     let Content::Consume(consume) = &request.actions[2].content else { panic!() };

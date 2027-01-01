@@ -43,7 +43,7 @@ fn bedrock_states_classify_as_their_java_blocks() {
     assert_eq!(state(&mut s, "minecraft:end_rod", "facing_direction=2"), Animate::EndRod(IVec3::Z));
     assert_eq!(state(&mut s, "minecraft:lever", "lever_direction=east,open_bit=1"), Animate::Lever { facing: IVec3::NEG_X, attached: IVec3::NEG_X });
     assert_eq!(state(&mut s, "minecraft:lever", "lever_direction=up_north_south,open_bit=0"), Animate::Lever { facing: IVec3::NEG_Z, attached: IVec3::NEG_Y });
-    assert_eq!(state(&mut s, "minecraft:redstone_wire", "redstone_signal=0"), Animate::None);
+    assert_eq!(state(&mut s, "minecraft:redstone_wire", "redstone_east=side,redstone_north=side,redstone_signal=0,redstone_south=side,redstone_west=side"), Animate::None);
 }
 
 #[test]
@@ -146,7 +146,7 @@ fn redstone_wire_colours_match_the_wire_table() {
     let c = wire_color(15);
     assert!((c[0] - 1.0).abs() < 1e-6 && (c[1] - 0.2).abs() < 1e-6 && c[2] == 0.0);
     let mut s = Scene::new();
-    s.place(AT, "minecraft:redstone_wire", "redstone_signal=15");
+    s.place(AT, "minecraft:redstone_wire", "redstone_east=side,redstone_north=side,redstone_signal=15,redstone_south=side,redstone_west=side");
     // Java floors 0.19999999 * 255 to 50 when it packs the colour.
     assert!((0..50).flat_map(|seed| animate(&s, seed)).all(|(o, p, _)| o.ty == Type::Dust && o.color[1] == 50.0 / 255.0 && p.y < 64.1));
 }

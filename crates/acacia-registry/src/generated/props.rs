@@ -132,11 +132,16 @@ pub enum PropId {
     BedrockWallConnectionTypeSouth,
     BedrockWallConnectionTypeWest,
     BedrockWallPostBit,
+    BedrockAge,
+    BedrockVerticalHalf,
+    BedrockPillarAxis,
+    BedrockCorner,
+    BedrockUpsideDownBit,
+    BedrockWeirdoDirection,
     BedrockDirection,
     BedrockTorchFacingDirection,
     BedrockDirection4,
     BedrockCardinalDirection,
-    BedrockPillarAxis,
     BedrockFacingDirection,
     BedrockItemFrameMapBit,
     BedrockItemFramePhotoBit,
@@ -144,10 +149,14 @@ pub enum PropId {
     BedrockConnectionNorth,
     BedrockConnectionSouth,
     BedrockConnectionWest,
+    BedrockBlockFace,
+    BedrockAttachedBit,
+    BedrockDripstoneThickness,
+    BedrockHanging,
     BedrockExplodeBit,
 }
 
-pub(crate) static PROPS: [PropInfo; 139] = [
+pub(crate) static PROPS: [PropInfo; 148] = [
     PropInfo { key: "snowy", values: &["true", "false"] },
     PropInfo { key: "axis", values: &["x", "y", "z"] },
     PropInfo { key: "stage", values: &["0", "1"] },
@@ -274,11 +283,16 @@ pub(crate) static PROPS: [PropInfo; 139] = [
     PropInfo { key: "wall_connection_type_south", values: &["none", "short", "tall"] },
     PropInfo { key: "wall_connection_type_west", values: &["none", "short", "tall"] },
     PropInfo { key: "wall_post_bit", values: &["1", "0"] },
+    PropInfo { key: "age", values: &["0", "1", "2", "3"] },
+    PropInfo { key: "minecraft:vertical_half", values: &["bottom", "top"] },
+    PropInfo { key: "pillar_axis", values: &["x", "y", "z"] },
+    PropInfo { key: "minecraft:corner", values: &["inner_left", "inner_right", "none", "outer_left", "outer_right"] },
+    PropInfo { key: "upside_down_bit", values: &["1", "0"] },
+    PropInfo { key: "weirdo_direction", values: &["0", "1", "2", "3"] },
     PropInfo { key: "direction", values: &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"] },
     PropInfo { key: "torch_facing_direction", values: &["east", "north", "south", "top", "unknown", "west"] },
     PropInfo { key: "direction", values: &["0", "1", "2", "3"] },
     PropInfo { key: "minecraft:cardinal_direction", values: &["east", "north", "south", "west"] },
-    PropInfo { key: "pillar_axis", values: &["x", "y", "z"] },
     PropInfo { key: "facing_direction", values: &["0", "1", "2", "3", "4", "5"] },
     PropInfo { key: "item_frame_map_bit", values: &["1", "0"] },
     PropInfo { key: "item_frame_photo_bit", values: &["1", "0"] },
@@ -286,6 +300,10 @@ pub(crate) static PROPS: [PropInfo; 139] = [
     PropInfo { key: "minecraft:connection_north", values: &["0", "1"] },
     PropInfo { key: "minecraft:connection_south", values: &["0", "1"] },
     PropInfo { key: "minecraft:connection_west", values: &["0", "1"] },
+    PropInfo { key: "minecraft:block_face", values: &["down", "east", "north", "south", "up", "west"] },
+    PropInfo { key: "attached_bit", values: &["1", "0"] },
+    PropInfo { key: "dripstone_thickness", values: &["base", "frustum", "merge", "middle", "tip"] },
+    PropInfo { key: "hanging", values: &["0", "1"] },
     PropInfo { key: "explode_bit", values: &["1", "0"] },
 ];
 
@@ -1172,6 +1190,48 @@ impl Property for BedrockWallPostBit {
     const VALUES: &'static [bool] = &[true, false];
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockAge;
+impl Property for BedrockAge {
+    type Value = u8;
+    const ID: PropId = PropId::BedrockAge;
+    const VALUES: &'static [u8] = &[0, 1, 2, 3];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockVerticalHalf;
+impl Property for BedrockVerticalHalf {
+    type Value = &'static str;
+    const ID: PropId = PropId::BedrockVerticalHalf;
+    const VALUES: &'static [&'static str] = &["bottom", "top"];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockPillarAxis;
+impl Property for BedrockPillarAxis {
+    type Value = &'static str;
+    const ID: PropId = PropId::BedrockPillarAxis;
+    const VALUES: &'static [&'static str] = &["x", "y", "z"];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockCorner;
+impl Property for BedrockCorner {
+    type Value = &'static str;
+    const ID: PropId = PropId::BedrockCorner;
+    const VALUES: &'static [&'static str] = &["inner_left", "inner_right", "none", "outer_left", "outer_right"];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockUpsideDownBit;
+impl Property for BedrockUpsideDownBit {
+    type Value = bool;
+    const ID: PropId = PropId::BedrockUpsideDownBit;
+    const VALUES: &'static [bool] = &[true, false];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockWeirdoDirection;
+impl Property for BedrockWeirdoDirection {
+    type Value = u8;
+    const ID: PropId = PropId::BedrockWeirdoDirection;
+    const VALUES: &'static [u8] = &[0, 1, 2, 3];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BedrockDirection;
 impl Property for BedrockDirection {
     type Value = u8;
@@ -1198,13 +1258,6 @@ impl Property for BedrockCardinalDirection {
     type Value = &'static str;
     const ID: PropId = PropId::BedrockCardinalDirection;
     const VALUES: &'static [&'static str] = &["east", "north", "south", "west"];
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct BedrockPillarAxis;
-impl Property for BedrockPillarAxis {
-    type Value = &'static str;
-    const ID: PropId = PropId::BedrockPillarAxis;
-    const VALUES: &'static [&'static str] = &["x", "y", "z"];
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BedrockFacingDirection;
@@ -1253,6 +1306,34 @@ pub struct BedrockConnectionWest;
 impl Property for BedrockConnectionWest {
     type Value = u8;
     const ID: PropId = PropId::BedrockConnectionWest;
+    const VALUES: &'static [u8] = &[0, 1];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockBlockFace;
+impl Property for BedrockBlockFace {
+    type Value = &'static str;
+    const ID: PropId = PropId::BedrockBlockFace;
+    const VALUES: &'static [&'static str] = &["down", "east", "north", "south", "up", "west"];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockAttachedBit;
+impl Property for BedrockAttachedBit {
+    type Value = bool;
+    const ID: PropId = PropId::BedrockAttachedBit;
+    const VALUES: &'static [bool] = &[true, false];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockDripstoneThickness;
+impl Property for BedrockDripstoneThickness {
+    type Value = &'static str;
+    const ID: PropId = PropId::BedrockDripstoneThickness;
+    const VALUES: &'static [&'static str] = &["base", "frustum", "merge", "middle", "tip"];
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct BedrockHanging;
+impl Property for BedrockHanging {
+    type Value = u8;
+    const ID: PropId = PropId::BedrockHanging;
     const VALUES: &'static [u8] = &[0, 1];
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

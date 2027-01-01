@@ -4,7 +4,7 @@ A collection of Rust crates for making Minecraft: Bedrock Edition bots, clients 
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/DNFJBJBVPr)
 
-_Currently supported Minecraft version: `1.26.51` (protocol `2193`)._
+_Currently supported Minecraft version: `1.26.71` (protocol `2259`)._
 
 > [!WARNING]
 > Acacia is pre-release. APIs change without notice.

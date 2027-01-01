@@ -1,26 +1,25 @@
 # acacia-world
 
-Network-free world state for Bedrock 1.26.5x (protocol 2193): block registry, chunk decoding, and
+Network-free world state for Bedrock 1.26.7x (protocol 2259): block registry, chunk decoding, and
 chunk storage shared between bots on one server.
 
 ## Data sources (regenerate with `node crates/acacia-world/tools/gen-blocks.mjs [cacheDir]`)
 
-- **State list and order**: Geyser `core/src/main/resources/bedrock/block_palette.26_50.nbt` (MIT), 22 091
+- **State list and order**: Geyser `core/src/main/resources/bedrock/block_palette.26_70.nbt` (MIT), 25 047
   states already sorted by FNV-1 64 of the name (the generator asserts this). Includes each state's
   `network_id` (FNV-1a 32 of LE NBT `{name, states}`) for servers with hashed ids (BDS).
-- **Collision**: minecraft-data `bedrock/1.26.30/{blocks,blockStates,blockCollisionShapes,blocksJ2B}.json`
-  (MIT). Already carries most of Boar's Bedrock diffs (chest, trapdoor 0.1825, bed, honey, cactus...).
+- **Collision**: minecraft-data `bedrock/1.26.70/{blocks,items,blockStates,blockCollisionShapes}.json` and
+  `1.26.30/blocksJ2B.json` (MIT). Already carries most of Boar's Bedrock diffs (chest, trapdoor 0.1825, bed, honey, cactus...).
 - **Bedrock overrides, friction, flags**: Boar (MIT) `BedrockCollision.java`, `AbstractBoarBlockState.java`,
   `GeyserBlockMappings.java`; ported into `tools/rules.mjs`.
 - **Mining** (`tools/mining.mjs`): minecraft-data `blocks.json` `hardness`, `material` (→ `Material`) and
-  `harvestTools` (item ids 939 + 5·tier + kind, 1134 = shears → allowed tool kinds + minimum harvest level).
-  Blocks missing from minecraft-data borrow via `templateFor`; the rest (`shelf_mushroom`) get NaN hardness.
+  `harvestTools` (item ids, named by `items.json` → allowed tool kinds + minimum harvest level).
 - **Light** (`tools/light.mjs`): minecraft-data `emitLight`/`filterLight`, corrected from minecraft.wiki/w/Light:
   its Bedrock filter table (leaves and ice 2, slabs 1, beacon 14...) and state-dependent emitters (`lit_*`
   blocks, candles, sea pickles, respawn anchors, copper bulbs, campfires, lava cauldrons, `light_block_N`).
-- Output: `data/blocks.bin` (~610 KB, `include_bytes!`, parsed once on first use).
+- Output: `data/blocks.bin` (~870 KB, `include_bytes!`, parsed once on first use).
 - **Selection** (aim shapes): a static BDS read, packed by `tools/gen-selection.py` into `data/selection.bin` (~80 KB)
-  in `blocks.bin` order. Regenerate it whenever `blocks.bin` changes. `selection::boxes_at(world, registry, pos)`
+  in `blocks.bin` order. Carry it over with `tools/carry-selection.py` whenever `blocks.bin` changes. `selection::boxes_at(world, registry, pos)`
   gives the boxes where a block stands, with its random offset and neighbours. See docs/selection-shapes.md.
 - **Raycast**: `ray::cast(world, origin, dir, reach, shape)` gives the first shape the ray enters, block by block.
   The caller chooses which boxes count.
@@ -73,8 +72,7 @@ If `block_network_ids_are_hashes`, create the world with `BlockIds::Hashed`.
 
 ## Approximate
 
-- minecraft-data shapes are partly Java-derived; blocks new in 26.50 borrow shapes (poplar set → oak,
-  wool/concrete slabs → oak slab); `shelf_mushroom` is assumed to have no collision.
+- minecraft-data shapes are partly Java-derived; `shelf_mushroom` is assumed to have no collision.
 - Stair corners come from the 26.50 `minecraft:corner` state and are assumed to follow Java `StairsShape`.
 - Doors are rebuilt from Boar's Java-keyed rules through J2B, because minecraft-data gives every door state
   the same shape.

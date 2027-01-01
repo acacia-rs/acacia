@@ -38,7 +38,7 @@ fn enchanting_crafts_the_option_and_puts_the_item_back() {
     let state = enchanting_state(10);
     let request = encode(&state, &enchant_plan(&state, 1).unwrap());
     // Request -53 of the 2026-10-02 capture: the lapis goes last, the emptied input by the request id.
-    assert_eq!(kinds(&request), [(TypeId::CraftRecipe, 12), (TypeId::ResultsDeprecated, 19), (TypeId::Consume, 5), (TypeId::Place, 1), (TypeId::Consume, 5)]);
+    assert_eq!(kinds(&request), [(TypeId::CraftRecipe, 12), (TypeId::ResultsDeprecated, 20), (TypeId::Consume, 5), (TypeId::Place, 1), (TypeId::Consume, 5)]);
     let Content::CraftRecipe(craft) = &request.actions[0].content else { panic!() };
     assert_eq!((craft.recipe_network_id, craft.times_crafted), (100_001, 1));
     let Content::Place(place) = &request.actions[3].content else { panic!() };

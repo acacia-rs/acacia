@@ -9,7 +9,11 @@ A static read of BDS 1.26.52.3 (`bedrock_server.exe`, Windows) with bdsre. Nothi
 method, per-family evidence addresses and the generator live outside the repo in the workspace's
 `research/bds-selection-shapes/` (README, `tools/gen_shapes.py` → `shapes.json`).
 `crates/acacia-world/tools/gen-selection.py <shapes.json>` packs that into `data/selection.bin` in `blocks.bin`
-order. Regenerate both after `blocks.bin` changes; the registry asserts that the state counts match.
+order. The registry asserts that the state counts match.
+
+That workspace folder is gone (not found 2027-01-01), so the 26.70 table is carried over, not re-read:
+`crates/acacia-world/tools/carry-selection.py` keeps each 26.50 state's boxes and gives new walls, slabs, stairs and
+`icicle` those of a same-shaped block. `ice_crystal` uses its collision box. None of the new blocks is checked against BDS.
 
 - The pick ray clips `ShapeType::Outline`: `BlockType::clip` (vt+0x18) → `getOutline` (vt+0x40) → `getVisualShape`
   (vt+0x50), which by default is the ctor's `mVisualShape` (unit cube unless set). JSON `minecraft:selection_box`

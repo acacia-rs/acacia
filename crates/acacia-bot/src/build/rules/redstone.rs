@@ -67,7 +67,7 @@ pub fn covered_grass(target: &Block, above: Option<&Block>, w: &BlockView) -> bo
 
 /// States the server derives or that grow: never compared.
 pub fn derived(key: &str) -> bool {
-    matches!(key, "redstone_signal" | "rail_data_bit" | "moisturized_amount" | "growth" | "age" | "age_bit" | "kelp_age")
+    matches!(key, "redstone_signal" | "redstone_north" | "redstone_east" | "redstone_south" | "redstone_west" | "locked" | "rail_data_bit" | "moisturized_amount" | "growth" | "age" | "age_bit" | "kelp_age")
 }
 
 pub fn controlled(name: &str, key: &str) -> bool {

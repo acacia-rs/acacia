@@ -66,7 +66,7 @@ fn recipe_book_craft_consumes_per_cell_and_places_the_result() {
 
     assert_eq!(kinds(&request), [
         (TypeId::CraftRecipeAuto, 13),
-        (TypeId::ResultsDeprecated, 19),
+        (TypeId::ResultsDeprecated, 20),
         (TypeId::Consume, 5),
         (TypeId::Consume, 5),
         (TypeId::Place, 1),
