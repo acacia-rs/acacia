@@ -44,3 +44,5 @@ minecraft:wind_charged
 minecraft:weaving
 minecraft:oozing
 minecraft:infested
+minecraft:freezing
+minecraft:long_freezing

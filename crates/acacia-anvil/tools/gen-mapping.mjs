@@ -3,7 +3,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { joinMappings } from '../../acacia-registry/tools/geyser.mjs';
 import { readNbt } from './nbt.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -11,10 +10,9 @@ const CACHE = process.argv[2] ?? path.join(HERE, '.cache');
 const OUT = path.join(HERE, '..', 'data', 'mapping.bin');
 // GeyserMC/mappings for Java 26.4 + Bedrock 26.70 (MIT).
 const GEYSER = 'https://raw.githubusercontent.com/GeyserMC/mappings/4d3f66faca828944622b037076e63267bfc89dca';
-// Vanilla 26.3 data report: java -DbundlerMainClass=net.minecraft.data.Main -jar server-26.3.jar --reports
-const JAVA_REPORT = 'java-26.3-blocks.json';
-const GEYSER_JAVA_REPORT = 'geyser-java-blocks.json'; // the same report of the Java version GEYSER is for
-const LIGHT_DUMP = 'java-26.3-light.json';
+// Vanilla 26.4.1 data report: java -DbundlerMainClass=net.minecraft.data.Main -jar server-26.4.1.jar --reports
+const JAVA_REPORT = 'java-26.4.1-blocks.json';
+const LIGHT_DUMP = 'java-26.4.1-light.json';
 // Java biomes sharing one Bedrock id: the one a Bedrock id most likely came from.
 const BIOME_PREFERRED = new Set(['minecraft:river', 'minecraft:the_end']);
 
@@ -31,7 +29,7 @@ async function load(name, url) {
 }
 
 const report = JSON.parse(await load(JAVA_REPORT));
-const geyser = joinMappings(report, JSON.parse(await load(GEYSER_JAVA_REPORT)), readNbt(await load('blocks.nbt', `${GEYSER}/blocks.nbt`)).bedrock_mappings);
+const geyser = readNbt(await load('blocks.nbt', `${GEYSER}/blocks.nbt`)).bedrock_mappings;
 const biomes = JSON.parse(await load('biomes.json', `${GEYSER}/biomes.json`));
 // Java's own per-state light data (tools/javadump/LightDump.java) and block tags (unzipped from the jar).
 const light = JSON.parse(await load(LIGHT_DUMP));

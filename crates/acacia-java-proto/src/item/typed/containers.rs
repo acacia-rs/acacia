@@ -116,16 +116,19 @@ pub struct Rarity(pub i32);
 component_value!(Rarity, RARITY, |input| read_varint(input).map(Self), |v, out| VarInt(v.0).write(out));
 
 /// `TooltipDisplay`: the whole tooltip hidden, or just the listed component types' lines.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TooltipDisplay {
+    /// Vanilla's default is true.
+    pub split_lines: bool,
     pub hide_tooltip: bool,
     pub hidden: Vec<i32>,
 }
 component_value!(
     TooltipDisplay,
     TOOLTIP_DISPLAY,
-    |input| Ok(Self { hide_tooltip: bool::read(input)?, hidden: (0..read_len(input)?).map(|_| read_varint(input)).collect::<Result<_, _>>()? }),
+    |input| Ok(Self { split_lines: bool::read(input)?, hide_tooltip: bool::read(input)?, hidden: (0..read_len(input)?).map(|_| read_varint(input)).collect::<Result<_, _>>()? }),
     |v, out| {
+        v.split_lines.write(out);
         v.hide_tooltip.write(out);
         write_varint(v.hidden.len() as i32, out);
         v.hidden.iter().for_each(|&id| write_varint(id, out));

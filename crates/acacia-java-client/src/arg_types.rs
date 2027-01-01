@@ -1,9 +1,11 @@
-//! Command argument types as `ClientboundCommandsPacket` names them (`ArgumentTypeInfos` registry ids and their
-//! `serializeToNetwork` properties), each with the `parse` that decides how much input it takes and whether it fits.
+//! Command argument types as `ClientboundCommandsPacket` names them (`SerializableArgumentTypes` registry ids and
+//! their properties), each with the `parse` that decides how much input it takes and whether it fits.
 //! Boundary: extents and structural errors are vanilla's, but registry and enum values (items, blocks, particles,
 //! slots, criteria, colours) aren't checked against the registries, nor SNBT contents or block properties, so a
 //! command that fails only on such a value parses here; a later sibling of the same name isn't merged into the first.
 
+use acacia_java_proto::registry::COMMAND_ARGUMENT_TYPE;
+use acacia_java_proto::tag::Tag;
 use acacia_java_proto::{Error, Wire, read_varint};
 
 use crate::arg_values::{block_state, item_predicate, item_stack, message, nbt_path, pair, position};
@@ -54,7 +56,7 @@ pub(crate) enum ArgType {
     Tagged,
     IntRange,
     FloatRange,
-    Time { min: i32 },
+    Time { min: Option<i32>, max: Option<i32> },
     ResourceSelector,
     Particle,
     /// `ResourceOrIdArgument`: an identifier or an inline SNBT value.
@@ -72,56 +74,66 @@ fn bounded<T: Wire>(input: &mut &[u8]) -> Result<(Option<T>, Option<T>), Error> 
 }
 
 impl ArgType {
-    /// The type for registry id `parser` with its properties read from the packet; `None` for an id 26.3 doesn't
-    /// have, whose properties can't be skipped.
-    pub(crate) fn read(parser: i32, input: &mut &[u8]) -> Result<Option<Self>, Error> {
+    /// A `SerializableArgumentTypes` entry: the registry id, then the type's own properties.
+    pub(crate) fn read(input: &mut &[u8]) -> Result<Self, Error> {
         use ArgType::*;
-        let flags = |input: &mut &[u8]| u8::read(input);
-        Ok(Some(match parser {
-            0 => Bool,
-            1 => bounded(input).map(|(a, b)| Float(a, b))?,
-            2 => bounded(input).map(|(a, b)| Double(a, b))?,
-            3 => bounded(input).map(|(a, b)| Integer(a, b))?,
-            4 => bounded(input).map(|(a, b)| Long(a, b))?,
-            5 => [Word, Phrase, Greedy].get(read_varint(input)? as usize).cloned().ok_or(Error::Invalid("string argument kind"))?,
-            6 => flags(input).map(|f| Entity { single: f & 1 != 0, players_only: f & 2 != 0 })?,
-            7 => GameProfile,
-            8 | 10 => Position { int: parser == 8 },
-            9 | 11 | 29 => Pair { int: parser == 9 },
-            12 | 13 => Block { tags: parser == 13 },
-            14 => ItemStack,
-            15 => ItemPredicate,
-            16 | 24 | 30 | 33 | 38 | 42 | 49..=51 | 60 => Unquoted,
-            17 => HexColor,
-            18 | 19 | 22 => Snbt,
-            20 => Message,
-            21 => Compound,
-            23 => NbtPath,
-            25 | 34 | 35 => ToSpace,
-            26 => Operation,
-            27 => Particle,
-            28 => Angle,
-            31 => flags(input).map(|f| ScoreHolder { multiple: f & 1 != 0 })?,
-            32 => Swizzle,
-            36 | 41 => Identifier,
-            37 | 44 | 45 => {
-                if parser != 37 {
-                    String::read(input)?;
-                }
-                Tagged
-            }
-            39 => IntRange,
-            40 => FloatRange,
-            43 => Time { min: i32::read(input)? },
-            46 | 47 | 48 => {
+        let name = COMMAND_ARGUMENT_TYPE.name(read_varint(input)?).ok_or(Error::Invalid("argument type"))?;
+        Ok(match name.strip_prefix("minecraft:").unwrap_or(name) {
+            "bool" => Bool,
+            "float" => bounded(input).map(|(a, b)| Float(a, b))?,
+            "double" => bounded(input).map(|(a, b)| Double(a, b))?,
+            "integer" => bounded(input).map(|(a, b)| Integer(a, b))?,
+            "long" => bounded(input).map(|(a, b)| Long(a, b))?,
+            "word" => Word,
+            "quoted_string" => Phrase,
+            "greedy_string" => Greedy,
+            "entity" => u8::read(input).map(|f| Entity { single: f & 1 != 0, players_only: f & 2 != 0 })?,
+            "game_profile" => GameProfile,
+            "block_pos" => Position { int: true },
+            "column_pos" => Pair { int: true },
+            "vec3" => bool::read(input).map(|_| Position { int: false })?,
+            "vec2" => bool::read(input).map(|_| Pair { int: false })?,
+            "rotation" => Pair { int: false },
+            "block_state" => Block { tags: false },
+            "block_predicate" => Block { tags: true },
+            "item_stack" => ItemStack,
+            "item_predicate" => ItemPredicate,
+            "team_color" | "objective" | "scoreboard_slot" | "team" | "entity_anchor" | "gamemode" | "template_mirror" | "template_rotation" | "heightmap"
+            | "swing_animation" => Unquoted,
+            "hex_color" => HexColor,
+            "component" | "style" | "nbt_tag" => Snbt,
+            "message" => Message,
+            "nbt_compound_tag" => Compound,
+            "nbt_path" => NbtPath,
+            "objective_criteria" | "item_slot" | "item_slots" => ToSpace,
+            "operation" => Operation,
+            "particle" => Particle,
+            "angle" => Angle,
+            "score_holder" => bool::read(input).map(|multiple| ScoreHolder { multiple })?,
+            "swizzle" => Swizzle,
+            "resource_location" | "dimension" => Identifier,
+            "function" => Tagged,
+            "resource_or_tag" => String::read(input).map(|_| Tagged)?,
+            "resource" => String::read(input).map(|_| Identifier)?,
+            "resource_selector" => String::read(input).map(|_| ResourceSelector)?,
+            "int_range" => IntRange,
+            "float_range" => FloatRange,
+            "time" => bounded(input).map(|(min, max)| Time { min, max })?,
+            "dialog" | "feature" => ResourceOrId,
+            // `codecWithValidation`: a `context_key_set` id.
+            "loot_table" | "loot_predicate" | "loot_modifier" | "context_float_provider" | "context_int_provider" => read_varint(input).map(|_| ResourceOrId)?,
+            "slot_source" => read_varint(input).map(|_| SlotSource)?,
+            // A regex and an optional error. No vanilla command uses it; its extent is taken as one word.
+            "pattern" => {
                 String::read(input)?;
-                if parser == 48 { ResourceSelector } else { Identifier }
+                if bool::read(input)? {
+                    Tag::read_root(input)?;
+                }
+                ToSpace
             }
-            52..=56 | 58 | 59 => ResourceOrId,
-            57 => SlotSource,
-            61 => Uuid,
-            _ => return Ok(None),
-        }))
+            "uuid" => Uuid,
+            _ => return Err(Error::Invalid("argument type without a known layout")),
+        })
     }
 
     /// `ArgumentType.parse` for its extent: the reader ends after the argument on success.
@@ -176,7 +188,7 @@ impl ArgType {
             }
             IntRange => bounds::<i32>(r, true).map(drop),
             FloatRange => bounds::<f64>(r, true).map(drop),
-            Time { min } => time(r, *min),
+            Time { min, max } => time(r, *min, *max),
             ResourceSelector => Ok(drop(r.read_while(|c| identifier_char(c) || c == u16::from(b'*') || c == u16::from(b'?')))),
             Particle => {
                 r.read_identifier()?;
@@ -249,17 +261,18 @@ fn swizzle(r: &mut Reader) -> Parsed {
     Ok(())
 }
 
-/// `TimeArgument`: a float and a unit of `d`, `s`, `t` or none, rounding to at least `min` ticks.
-fn time(r: &mut Reader, min: i32) -> Parsed {
-    let value = r.read_number::<f32>()?;
+/// `TimeArgument`: a double and a unit of `d`, `s`, `t` or none, rounding to ticks within the bounds.
+fn time(r: &mut Reader, min: Option<i32>, max: Option<i32>) -> Parsed {
+    let value = r.read_number::<f64>()?;
     let factor = match r.read_unquoted().as_str() {
         "d" => 24000.0,
         "s" => 20.0,
         "t" | "" => 1.0,
         _ => return Err(Fail),
     };
-    // `Math.round(float)`.
-    if ((value * factor) + 0.5).floor() < min as f32 { Err(Fail) } else { Ok(()) }
+    // `Math.round(double)`.
+    let ticks = ((value * factor) + 0.5).floor() as i64;
+    if min.is_some_and(|m| ticks < i64::from(m)) || max.is_some_and(|m| ticks > i64::from(m)) { Err(Fail) } else { Ok(()) }
 }
 
 /// `ResourceOrIdArgument`'s grammar: an identifier, else an SNBT value.

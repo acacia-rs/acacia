@@ -1,5 +1,5 @@
 //! Chunk, block, world and dimension packets a server sends in the play state, and the chunk data writer.
-//! Layouts were checked with `javap -p -c` on the 26.3 codec classes; every body is a [`Wire`](crate::Wire), so each
+//! Layouts were checked with `javap -p -c` on the 26.4.1 codec classes; every body is a [`Wire`](crate::Wire), so each
 //! round-trips. Ids are in [`crate::ids::play::clientbound`].
 
 pub mod batch;

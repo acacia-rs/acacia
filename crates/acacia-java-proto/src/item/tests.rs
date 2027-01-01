@@ -1,7 +1,7 @@
 use super::*;
 use crate::write_varint;
 
-const DIAMOND_PICKAXE: i32 = 1052;
+const DIAMOND_PICKAXE: i32 = 1075;
 const TEXT: &[u8] = &[8, 0, 2, b'h', b'i'];
 const COMPOUND: &[u8] = &[10, 8, 0, 1, b'k', 0, 1, b'v', 0];
 const F32: &[u8] = &[0x3f, 0x80, 0, 0];
@@ -55,7 +55,7 @@ fn block_predicate() -> Vec<u8> {
     cat(&[&[1], HOLDER_SET_IDS, &[1], &properties, &[1], COMPOUND, &exact, &partial])
 }
 
-/// A sample value for every component the server can send, built from the 26.3 stream codecs.
+/// A sample value for every component the server can send, built from the 26.4.1 stream codecs.
 fn samples() -> Vec<(i32, Vec<u8>)> {
     let consume_effects = cat(&[
         &[5],
@@ -92,12 +92,12 @@ fn samples() -> Vec<(i32, Vec<u8>)> {
         (15, vec![0]),
         (16, cat(&[&[2], &attribute(&cat(&[&v(2), TEXT])), &attribute(&v(0))])),
         (17, cat(&[&[1], F32, &[2, 1, 0], &[1], &s("x"), &[1], &[0, 0, 0, 7]])),
-        (18, vec![1, 2, 3, 6]),
+        (18, vec![1, 1, 2, 3, 6]),
         (19, v(2)),
         (20, vec![]),
         (21, vec![1]),
         (23, cat(&[&v(4), F32, &[0]])),
-        (24, cat(&[F32, &v(1), &sound_direct(), &[1], &consume_effects])),
+        (24, cat(&[F32, &v(1), &[1], &sound_direct(), &[1], &consume_effects])),
         (25, template()),
         (26, cat(&[F32, &[1], &s("a:b")])),
         (27, holder_set_tag()),
@@ -105,7 +105,7 @@ fn samples() -> Vec<(i32, Vec<u8>)> {
         (29, cat(&[&v(1), F32])),
         (30, F32.repeat(6)),
         (31, v(15)),
-        (32, cat(&[&v(4), SOUND_REF, &[1], &s("minecraft:diamond"), &[0], &[1], HOLDER_SET_IDS, &[1, 1, 1, 0, 0], &sound_direct()])),
+        (32, cat(&[&v(4), &[1], SOUND_REF, &[1], &s("minecraft:diamond"), &[0], &[1], HOLDER_SET_IDS, &[1, 1, 1, 0, 0], &[1], &sound_direct()])),
         (33, HOLDER_SET_IDS.to_vec()),
         (34, vec![]),
         (35, s("a:b")),
@@ -118,58 +118,58 @@ fn samples() -> Vec<(i32, Vec<u8>)> {
         (42, v(3)),
         (43, v(0)),
         (44, v(4)),
-        (45, vec![0]),
-        (46, v(14)),
-        (47, vec![0, 0x11, 0x22, 0x33]),
-        (48, v(42)),
-        (50, v(1)),
-        (51, cat(&[&[1], &template()])),
-        (52, cat(&[&[2], &template(), &template()])),
-        (53, cat(&[&[1], &v(9), &[1], &[0, 0, 0, 1], &[1], &mob_effect(), &[1], &s("x")])),
-        (54, F32.to_vec()),
-        (55, cat(&[&[1], &v(3), &v(160)])),
-        (56, cat(&[&[2], &s("p1"), &[0], &s("p2"), &[1], &s("f")])),
-        (57, cat(&[&s("t"), &[0], &s("me"), &v(0), &[1], TEXT, &[1], TEXT, &[1]])),
-        (58, cat(&[&v(0), &s("a:b"), TEXT, &v(0), &s("c:d"), TEXT, &[1]])),
-        (58, cat(&[&v(3), &v(4)])),
-        (60, cat(&[&v(12), COMPOUND])),
-        (61, COMPOUND.to_vec()),
-        (62, cat(&[&v(3), COMPOUND])),
-        (63, cat(&[&[0], SOUND_REF, F32, F32, &v(1), TEXT])),
-        (64, v(2)),
-        (64, cat(&[&[0], &s("a:b"), TEXT])),
+        (46, vec![0]),
+        (47, v(14)),
+        (48, vec![0, 0x11, 0x22, 0x33]),
+        (49, v(42)),
+        (51, v(1)),
+        (52, cat(&[&[1], &template()])),
+        (53, cat(&[&[2], &template(), &template()])),
+        (54, cat(&[&[1], &v(9), &[1], &[0, 0, 0, 1], &[1], &mob_effect(), &[1], &s("x")])),
+        (55, F32.to_vec()),
+        (56, cat(&[&[1], &v(3), &v(160)])),
+        (57, cat(&[&[2], &s("p1"), &[0], &s("p2"), &[1], &s("f")])),
+        (58, cat(&[&s("t"), &[0], &s("me"), &v(0), &[1], TEXT, &[1], TEXT, &[1]])),
+        (59, cat(&[&v(0), &s("a:b"), TEXT, &v(0), &s("c:d"), TEXT, &[1]])),
+        (59, cat(&[&v(3), &v(4)])),
+        (61, cat(&[&v(12), COMPOUND])),
+        (62, COMPOUND.to_vec()),
+        (63, cat(&[&v(3), COMPOUND])),
+        (64, cat(&[&[0], SOUND_REF, F32, F32, &v(1), TEXT])),
         (65, v(2)),
-        (66, cat(&[&[0], &sound_direct(), TEXT, F32, &v(15)])),
-        (67, holder_set_tag()),
-        (69, cat(&[&[1], &s("minecraft:overworld"), &[0; 8], &[1]])),
-        (70, explosion.clone()),
-        (71, cat(&[&v(2), &[1], &explosion])),
-        (72, cat(&[&[1], &[0; 16], &s("Notch"), &[1], &s("textures"), &s("v"), &[1], &s("sig"), &[1], &s("a:b"), &[0, 0], &[1, 1]])),
-        (72, cat(&[&[0], &[1], &s("Notch"), &[0], &[0], &[0, 0, 0], &[0]])),
-        (73, s("a:b")),
-        (74, cat(&[&[2], &v(0), &s("a:b"), &s("k"), &v(3), &v(7), &v(1)])),
-        (75, v(1)),
-        (76, cat(&[&[1], &template(), &[0, 0, 1], &template()])),
-        (77, cat(&[&[3, 1], &template(), &[0, 1], &template()])),
-        (78, cat(&[&[1], &s("facing"), &s("north")])),
-        (79, cat(&[&[1], &v(5), COMPOUND, &v(100), &v(600)])),
-        (80, template()),
-        (83, SOUND_REF.to_vec()),
-        (83, sound_direct()),
-        (84, cat(&[&[1], &[0, 0, 0, 1]])),
-        (85, cat(&[&[0], &s("a:b"), &[1], F32])),
-        (86, cat(&[&[1], &[0, 0, 0, 1], &[0], &s("c:d")])),
-        (87, cat(&[HOLDER_SET_IDS, F32])),
-        (109, cat(&[&[0], &v(2), &v(1), &s("a:b"), &[1], TEXT, &[0]])),
-        (118, cat(&[&texts(4), &[1], &texts(4), &v(0), &[1]])),
-        (119, cat(&[&texts(4), &[0], &v(15), &[0]])),
-        (120, vec![]),
+        (65, cat(&[&[0], &s("a:b"), TEXT])),
+        (66, v(2)),
+        (67, cat(&[&[0], &sound_direct(), TEXT, F32, &v(15)])),
+        (68, holder_set_tag()),
+        (70, cat(&[&[1], &s("minecraft:overworld"), &[0; 8], &[1]])),
+        (71, explosion.clone()),
+        (72, cat(&[&v(2), &[1], &explosion])),
+        (73, cat(&[&[1], &[0; 16], &s("Notch"), &[1], &s("textures"), &s("v"), &[1], &s("sig"), &[1], &s("a:b"), &[0, 0], &[1, 1]])),
+        (73, cat(&[&[0], &[1], &s("Notch"), &[0], &[0], &[0, 0, 0], &[0]])),
+        (74, s("a:b")),
+        (75, cat(&[&[2], &v(0), &s("a:b"), &s("k"), &v(3), &v(7), &v(1)])),
+        (76, v(1)),
+        (77, cat(&[&[1], &template(), &[0, 0, 1], &template()])),
+        (78, cat(&[&[3, 1], &template(), &[0, 1], &template()])),
+        (79, cat(&[&[1], &s("facing"), &s("north")])),
+        (80, cat(&[&[1], &v(5), COMPOUND, &v(100), &v(600)])),
+        (81, template()),
+        (84, SOUND_REF.to_vec()),
+        (84, sound_direct()),
+        (85, cat(&[&[1], &[0, 0, 0, 1]])),
+        (86, cat(&[&[0], &s("a:b"), &[1], F32])),
+        (87, cat(&[&[1], &[0, 0, 0, 1], &[0], &s("c:d")])),
+        (88, cat(&[HOLDER_SET_IDS, F32])),
+        (110, cat(&[&[0], &v(2), &v(1), &s("a:b"), &[1], TEXT, &[0]])),
+        (119, cat(&[&texts(4), &[1], &texts(4), &v(0), &[1]])),
+        (120, cat(&[&texts(4), &[0], &v(15), &[0]])),
+        (121, vec![]),
     ];
-    samples.extend((88..=108).chain(110..=117).chain([121]).map(|id| (id, v(1))));
+    samples.extend((89..=109).chain(111..=118).chain([122]).map(|id| (id, v(1))));
     samples
 }
 
-const NOT_SYNCED: [i32; 7] = [0, 22, 49, 59, 68, 81, 82];
+const NOT_SYNCED: [i32; 8] = [0, 22, 45, 50, 60, 69, 82, 83];
 
 fn stack_with(id: i32, value: &[u8]) -> Vec<u8> {
     cat(&[&[1], &v(1), &[1, 0], &v(id), value])
@@ -214,7 +214,7 @@ fn damaged_named_efficiency_pickaxe_is_byte_exact() {
     // Enchantment ids are the session's synced registry order; 8 stands in for efficiency.
     #[rustfmt::skip]
     let wire = [
-        0x01, 0x9c, 0x08, 0x03, 0x00,
+        0x01, 0xb3, 0x08, 0x03, 0x00,
         0x03, 0x64,
         0x0d, 0x01, 0x08, 0x05,
         0x06, 0x08, 0x00, 0x05, b'M', b'i', b'n', b'e', b'r',
@@ -283,9 +283,9 @@ fn an_edited_typed_field_beats_the_raw_bytes_read_with_it() {
 #[test]
 fn nested_templates_carry_their_own_patches() {
     // A bundle holding a bundle holding a damaged item; the decoded outer patch keeps only its own damage.
-    let inner = cat(&[&v(1153), &v(1), &[1, 0], &v(52), &[1], &template()]);
+    let inner = cat(&[&v(1153), &v(1), &[1, 0], &v(53), &[1], &template()]);
     let value = cat(&[&[1], &inner]);
-    let bytes = cat(&[&[1], &v(1153), &[2, 0], &v(52), &value, &v(DAMAGE), &v(7)]);
+    let bytes = cat(&[&[1], &v(1153), &[2, 0], &v(53), &value, &v(DAMAGE), &v(7)]);
     let stack = <Option<ItemStack>>::read(&mut &bytes[..]).unwrap().unwrap();
     assert_eq!(stack.components.damage, Some(7));
 }
@@ -294,8 +294,8 @@ fn nested_templates_carry_their_own_patches() {
 fn hostile_nesting_is_cut_off() {
     let mut value = Vec::new();
     for _ in 0..MAX_DEPTH + 4 {
-        value.extend(cat(&[&[1], &v(1153), &v(1), &[1, 0], &v(52)]));
+        value.extend(cat(&[&[1], &v(1153), &v(1), &[1, 0], &v(53)]));
     }
-    let bytes = cat(&[&[1], &v(1153), &[1, 0], &v(52), &value]);
+    let bytes = cat(&[&[1], &v(1153), &[1, 0], &v(53), &value]);
     assert_eq!(<Option<ItemStack>>::read(&mut &bytes[..]), Err(Error::TooDeep(MAX_DEPTH)));
 }

@@ -37,7 +37,7 @@ export function writeTags(kind, typeName, names) {
   const words = Math.ceil(names.length / 64);
   const index = new Map(names.map((n, i) => [n, i]));
   let out = `${HEADER}use crate::tag::Tag;\n\n`;
-  out += `/// Java 26.3 ${kind} tags, resolved (nested tags expanded).\n`;
+  out += `/// Java 26.4.1 ${kind} tags, resolved (nested tags expanded).\n`;
   out += `#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\n#[repr(u16)]\npub enum ${typeName} {\n`;
   out += files.map((t) => `    ${camel(t)},\n`).join('');
   out += '}\n\n';

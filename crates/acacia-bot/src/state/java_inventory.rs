@@ -5,6 +5,7 @@
 use acacia_client::proto::nbt::{Nbt, Value};
 use acacia_java_client::Inventory as JavaInventory;
 use acacia_java_proto::item::ItemStack as JavaStack;
+use acacia_java_proto::registry::MENU;
 use acacia_client::proto::types::WindowType;
 use acacia_world::neutral::Item;
 
@@ -17,8 +18,6 @@ const ARMOR_START: usize = 5;
 const MAIN_START: usize = 9;
 /// The crafting grid's first slot, in window 0 and in a crafting table's menu; slot 0 is the result.
 pub(crate) const GRID_START: usize = 1;
-/// `minecraft:crafting`'s menu id.
-pub(crate) const CRAFTING_MENU: i32 = 12;
 
 /// `java` in Bedrock's terms; `enchantments` names the enchantment ids (the registry's order), which become
 /// Bedrock's `ench` list.
@@ -64,7 +63,7 @@ pub(crate) fn mirror(inventory: &mut Inventory, java: &JavaInventory) {
     for i in 0..4 {
         inventory.ui[usize::from(ui::CRAFTING_2X2) + i] = stack(java.slot(GRID_START + i));
     }
-    let table = java.window.as_ref().filter(|w| w.menu == CRAFTING_MENU);
+    let table = java.window.as_ref().filter(|w| is_crafting(w.menu));
     for i in 0..9 {
         inventory.ui[usize::from(ui::CRAFTING_3X3) + i] = stack(table.and_then(|w| w.slots.get(GRID_START + i)?.as_ref()));
     }
@@ -126,7 +125,7 @@ pub(crate) fn mirror_window(containers: &mut Containers, java: &JavaInventory) {
             slots,
         }),
     }
-    let furnace = matches!(window.menu, 10 | 14 | 22);
+    let furnace = matches!(window_type(window.menu), WindowType::BlastFurnace | WindowType::Furnace | WindowType::Smoker);
     containers.data = window.data.iter().map(|&(id, value)| (i32::from(bedrock_property(furnace, id)), i32::from(value))).collect();
 }
 
@@ -141,28 +140,34 @@ fn bedrock_property(furnace: bool, id: i16) -> i16 {
     }
 }
 
-/// A `minecraft:menu` registry id (26.3) as the Bedrock window that shows the same container.
+/// The crafting table's menu, as opposed to window 0's own grid.
+pub(crate) fn is_crafting(menu: i32) -> bool {
+    window_type(menu) == WindowType::Workbench
+}
+
+/// A `minecraft:menu` registry id as the Bedrock window that shows the same container.
 fn window_type(menu: i32) -> WindowType {
-    match menu {
-        0..=5 | 20 => WindowType::Container,
-        6 => WindowType::Dispenser,
-        7 => WindowType::Crafter,
-        8 => WindowType::Anvil,
-        9 => WindowType::Beacon,
-        10 => WindowType::BlastFurnace,
-        11 => WindowType::BrewingStand,
-        12 => WindowType::Workbench,
-        13 => WindowType::Enchantment,
-        14 => WindowType::Furnace,
-        15 => WindowType::Grindstone,
-        16 => WindowType::Hopper,
-        17 => WindowType::Lectern,
-        18 => WindowType::Loom,
-        19 => WindowType::Trading,
-        21 => WindowType::SmithingTable,
-        22 => WindowType::Smoker,
-        23 => WindowType::Cartography,
-        24 => WindowType::Stonecutter,
+    let Some(name) = MENU.name(menu).and_then(|n| n.strip_prefix("minecraft:")) else { return WindowType::None };
+    match name {
+        "generic_9x1" | "generic_9x2" | "generic_9x3" | "generic_9x4" | "generic_9x5" | "generic_9x6" | "shulker_box" => WindowType::Container,
+        "generic_3x3" => WindowType::Dispenser,
+        "crafter_3x3" => WindowType::Crafter,
+        "anvil" => WindowType::Anvil,
+        "beacon" => WindowType::Beacon,
+        "blast_furnace" => WindowType::BlastFurnace,
+        "brewing_stand" => WindowType::BrewingStand,
+        "crafting" => WindowType::Workbench,
+        "enchantment" => WindowType::Enchantment,
+        "furnace" => WindowType::Furnace,
+        "grindstone" => WindowType::Grindstone,
+        "hopper" => WindowType::Hopper,
+        "lectern" => WindowType::Lectern,
+        "loom" => WindowType::Loom,
+        "merchant" => WindowType::Trading,
+        "smithing" => WindowType::SmithingTable,
+        "smoker" => WindowType::Smoker,
+        "cartography_table" => WindowType::Cartography,
+        "stonecutter" => WindowType::Stonecutter,
         _ => WindowType::None,
     }
 }
@@ -171,6 +176,12 @@ fn window_type(menu: i32) -> WindowType {
 mod tests {
     use super::*;
     use crate::interact::breaking::{enchantment_level, EFFICIENCY};
+
+    #[test]
+    fn every_menu_but_the_jukebox_has_a_bedrock_window() {
+        let unmapped: Vec<_> = MENU.names().filter(|n| window_type(MENU.id(n).unwrap()) == WindowType::None).collect();
+        assert_eq!(unmapped, ["minecraft:jukebox"]);
+    }
 
     #[test]
     fn java_enchantments_become_bedrock_ench_entries() {

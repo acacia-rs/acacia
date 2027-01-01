@@ -3,7 +3,7 @@
 # tools/java-online.sh <java_online binary> <token dir> [seconds] [chat]. The first run prints a device code
 # ("SIGN IN: open … and enter …") and waits for the account holder; later runs reuse the token dir.
 # `chat` sends a signed line and /msg with secure chat enforced, then prints the server's chat log lines.
-# Keep the token dir outside every repo. Takes the heavy lock; logs in ~/java-truth/grim/online.
+# Keep the token dir outside every repo. Takes the heavy lock; logs in ~/java-truth/grim-26.4.1/online.
 . "$(dirname "$0")/java-paper.sh"
 BIN=$1 TOKENS=$2 SECS=${3:-30} MODE=$4
 R=$G/online

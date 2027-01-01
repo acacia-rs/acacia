@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use acacia_java_physics::attributes::{Attribute, Operation};
+use acacia_java_physics::attributes::Attribute;
 use acacia_java_physics::{Aabb, Blocks, Keys, Player};
 use acacia_registry::{Block, BlockState};
 
@@ -82,17 +82,9 @@ fn seed(player: &mut Player, line: &Line) {
     player.keys = line.keys;
 }
 
-/// The client's `movement_speed` modifiers for the traced effects and powder snow freeze, sprint kept as simulated.
+/// The client's `movement_speed` modifiers as traced, sprint kept as simulated.
 fn sync_speed(player: &mut Player, line: &Line) {
-    let effect = |id: &str, per_level: f32, amp: Option<u8>| {
-        amp.map(|a| (format!("minecraft:effect.{id}"), per_level as f64 * (f64::from(a) + 1.0), Operation::AddMultipliedTotal))
-    };
-    let freeze = (line.speed_add != 0.0).then(|| ("minecraft:powder_snow".to_owned(), line.speed_add, Operation::AddValue));
-    let modifiers: Vec<_> = [freeze, effect("speed", 0.2, line.effects.speed), effect("slowness", -0.15, line.effects.slowness)]
-        .into_iter()
-        .flatten()
-        .collect();
-    player.attributes.sync(Attribute::MovementSpeed, Attribute::MovementSpeed.default_value(), &modifiers);
+    player.attributes.sync(Attribute::MovementSpeed, Attribute::MovementSpeed.default_value(), &line.speed);
     player.attributes.set_sprinting(player.sprinting);
 }
 

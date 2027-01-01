@@ -68,7 +68,7 @@ mod tests {
     use crate::server::round_trip;
 
     #[test]
-    fn ids_match_the_26_3_reports() {
+    fn ids_match_the_reports() {
         assert_eq!((clientbound::STATUS_RESPONSE, clientbound::PONG_RESPONSE), (0, 1));
         assert_eq!((serverbound::STATUS_REQUEST, serverbound::PING_REQUEST), (0, 1));
     }
@@ -77,8 +77,8 @@ mod tests {
     fn status_response_carries_escaped_json() {
         let status = ServerStatus {
             description: "a \"b\"\n".into(),
-            version_name: "26.3".into(),
-            protocol: 777,
+            version_name: "26.4.1".into(),
+            protocol: 779,
             max_players: 1,
             online_players: 0,
             enforces_secure_chat: false,

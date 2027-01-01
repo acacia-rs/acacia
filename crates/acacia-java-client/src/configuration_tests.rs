@@ -1,7 +1,7 @@
 //! A stand-in server walks the client through login queries, configuration's answers and a reconfiguration in play.
 
 use acacia_java_proto::packets::{
-    Brand, ClientInformation, CookieRequest, CookieResponse, CustomQueryAnswer, Empty, KeepAlive, LoginFinished, Ping, ResourcePackPush,
+    Brand, ClientInformation, CookieRequest, CookieResponse, CustomQueryAnswer, Empty, KeepAlive, LoginFinished, ModList, Ping, ResourcePackPush,
     ResourcePackResponse, StoreCookie,
 };
 use acacia_java_proto::{VarInt, Wire, ids};
@@ -32,10 +32,12 @@ async fn serve(stream: TcpStream) {
     let answer: CustomQueryAnswer = expect(&mut c, login::serverbound::CUSTOM_QUERY_ANSWER).await;
     assert_eq!(answer, CustomQueryAnswer { transaction: VarInt(7), payload: None });
 
-    c.send(login::clientbound::LOGIN_FINISHED, &LoginFinished { uuid: 1, name: "Cfg".into() }).await.unwrap();
+    c.send(login::clientbound::LOGIN_FINISHED, &LoginFinished { uuid: 1, name: "Cfg".into(), ..Default::default() }).await.unwrap();
     expect::<Empty>(&mut c, login::serverbound::LOGIN_ACKNOWLEDGED).await;
     let brand: Brand = expect(&mut c, cfg::serverbound::CUSTOM_PAYLOAD).await;
     assert_eq!(brand.brand, "vanilla");
+    let mods: ModList = expect(&mut c, cfg::serverbound::CUSTOM_PAYLOAD).await;
+    assert_eq!(mods, ModList { channel: "minecraft:mod_list".into(), count: VarInt(0) });
     let info: ClientInformation = expect(&mut c, cfg::serverbound::CLIENT_INFORMATION).await;
     assert_eq!(info.language, "en_us");
 

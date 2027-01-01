@@ -6,7 +6,7 @@ use crate::column::JavaColumn;
 use crate::props::{self, DOWN, EAST, NORTH, PropsTable, SOUTH, StateProps, UP, WEST};
 use crate::section::Blocks;
 
-/// Java 26.3 dampens by 0, 1 or 15 only (`light::tests`), kept as classes 0, 1 and 3; `step` turns a
+/// Java 26.4.1 dampens by 0, 1 or 15 only (`light::tests`), kept as classes 0, 1 and 3; `step` turns a
 /// class back into its cost.
 pub(super) fn cell_of(p: StateProps) -> Cell {
     let class = match p.opacity {

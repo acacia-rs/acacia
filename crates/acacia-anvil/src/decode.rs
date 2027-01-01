@@ -1,7 +1,7 @@
 //! Reads back the chunk NBT `encode.rs` writes (blocks and biomes), so a column evicted from memory can
 //! serve as a neighbour again (store/disk.rs). Light is not read: it follows from the blocks.
 
-use crate::column::{JavaColumn, SectionBiomes};
+use crate::column::JavaColumn;
 use crate::mapping::{self, JavaState};
 use crate::nbt;
 use crate::pack::{biome_bits, block_bits, unpack};
@@ -176,20 +176,8 @@ pub fn decode_chunk(bytes: &[u8]) -> Result<JavaColumn, DecodeError> {
             .iter()
             .map(state)
             .collect::<Result<Vec<_>, _>>()?;
-        sections.push(match palette.as_slice() {
-            [] => return Err(DecodeError("empty palette")),
-            [one] => Blocks::Uniform(*one),
-            _ => {
-                if !unpack(bs.longs(), block_bits(palette.len()), &mut idx) {
-                    return Err(DecodeError("short block data"));
-                }
-                for (o, &p) in states.iter_mut().zip(&idx) {
-                    *o = *palette.get(p as usize).ok_or(DecodeError("index"))?;
-                }
-                Blocks::from_full(&states)
-            }
-        });
-        biomes.push(section_biomes(s, &mut idx[..64])?);
+        sections.push(container(&palette, bs.longs(), block_bits(palette.len()), &mut idx, &mut states)?);
+        biomes.push(section_biomes(s, &mut idx, &mut states)?);
     }
     Ok(JavaColumn {
         x: root.int("xPos")?,
@@ -213,28 +201,38 @@ fn state(entry: &Tag) -> Result<JavaState, DecodeError> {
         .ok_or(DecodeError("unknown state"))
 }
 
-fn section_biomes(section: &Tag, idx: &mut [u16]) -> Result<SectionBiomes, DecodeError> {
+fn section_biomes(section: &Tag, idx: &mut [u16], cells: &mut [u16; VOLUME]) -> Result<Blocks, DecodeError> {
     let b = section.get("biomes").ok_or(DecodeError("no biomes"))?;
     let table = mapping::biomes();
-    let palette = b
+    let ids = b
         .list("palette")?
         .iter()
         .map(|t| table.index(t.str()?).ok_or(DecodeError("unknown biome")))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut out = [0u16; 64];
-    match palette.as_slice() {
-        [] => return Err(DecodeError("empty biome palette")),
-        [one] => out.fill(*one),
+    container(&ids, b.longs(), biome_bits(ids.len()), idx, cells)
+}
+
+/// A section from its palette and packed indices; a one-entry palette has no data.
+fn container(
+    palette: &[u16],
+    longs: &[u64],
+    bits: u32,
+    idx: &mut [u16],
+    cells: &mut [u16; VOLUME],
+) -> Result<Blocks, DecodeError> {
+    match palette {
+        [] => Err(DecodeError("empty palette")),
+        [one] => Ok(Blocks::Uniform(*one)),
         _ => {
-            if !unpack(b.longs(), biome_bits(palette.len()), idx) {
-                return Err(DecodeError("short biome data"));
+            if !unpack(longs, bits, idx) {
+                return Err(DecodeError("short data"));
             }
-            for (o, &p) in out.iter_mut().zip(idx.iter()) {
+            for (o, &p) in cells.iter_mut().zip(idx.iter()) {
                 *o = *palette.get(p as usize).ok_or(DecodeError("index"))?;
             }
+            Ok(Blocks::from_full(cells))
         }
     }
-    Ok(out)
 }
 
 #[cfg(test)]

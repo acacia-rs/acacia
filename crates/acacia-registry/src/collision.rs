@@ -1,4 +1,4 @@
-//! Java collision boxes per state, dumped from the 26.3 jar with an empty context at the origin. Blocks whose shape
+//! Java collision boxes per state, dumped from the 26.4.1 jar with an empty context at the origin. Blocks whose shape
 //! depends on the entity or on neighbours (scaffolding, powder snow) give that context's shape here.
 
 use std::sync::OnceLock;

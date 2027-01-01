@@ -20,8 +20,8 @@ fn reencoding_a_decoded_chunk_gives_the_same_bytes() {
         };
     }
     let wide: [JavaState; VOLUME] = std::array::from_fn(|i| (i * 7 % 3000) as JavaState);
-    let mut biomes = vec![[3u16; 64]; 24];
-    biomes[5] = std::array::from_fn(|i| (i % 5) as u16);
+    let mut biomes = vec![Blocks::Uniform(3u16); 24];
+    biomes[5] = Blocks::from_full(&std::array::from_fn(|i| (i % 5) as u16));
     let col = JavaColumn {
         x: -7,
         z: 40,
@@ -48,6 +48,7 @@ fn reencoding_a_decoded_chunk_gives_the_same_bytes() {
     encode_chunk(&col, &light, &[], &props, &mut scratch, &mut a);
     let back = decode_chunk(&a).unwrap();
     assert_eq!((back.x, back.z, back.min_section), (-7, 40, -4));
+    assert!((0..VOLUME).all(|i| back.biomes[5].get(i) == (i % 5) as u16 && back.biomes[4].get(i) == 3));
     encode_chunk(&back, &light, &[], &props, &mut scratch, &mut b);
     assert!(a == b, "re-encoded NBT differs");
 }

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use acacia_java_proto::dialog::Dialog;
 use acacia_java_proto::packets::{
-    Brand, ClientInformation, CookieRequest, CookieResponse, Empty, KeepAlive, Ping, ResourcePackPush, ResourcePackResponse, SelectKnownPacks,
+    Brand, ClientInformation, CookieRequest, CookieResponse, Empty, KeepAlive, ModList, Ping, ResourcePackPush, ResourcePackResponse, SelectKnownPacks,
     StoreCookie,
 };
 use acacia_java_proto::tag::Tag;
@@ -70,8 +70,8 @@ fn registry_entries(input: &mut &[u8]) -> Result<Vec<(String, Option<Tag>)>, Err
     Ok(entries)
 }
 
-/// What a vanilla client sends on entering configuration from login: its brand, then its options.
-pub(crate) fn hello() -> [Vec<u8>; 2] {
+/// What a vanilla client sends on entering configuration from login: its brand, its (empty) mod list, then its options.
+pub(crate) fn hello() -> [Vec<u8>; 3] {
     let brand = Brand { channel: "minecraft:brand".into(), brand: "vanilla".into() };
     let information = ClientInformation {
         language: "en_us".into(),
@@ -84,7 +84,8 @@ pub(crate) fn hello() -> [Vec<u8>; 2] {
         allows_listing: true,
         particles: VarInt(0),
     };
-    [encode(to::CUSTOM_PAYLOAD, &brand), encode(to::CLIENT_INFORMATION, &information)]
+    let mods = ModList { channel: "minecraft:mod_list".into(), count: VarInt(0) };
+    [encode(to::CUSTOM_PAYLOAD, &brand), encode(to::CUSTOM_PAYLOAD, &mods), encode(to::CLIENT_INFORMATION, &information)]
 }
 
 /// The client's answers to a configuration packet, encoded, in order. `FinishConfiguration`'s acknowledgement is

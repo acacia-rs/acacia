@@ -1,5 +1,5 @@
-// Dumps each 26.3 entity type's default size, how vehicles collide with it and whether it is a LivingEntity, by registry id, for
-// gen_entity_types.mjs. Run: java -cp <26.3 server-game.jar + its libraries> EntityDump.java <out.json>
+// Dumps each 26.4.1 entity type's default size, how vehicles collide with it and whether it is a LivingEntity, by registry id, for
+// gen_entity_types.mjs. Run: java -cp <26.4.1 server-game.jar + its libraries> EntityDump.java <out.json>
 import java.lang.reflect.Field;
 import java.lang.reflect.ParameterizedType;
 import java.nio.file.Files;
@@ -32,7 +32,7 @@ public class EntityDump {
         return LivingEntity.class.isAssignableFrom(c) ? "pushable" : "none";
     }
 
-    // `getAgeScale` overrides in 26.3; every other baby is half size.
+    // `getAgeScale` overrides in 26.4.1; every other baby is half size.
     static final Map<String, Float> AGE_SCALES = Map.of(
         "Dolphin", 0.65F, "HappyGhast", 0.2375F, "Goat", 0.55F, "Armadillo", 0.6F, "Turtle", 0.3F);
 

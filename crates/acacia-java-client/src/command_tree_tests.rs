@@ -1,11 +1,12 @@
+use acacia_java_proto::registry::COMMAND_ARGUMENT_TYPE;
 use acacia_java_proto::write_varint;
 
 use super::*;
 
-pub(crate) const ENTITY: i32 = 6;
-pub(crate) const VEC3: i32 = 10;
-pub(crate) const MESSAGE: i32 = 20;
-pub(crate) const INTEGER: i32 = 3;
+pub(crate) const ENTITY: &str = "minecraft:entity";
+pub(crate) const VEC3: &str = "minecraft:vec3";
+pub(crate) const MESSAGE: &str = "minecraft:message";
+pub(crate) const INTEGER: &str = "minecraft:integer";
 
 /// Builds a `ClientboundCommandsPacket` body node by node, as `Entry.write` puts them.
 #[derive(Default)]
@@ -32,20 +33,20 @@ impl Packet {
         self
     }
 
-    pub(crate) fn argument(&mut self, name: &str, flags: u8, children: &[i32], parser: i32, properties: &[u8]) -> &mut Self {
+    pub(crate) fn argument(&mut self, name: &str, flags: u8, children: &[i32], parser: &str, properties: &[u8]) -> &mut Self {
         self.argument_to(name, flags, children, None, parser, properties)
     }
 
-    pub(crate) fn argument_to(&mut self, name: &str, flags: u8, children: &[i32], redirect: Option<i32>, parser: i32, properties: &[u8]) -> &mut Self {
+    pub(crate) fn argument_to(&mut self, name: &str, flags: u8, children: &[i32], redirect: Option<i32>, parser: &str, properties: &[u8]) -> &mut Self {
         let out = self.node(TYPE_ARGUMENT | flags, children, redirect);
         name.to_owned().write(out);
-        write_varint(parser, out);
+        write_varint(COMMAND_ARGUMENT_TYPE.id(parser).unwrap(), out);
         out.extend(properties);
         self
     }
 
     pub(crate) fn suggestions(&mut self, provider: &str) -> &mut Self {
-        provider.to_owned().write(&mut self.0);
+        write_varint(COMMAND_SUGGESTION_TYPE.id(provider).unwrap(), &mut self.0);
         self
     }
 
@@ -66,7 +67,7 @@ fn nodes_keep_their_kind_flags_and_links() {
     let tree = Packet::default()
         .root(&[1, 3])
         .literal("tp", 0, &[2], None)
-        .argument("location", FLAG_EXECUTABLE | FLAG_CUSTOM_SUGGESTIONS, &[], VEC3, &[])
+        .argument("location", FLAG_EXECUTABLE | FLAG_CUSTOM_SUGGESTIONS, &[], VEC3, &[1])
         .suggestions("minecraft:ask_server")
         .literal("give", FLAG_RESTRICTED, &[4], Some(0))
         .argument("count", FLAG_EXECUTABLE, &[], INTEGER, &[1, 0, 0, 0, 1])
@@ -80,16 +81,12 @@ fn nodes_keep_their_kind_flags_and_links() {
 }
 
 #[test]
-fn an_unknown_argument_type_drops_only_its_node() {
-    let tree = Packet::default()
-        .root(&[1, 2])
-        .argument("x", FLAG_EXECUTABLE, &[], 9999, &[])
-        .literal("say", 0, &[3], None)
-        .argument("message", FLAG_EXECUTABLE, &[], MESSAGE, &[])
-        .tree(0);
-    assert_eq!(tree.node(1).kind, Kind::Root);
-    assert_eq!(tree.node(0).children, [2]);
-    assert_eq!(tree.node(3).kind, Kind::Argument { name: "message".into(), ty: ArgType::Message });
+fn an_unknown_argument_type_fails_the_packet() {
+    // One argument node `x` of type 9999, root 0.
+    let mut body = vec![1, TYPE_ARGUMENT, 0, 1, b'x'];
+    write_varint(9999, &mut body);
+    body.push(0);
+    assert!(CommandTree::read(&mut &body[..]).is_err());
 }
 
 #[test]

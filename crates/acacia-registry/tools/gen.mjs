@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readNbt } from '../../acacia-world/tools/nbt.mjs';
-import { joinMappings } from './geyser.mjs';
 import { genItems } from './items.mjs';
 import { HEADER, camel, fail, read, str, write, writeTags } from './lib.mjs';
 
@@ -13,9 +12,9 @@ const NEUTRAL_BIN = path.join(HERE, '..', '..', 'acacia-world', 'data', 'neutral
 // Bedrock-only names that collide with a different Java block.
 const EXTRA_RENAMES = { 'minecraft:stonecutter': 'minecraft:legacy_stonecutter' };
 
-const report = JSON.parse(read('java-26.3-blocks.json'));
-const dump = JSON.parse(read('java-26.3-block-dump.json'));
-const geyser = joinMappings(report, JSON.parse(read('geyser-java-blocks.json')), readNbt(read('geyser-blocks.nbt')).bedrock_mappings);
+const report = JSON.parse(read('java-26.4.1-blocks.json'));
+const dump = JSON.parse(read('java-26.4.1-block-dump.json'));
+const geyser = readNbt(read('geyser-blocks.nbt')).bedrock_mappings;
 const bedrock = read('bedrock-states.tsv').toString().trim().split('\n').map((l) => {
   const [name, props] = l.split('\t');
   return { name, props: props ?? '' };
@@ -186,7 +185,7 @@ const valueLit = (p, v) => (p.type.kind === 'bool' ? (v === 'true' || v === '1' 
   : p.type.kind === 'int' ? v : p.type.kind === 'str' ? JSON.stringify(v) : `value::${p.type.name}::${camel(v)}`);
 
 let out = `${HEADER}use crate::block::BlockInfo;\nuse crate::prop::PropId;\n\n`;
-out += '/// Every block kind: Java 26.3 blocks in registry order, then Bedrock-only blocks by name.\n';
+out += '/// Every block kind: Java 26.4.1 blocks in registry order, then Bedrock-only blocks by name.\n';
 out += '#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]\n#[repr(u16)]\npub enum Block {\n';
 out += variants.map((v) => `    ${v},\n`).join('');
 out += '}\n\n';

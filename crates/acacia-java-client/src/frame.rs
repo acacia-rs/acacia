@@ -9,6 +9,7 @@ use tokio::net::TcpStream;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 
 use crate::crypto::Cfb8;
+use crate::key_exchange::StreamKey;
 
 /// Vanilla's `Varint21LengthFieldPrepender` limit, and its cap on an inflated packet.
 const MAX_FRAME: usize = (1 << 21) - 1;
@@ -65,16 +66,16 @@ impl Connection {
         }
     }
 
-    /// Everything after this call is encrypted in both directions.
-    pub(crate) fn enable_encryption(&mut self, secret: &[u8; 16]) {
-        self.reader.cipher = Some(Cfb8::new(secret));
-        self.writer.cipher = Some(Cfb8::new(secret));
+    /// What is read after this call is encrypted with `key` and compressed, for those given.
+    pub(crate) fn set_inbound(&mut self, key: Option<&StreamKey>, threshold: Option<i32>) {
+        self.reader.cipher = key.map(Cfb8::new).or(self.reader.cipher.take());
+        self.reader.threshold = threshold.map_or(self.reader.threshold, |t| usize::try_from(t).ok());
     }
 
-    pub fn set_compression(&mut self, threshold: i32) {
-        let threshold = usize::try_from(threshold).ok();
-        self.reader.threshold = threshold;
-        self.writer.threshold = threshold;
+    /// [`Self::set_inbound`] for what is sent.
+    pub(crate) fn set_outbound(&mut self, key: Option<&StreamKey>, threshold: Option<i32>) {
+        self.writer.cipher = key.map(Cfb8::new).or(self.writer.cipher.take());
+        self.writer.threshold = threshold.map_or(self.writer.threshold, |t| usize::try_from(t).ok());
     }
 
     pub async fn read(&mut self) -> Result<(i32, Vec<u8>), Error> {

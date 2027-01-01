@@ -7,8 +7,8 @@ use super::composites::{
 };
 use crate::{Error, nbt};
 
-/// The 26.3 `data_component_type` registry size.
-pub const COUNT: i32 = 122;
+/// The 26.4.1 `data_component_type` registry size.
+pub const COUNT: i32 = 123;
 
 /// Skips the value of component `id`; values the client never receives are an error, as in vanilla.
 pub(super) fn skip(id: i32, input: &mut &[u8], depth: u32) -> Skipped {
@@ -16,19 +16,19 @@ pub(super) fn skip(id: i32, input: &mut &[u8], depth: u32) -> Skipped {
     match id {
         0 => Err(Error::Invalid("synced component custom_data")),
         // A varint value, enum id or `holderRegistry` id: counts, rarity, dyes, map ids, and the mob variants.
-        1..=3 | 8 | 12 | 19 | 31 | 42..=44 | 46 | 48 | 50 | 65 | 75 | 88..=108 | 110..=117 | 121 => varint(input),
-        4 | 20 | 34 | 120 => Ok(()),
+        1..=3 | 8 | 12 | 19 | 31 | 42..=44 | 47 | 49 | 51 | 66 | 76 | 89..=109 | 111..=118 | 122 => varint(input),
+        4 | 20 | 34 | 121 => Ok(()),
         5 => bytes::<6>(input),
         6 | 9 => text(input),
-        7 | 54 => float(input),
-        10 | 35 | 73 => string(input),
+        7 | 55 => float(input),
+        10 | 35 | 74 => string(input),
         11 => list(input, text),
-        13 | 45 | 55 => list(input, two_varints),
+        13 | 46 | 56 => list(input, two_varints),
         14 | 15 => list(input, |input| block_predicate(input, depth)),
         16 => list(input, attribute_modifier),
         17 => custom_model_data(input),
         18 => {
-            boolean(input)?;
+            bytes::<2>(input)?;
             list(input, varint)
         }
         21 => bytes::<1>(input),
@@ -40,16 +40,16 @@ pub(super) fn skip(id: i32, input: &mut &[u8], depth: u32) -> Skipped {
         24 => {
             float(input)?;
             varint(input)?;
-            sound(input)?;
+            optional(input, sound)?;
             boolean(input)?;
             list(input, consume_effect)
         }
-        25 | 80 => template(input),
+        25 | 81 => template(input),
         26 => {
             float(input)?;
             optional(input, string)
         }
-        27 | 33 | 67 => holder_set(input),
+        27 | 33 | 68 => holder_set(input),
         28 => tool(input),
         29 => {
             varint(input)?;
@@ -66,24 +66,25 @@ pub(super) fn skip(id: i32, input: &mut &[u8], depth: u32) -> Skipped {
         }
         39 => kinetic_weapon(input),
         40 | 41 => two_varints(input),
-        47 => bytes::<4>(input),
-        49 => Err(Error::Invalid("synced component map_decorations")),
-        51 | 52 => list(input, template),
-        53 => {
+        45 => Err(Error::Invalid("synced component dispense_behavior")),
+        48 => bytes::<4>(input),
+        50 => Err(Error::Invalid("synced component map_decorations")),
+        52 | 53 => list(input, template),
+        54 => {
             optional(input, varint)?;
             optional(input, bytes::<4>)?;
             list(input, mob_effect)?;
             optional(input, string)
         }
-        56 => list(input, |input| filterable(input, string)),
-        57 => {
+        57 => list(input, |input| filterable(input, string)),
+        58 => {
             filterable(input, string)?;
             string(input)?;
             varint(input)?;
             list(input, |input| filterable(input, text))?;
             bytes::<1>(input)
         }
-        58 => {
+        59 => {
             holder(input, |input| {
                 string(input)?;
                 text(input)
@@ -94,79 +95,79 @@ pub(super) fn skip(id: i32, input: &mut &[u8], depth: u32) -> Skipped {
                 bytes::<1>(input)
             })
         }
-        59 => Err(Error::Invalid("synced component debug_stick_state")),
-        60 | 62 => {
+        60 => Err(Error::Invalid("synced component debug_stick_state")),
+        61 | 63 => {
             varint(input)?;
             nbt::skip_compound(input)
         }
-        61 => nbt::skip_compound(input),
-        63 => holder(input, |input| {
+        62 => nbt::skip_compound(input),
+        64 => holder(input, |input| {
             sound(input)?;
             bytes::<8>(input)?;
             varint(input)?;
             text(input)
         }),
-        64 => holder(input, |input| {
+        65 => holder(input, |input| {
             string(input)?;
             text(input)
         }),
-        66 => holder(input, |input| {
+        67 => holder(input, |input| {
             sound(input)?;
             text(input)?;
             float(input)?;
             varint(input)
         }),
-        68 => Err(Error::Invalid("synced component recipes")),
-        69 => {
+        69 => Err(Error::Invalid("synced component recipes")),
+        70 => {
             optional(input, |input| {
                 string(input)?;
                 bytes::<8>(input)
             })?;
             bytes::<1>(input)
         }
-        70 => firework_explosion(input),
-        71 => {
+        71 => firework_explosion(input),
+        72 => {
             varint(input)?;
             list(input, firework_explosion)
         }
-        72 => profile(input),
-        74 => list(input, |input| {
+        73 => profile(input),
+        75 => list(input, |input| {
             holder(input, |input| {
                 string(input)?;
                 string(input)
             })?;
             varint(input)
         }),
-        76 => (0..4).try_for_each(|_| optional(input, template)),
-        77 => list(input, |input| optional(input, template)),
-        78 => list(input, |input| {
+        77 => (0..4).try_for_each(|_| optional(input, template)),
+        78 => list(input, |input| optional(input, template)),
+        79 => list(input, |input| {
             string(input)?;
             string(input)
         }),
-        79 => list(input, |input| {
+        80 => list(input, |input| {
             varint(input)?;
             nbt::skip_compound(input)?;
             two_varints(input)
         }),
-        81 => Err(Error::Invalid("synced component lock")),
-        82 => Err(Error::Invalid("synced component container_loot")),
-        83 => sound(input),
-        84 => resolvable(input),
-        85 | 86 => {
+        82 => Err(Error::Invalid("synced component lock")),
+        83 => Err(Error::Invalid("synced component container_loot")),
+        84 => sound(input),
+        85 => resolvable(input),
+        86 | 87 => {
             resolvable(input)?;
             resolvable(input)
         }
-        87 => {
+        88 => {
             holder_set(input)?;
             float(input)
         }
-        109 => holder(input, |input| {
+        110 => holder(input, |input| {
             two_varints(input)?;
             string(input)?;
             optional(input, text)?;
             optional(input, text)
         }),
-        118 | 119 => {
+        119 | 120 => {
             (0..4).try_for_each(|_| text(input))?;
             optional(input, |input| (0..4).try_for_each(|_| text(input)))?;
             varint(input)?;

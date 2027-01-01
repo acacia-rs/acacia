@@ -74,11 +74,14 @@ pub enum Action {
     DropAll,
     Drop,
     ReleaseUseItem,
+    /// Sent when the pause menu opens mid-use.
+    CancelUseItem,
     SwapItemWithOffhand,
+    Stab,
 }
 
 impl Action {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 10] = [
         Self::StartDestroy,
         Self::ChangeDestroyDirection,
         Self::AbortDestroy,
@@ -86,7 +89,9 @@ impl Action {
         Self::DropAll,
         Self::Drop,
         Self::ReleaseUseItem,
+        Self::CancelUseItem,
         Self::SwapItemWithOffhand,
+        Self::Stab,
     ];
 }
 

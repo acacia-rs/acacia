@@ -81,12 +81,12 @@ pub(super) fn tool(input: &mut &[u8]) -> Skipped {
 
 pub(super) fn equippable(input: &mut &[u8]) -> Skipped {
     varint(input)?;
-    sound(input)?;
+    optional(input, sound)?;
     optional(input, string)?;
     optional(input, string)?;
     optional(input, holder_set)?;
     bytes::<5>(input)?;
-    sound(input)
+    optional(input, sound)
 }
 
 pub(super) fn blocks_attacks(input: &mut &[u8]) -> Skipped {

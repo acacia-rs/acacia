@@ -11,10 +11,10 @@ survival logic are shared. Decisions settled with the user on 2026-11-07.
 | API shape | One `Bot`; edition chosen at connect (`Connect::java(..)` / `Connect::bedrock(..)`); edition-only extras via `bot.bedrock()` / `bot.java()` → `Option<_>` | swarm, the JS package and pathfinding keep one concrete type; dispatch cost is negligible next to the network |
 | Names | Generated neutral `Block` / `Item` enums with typed properties (`state.get(prop::Facing)`); strings parse in either edition's spelling | Code is edition-free; per-block state structs (azalea-style) rejected as too large, string properties rejected because property names differ (`pillar_axis` vs `axis`) |
 | World storage | Each edition's world keeps its native state ids; the neutral state is a view | Geyser's Java→Bedrock map is many-to-one; physics and placement need the exact native state |
-| Java version | Pin 26.3, bumped together with the Bedrock pin (26.50) | Same single-version rule as Bedrock; ViaVersion servers accept newer clients |
+| Java version | Pin 26.4.1 (protocol 779), bumped together with the Bedrock pin (26.70) | Same single-version rule as Bedrock; ViaVersion servers accept newer clients |
 | Codecs | Own `acacia-java-proto`, stable Rust, network-free like `acacia-proto` | azalea's 26.3 branch needs nightly-2026-08-15, git deps block crates.io, and its layouts were wrong (Login game mode, LevelParticles) |
-| Codec source | Packet ids and registries from the 26.3 server jar's data-generator reports; layouts hand-written, checked with `javap -p -c` on the codec classes, round-tripped against a vanilla server and client | Reports don't carry field layouts |
-| Physics | Bit-exact against the vanilla client: port LocalPlayer/Entity movement from the unobfuscated 26.3 jar (doubles where Java uses doubles); judged per tick against traces recorded by a mixin in the acacia-java-bridge Fabric mod under Xvfb | Exact positions keep Grim-style anticheats quiet; same bar as the Bedrock side |
+| Codec source | Packet ids and registries from the 26.4.1 server jar's data-generator reports; layouts hand-written, checked with `javap -p -c` on the codec classes, round-tripped against a vanilla server and client | Reports don't carry field layouts |
+| Physics | Bit-exact against the vanilla client: port LocalPlayer/Entity movement from the unobfuscated 26.4.1 jar (doubles where Java uses doubles); judged per tick against traces recorded by a mixin in the acacia-java-bridge Fabric mod under Xvfb | Exact positions keep Grim-style anticheats quiet; same bar as the Bedrock side |
 | Bedrock-typed accessors | `client()`, `movement()`, `world()` move to `bot.bedrock()` (2026-11-10); no shims | Nothing outside depends on them yet; the JS branch (`js/cancel`) and the bridge's pinned rev update when they next take this branch |
 | Shared logic | Pathfinding, build and survival plan against edition-neutral world + a physics trait; costs (jump/sprint reach) come from the edition's physics | Movement envelopes differ between editions |
 | Licence | MIT; Mojang's jar is read for behaviour, not copied; GPL sources (Pumpkin, ViaBedrock) only as reference | Same rule as DESIGN.md |
@@ -24,13 +24,14 @@ survival logic are shared. Decisions settled with the user on 2026-11-07.
 Each step ships on its own; Bedrock behaviour stays unchanged throughout.
 
 1. **Neutral enums.** Generate `Block`, `Item` and typed properties from both editions' data (Bedrock registry +
-   26.3 reports; Geyser mappings for the joins). Add a compat shim, then migrate acacia crate by crate off
+   26.4.1 reports; Geyser mappings for the joins). Add a compat shim, then migrate acacia crate by crate off
    string names (~1,700 sites across 214 files on 2026-11-07; the bridge is the only external user).
 2. **Java client, read-only.** `acacia-java-proto`; TCP + zlib + AES-CFB8 transport; login → configuration →
    play; Java auth via acacia-auth (Minecraft-services XSTS). A bot that joins and fills a Java world from
    chunk and entity packets. Java collision shapes come from the jar, not BDS.
 3. **Java physics.** Port and fit against client traces until bit-exact. Crate `acacia-java-physics`; recordings
-   in its `tests/traces`, made with the bridge's `tools/move-trace.sh` (branch `java-physics-trace`).
+   in its `tests/traces`, made with the bridge's `tools/move-courses.sh` (branch `java-physics-trace-26.4`, whose
+   `tools/courses` holds the inputs).
 4. **Backend split.** Move the ~97 `acacia-bot` files that touch Bedrock packets behind edition backends
    (movement, interaction, inventory). Java bots path, dig and place. Done 2026-11-10 for goto with digging and
    bridging (`acacia-bot` example `java_goto`). Boats too: `SetPassengers` seats the player
@@ -92,7 +93,7 @@ Each step ships on its own; Bedrock behaviour stays unchanged throughout.
    `state.entities` each tick (Bedrock kind names; proto `entity_types.rs` from `tools/gen_entity_types.mjs`), and
    Java goto perceives hazards from them (example `java_avoid` swerves 4 blocks round a zombie, 0 alerts).
    Entity clicks and striking back too: `ATTACK` + swing / `INTERACT`. Entities are held where a vanilla client sees
-   them (`acacia-java-client` `interpolation.rs`, 26.3's stepped interpolation); the newest packet position gave
+   them (`acacia-java-client` `interpolation.rs`, 26.4.1's stepped interpolation); the newest packet position gave
    Grim Reach flags. A mob's aggressive flag stands in for Bedrock's `TargetEid`, since Java zombies chase at
    stroll speed. Sent yaw stays continuous (AimModulo360). A 1-wide corridor with a chasing zombie: killed in
    every run, 0 alerts. Beds too (`acacia-java-client` `bed.rs`): the click alone starts sleep; the player's
@@ -115,7 +116,7 @@ Each step ships on its own; Bedrock behaviour stays unchanged throughout.
    predicted as `doClick` (`acacia-java-client` `clicks.rs`, bot `items/java_clicks.rs`); live, goto pulls a tool
    from the main inventory with 0 Grim alerts. Containers too (`OpenScreen` → `state.containers.open`; example
    `java_chest` opens, fills, empties and reopens a chest with 0 alerts). Crafting too: Java servers send no
-   usable recipes, so `Recipes::java()` serves 26.3's vanilla ones (acacia-registry `recipe`), and every craft lays
+   usable recipes, so `Recipes::java()` serves 26.4.1's vanilla ones (acacia-registry `recipe`), and every craft lays
    the grid out by hand and shift-clicks the result unpredicted (`workstation/java_craft.rs`; example `java_craft`
    makes planks, sticks and a pickaxe at a table with 0 alerts). Furnaces need nothing Java-specific (example `java_smelt`); their
    timers mirror into `containers.data` under Bedrock's numbering. Enchantments and plain custom names too: they
@@ -160,8 +161,8 @@ Example `java_dialogs` runs the four dialogs in `tools/gate-datapack`, 0 alerts.
 
 ## Test servers
 
-- Vanilla 26.3 server jar for codec round-trips and behaviour.
-- Real 26.3 client (Fabric, Xvfb, `acacia-java-bridge/tools/client-shot.sh` pattern) for physics traces.
+- Vanilla 26.4.1 server jar for codec round-trips and behaviour.
+- Real 26.4.1 client (Fabric, Xvfb, `acacia-java-bridge/tools/client-shot.sh` pattern) for physics traces.
 - Paper + Grim as an anticheat gate: `tools/grim-gate.sh` drives `acacia-java-client`'s `java_gate` example over key
   scripts; judge by server corrections and Grim's verbose flags. `ACACIA_GATE_CHEAT=1` is the control that must fail.
   Other examples run through it behind a wrapper that keeps `<host> <port>` and drops the gate's other arguments
@@ -195,6 +196,10 @@ Example `java_dialogs` runs the four dialogs in `tools/gate-datapack`, 0 alerts.
 
 ## Joining
 
+Since 26.4 the login key exchange is X25519 with HKDF-derived AES keys, one per direction (`key_exchange.rs`), and the
+server turns encryption and compression on with option bits rather than by the packet's arrival (`login.rs`). Only an
+online-mode server encrypts, so `tools/java-online.sh` is the live check.
+
 Login answers cookie requests (none stored yet) and plugin queries ("no payload"), then sends the vanilla brand
 and client information. Configuration (`configuration.rs`) answers keep-alives, pings, known packs, cookies
 (`StoreCookie` keeps them for the connection), the code of conduct (accepted) and resource packs: every pack is
@@ -221,8 +226,8 @@ reproduces it; `tools/java-js-gate.sh online <token dir> <username>` runs the No
   and physics), then spins until it hits a living entity (the generated table's `living` column) or a wall. Rain is `Level.isRainingAt` (`rain.rs`): the
   rain level from `GameEvent`, sky light 15 from the server's light data (`sky_light.rs`), relit by the client
   after its tick for block changes as `SkyLightEngine` does its column sources (`relight.rs`, whose doc has the
-  boundary; drill `rain_relit`), the MOTION_BLOCKING heightmap scanned from the blocks, and the biome's precipitation through
-  `BiomeManager`'s zoom (`biomes.rs`; climates from acacia-registry `climate`, or the server's biome data).
+  boundary; drill `rain_relit`), the MOTION_BLOCKING heightmap scanned from the blocks, and the biome's precipitation
+  (biomes come per block since 26.4; `biomes.rs`; climates from acacia-registry `climate`, or the server's biome data).
 - Block effects: `checkInsideBlocks` tests each block's inside shape (`inside_shape.rs`: cauldron contents,
   tripwire, end portal, a falling body's 0.9 of powder snow) and fluid box, and only touched blocks act or count as
   visited. Replay trace `snowfall` (a real client's 4-block drop onto powder snow) lands on the 0.9 top. Grim

@@ -3,7 +3,7 @@ name = "acacia-java-client"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
-description = "Minecraft: Java Edition 26.3 client connection"
+description = "Minecraft: Java Edition 26.4.1 client connection"
 repository.workspace = true
 rust-version.workspace = true
 
@@ -13,14 +13,17 @@ acacia-java-physics = { path = "../acacia-java-physics" }
 acacia-java-proto = { path = "../acacia-java-proto" }
 acacia-registry = { path = "../acacia-registry" }
 aes = "0.8"
+data-encoding = "2"
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
+hkdf = "0.12"
+hmac = "0.12"
 md-5 = "0.10"
 rsa = { version = "0.9", default-features = false, features = ["std", "u64_digit", "pem"] }
 rustc-hash = "2"
-sha1 = "0.10"
 sha2 = { version = "0.10", features = ["oid"] }
 thiserror = "2"
 tokio = { version = "1.53.1", features = ["net", "io-util", "rt", "time", "macros"] }
+x25519-dalek = { version = "2", features = ["static_secrets"] }
 
 [dev-dependencies]
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros"] }

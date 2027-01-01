@@ -84,7 +84,7 @@ impl Client {
         let intention = Intention { protocol: VarInt(PROTOCOL_VERSION), host: host.to_owned(), port, intent: VarInt(INTENT_LOGIN) };
         c.send(ids::handshake::serverbound::INTENTION, &intention).await?;
         c.send(ids::login::serverbound::HELLO, &LoginHello { name: name.to_owned(), uuid }).await?;
-        let profile = login(&mut c, session).await?;
+        let profile = login(&mut c, name, session).await?;
         let mut cookies = Cookies::new();
         let registries = configure(&mut c, &mut cookies).await?;
         let mut client = Self {

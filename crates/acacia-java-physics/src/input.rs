@@ -128,7 +128,7 @@ impl Player {
     }
 
     fn shallow_water(&self) -> bool {
-        self.in_water && !self.under_water()
+        self.in_water && !self.was_underwater
     }
 
     /// `isSprintingPossible`; `vehicle` is `Some(vehicleCanSprint)` for a passenger.

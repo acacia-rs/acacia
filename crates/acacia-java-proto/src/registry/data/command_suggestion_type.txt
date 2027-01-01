@@ -1,0 +1,5 @@
+minecraft:ask_server
+minecraft:available_sounds
+minecraft:summonable_entities
+minecraft:post_effects
+minecraft:literal

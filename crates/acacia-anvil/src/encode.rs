@@ -1,4 +1,4 @@
-//! A converted column as Java 26.3 chunk NBT (the uncompressed payload of a region slot).
+//! A converted column as Java 26.4.1 chunk NBT (the uncompressed payload of a region slot).
 
 use crate::column::JavaColumn;
 use crate::light::SectionLight;
@@ -8,8 +8,8 @@ use crate::pack::{biome_bits, block_bits, pack_into};
 use crate::props::{self, PropsTable};
 use crate::section::{Blocks, VOLUME};
 
-/// `world_version` of Java 26.3, the version the state table comes from.
-pub const DATA_VERSION: i32 = 5023;
+/// `world_version` of Java 26.4.1, the version the state table comes from.
+pub const DATA_VERSION: i32 = 5141;
 
 /// A block entity as BlueMap reads it (`id` and position); rendering takes everything else from states.
 #[derive(Clone, Debug, PartialEq)]
@@ -20,7 +20,7 @@ pub struct BlockEntity {
 
 #[derive(Default)]
 pub struct EncodeScratch {
-    /// Palette slot + 1 per Java state, reset after each section.
+    /// Palette slot + 1 per Java state (or biome), reset after each section.
     slot: Vec<u16>,
     palette: Vec<JavaState>,
     indices: Vec<u16>,
@@ -49,7 +49,7 @@ pub fn encode_chunk(
     out.clear();
     let mut w = NbtWriter::root(out);
     w.int("DataVersion", DATA_VERSION);
-    w.string("Status", "minecraft:full");
+    w.string("status", "minecraft:full");
     w.int("xPos", col.x);
     w.int("zPos", col.z);
     w.int("yPos", col.min_section);
@@ -101,23 +101,14 @@ fn write_section(
     w.end();
 
     let biomes = mapping::biomes();
-    let cells = &col.biomes[i];
-    let mut palette: Vec<u16> = Vec::new();
-    s.indices.clear();
-    for &b in cells {
-        let p = palette.iter().position(|&q| q == b).unwrap_or_else(|| {
-            palette.push(b);
-            palette.len() - 1
-        });
-        s.indices.push(p as u16);
-    }
+    build_palette(s, &col.biomes[i], j.state_count());
     w.compound("biomes");
-    w.list("palette", nbt::STRING, palette.len());
-    for &b in &palette {
+    w.list("palette", nbt::STRING, s.palette.len());
+    for &b in &s.palette {
         w.list_string(biomes.name(b));
     }
-    if palette.len() > 1 {
-        pack_into(&s.indices, biome_bits(palette.len()), &mut s.longs);
+    if s.palette.len() > 1 {
+        pack_into(&s.indices, biome_bits(s.palette.len()), &mut s.longs);
         w.long_array("data", &s.longs);
     }
     w.end();
@@ -127,7 +118,7 @@ fn write_section(
     w.end();
 }
 
-/// A palette entry in 26.3's form: compounds `{id, properties}` (Java's own writer drops to a bare name
+/// A palette entry in 26.4.1's form: compounds `{id, properties}` (Java's own writer drops to a bare name
 /// for default states, which readers resolve the same way; always spelling the properties out is safe).
 fn write_state(w: &mut NbtWriter, state: JavaState) {
     let j = mapping::java();

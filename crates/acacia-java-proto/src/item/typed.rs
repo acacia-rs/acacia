@@ -1,9 +1,10 @@
-//! Typed values for the components a server writes into a stack's patch. Each layout was read off the 26.3
+//! Typed values for the components a server writes into a stack's patch. Each layout was read off the 26.4.1
 //! `DataComponents` registration and its `STREAM_CODEC` with `javap -p -c`; [`super::components::skip`] is the
 //! independent check, since every value read back goes through it. Set with [`Components::set`], read with
 //! [`Components::get`]. The multi-field ones (books, potions, profiles, attribute modifiers) are in `rich`.
 
 use super::{Components, read_len};
+pub use super::{POTION_CONTENTS, WRITABLE_BOOK_CONTENT};
 use crate::text::Component;
 use crate::{Error, Wire, read_varint, write_varint};
 
@@ -11,32 +12,30 @@ pub const ITEM_NAME: i32 = 9;
 pub const LORE: i32 = 11;
 pub const ATTRIBUTE_MODIFIERS: i32 = 16;
 pub const ENCHANTMENT_GLINT_OVERRIDE: i32 = 21;
-pub const STORED_ENCHANTMENTS: i32 = 45;
-pub const DYED_COLOR: i32 = 47;
-pub const POTION_CONTENTS: i32 = 53;
-pub const SUSPICIOUS_STEW_EFFECTS: i32 = 55;
-pub const WRITABLE_BOOK_CONTENT: i32 = 56;
-pub const WRITTEN_BOOK_CONTENT: i32 = 57;
-pub const TRIM: i32 = 58;
-pub const PROFILE: i32 = 72;
-pub const INSTRUMENT: i32 = 63;
-pub const OMINOUS_BOTTLE_AMPLIFIER: i32 = 65;
-pub const FIREWORK_EXPLOSION: i32 = 70;
-pub const FIREWORKS: i32 = 71;
-pub const BANNER_PATTERNS: i32 = 74;
-pub const BASE_COLOR: i32 = 75;
+pub const STORED_ENCHANTMENTS: i32 = 46;
+pub const DYED_COLOR: i32 = 48;
+pub const SUSPICIOUS_STEW_EFFECTS: i32 = 56;
+pub const WRITTEN_BOOK_CONTENT: i32 = 58;
+pub const TRIM: i32 = 59;
+pub const PROFILE: i32 = 73;
+pub const INSTRUMENT: i32 = 64;
+pub const OMINOUS_BOTTLE_AMPLIFIER: i32 = 66;
+pub const FIREWORK_EXPLOSION: i32 = 71;
+pub const FIREWORKS: i32 = 72;
+pub const BANNER_PATTERNS: i32 = 75;
+pub const BASE_COLOR: i32 = 76;
 pub const RARITY: i32 = 12;
 pub const CAN_PLACE_ON: i32 = 14;
 pub const CAN_BREAK: i32 = 15;
 pub const TOOLTIP_DISPLAY: i32 = 18;
-pub const CHARGED_PROJECTILES: i32 = 51;
-pub const BUNDLE_CONTENTS: i32 = 52;
-pub const LODESTONE_TRACKER: i32 = 69;
-pub const CONTAINER: i32 = 77;
-pub const TROPICAL_FISH_PATTERN: i32 = 95;
-pub const TROPICAL_FISH_BASE_COLOR: i32 = 96;
-pub const TROPICAL_FISH_PATTERN_COLOR: i32 = 97;
-pub const AXOLOTL_VARIANT: i32 = 111;
+pub const CHARGED_PROJECTILES: i32 = 52;
+pub const BUNDLE_CONTENTS: i32 = 53;
+pub const LODESTONE_TRACKER: i32 = 70;
+pub const CONTAINER: i32 = 78;
+pub const TROPICAL_FISH_PATTERN: i32 = 96;
+pub const TROPICAL_FISH_BASE_COLOR: i32 = 97;
+pub const TROPICAL_FISH_PATTERN_COLOR: i32 = 98;
+pub const AXOLOTL_VARIANT: i32 = 112;
 
 /// The ids kept as raw values when a patch is read.
 pub(super) const CAPTURED: [i32; 30] = [

@@ -28,7 +28,7 @@ fn ground(x: i32, z: i32) -> JavaColumn {
         z,
         min_section: -4,
         sections,
-        biomes: vec![[0; 64]; 24],
+        biomes: vec![Blocks::Uniform(0); 24],
     }
 }
 

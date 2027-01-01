@@ -67,6 +67,10 @@ pub(crate) trait InsideBody {
     fn collision_context(&self) -> Context;
     /// `Block.entityInside` for the blocks that move this body.
     fn entity_inside(&mut self, world: &impl Blocks, pos: [i32; 3], precise: bool);
+    /// `visitedFluidDuringMovement`.
+    fn touch_fluid(&mut self, _lava: bool) {}
+    /// `onInsideBlock` of a block that resets fall damage.
+    fn break_fall(&mut self) {}
 
     /// `HoneyBlock.isSlidingDown`, then `doSlideMovement`; true when it slid.
     fn slide_on_honey(&mut self, pos: [i32; 3]) -> bool {
@@ -151,9 +155,17 @@ fn visit_step(body: &mut impl InsideBody, world: &impl Blocks, from: [f64; 3], t
             return true;
         }
         let (block, fluid) = touched(world, state, pos, &body.collision_context(), &start, travel);
-        if (block || fluid) && seen.insert(pos) && block {
-            let cell = Aabb { min: pos.map(f64::from), max: pos.map(|v| f64::from(v) + 1.0) };
-            body.entity_inside(world, pos, far || target.intersects(&cell));
+        if (block || fluid) && seen.insert(pos) {
+            if block {
+                let cell = Aabb { min: pos.map(f64::from), max: pos.map(|v| f64::from(v) + 1.0) };
+                body.entity_inside(world, pos, far || target.intersects(&cell));
+                if state.block().is(BlockTag::FallDamageResetting) && crosses(&cell, from, to) {
+                    body.break_fall();
+                }
+            }
+            if let Some(fluid) = fluid_of(state).filter(|_| fluid) {
+                body.touch_fluid(fluid.lava);
+            }
         }
         true
     });
@@ -173,7 +185,30 @@ impl Player {
             moves.push((self.pos, self.pos, [0.0; 3]));
         }
         self.apply_effects_from_blocks(world, &moves);
+        self.update_fall_distance(moves.iter().map(|(from, to, _)| to[1] - from[1]).sum());
     }
+}
+
+/// `VoxelShape.clip` of a full block hits: the line from `from` to `to` enters `cell` or starts in it. A move too
+/// short to have a direction never does.
+fn crosses(cell: &Aabb, from: [f64; 3], to: [f64; 3]) -> bool {
+    let travel = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    if length_sqr(travel) < 1.0E-7 {
+        return false;
+    }
+    let (mut enter, mut leave) = (0.0_f64, 1.0_f64);
+    for axis in 0..3 {
+        if travel[axis].abs() < 1.0E-7 {
+            if from[axis] < cell.min[axis] || from[axis] >= cell.max[axis] {
+                return false;
+            }
+            continue;
+        }
+        let (a, b) = ((cell.min[axis] - from[axis]) / travel[axis], (cell.max[axis] - from[axis]) / travel[axis]);
+        enter = enter.max(a.min(b));
+        leave = leave.min(a.max(b));
+    }
+    enter < leave
 }
 
 impl InsideBody for Player {
@@ -203,6 +238,14 @@ impl InsideBody for Player {
 
     fn collision_context(&self) -> Context {
         self.context()
+    }
+
+    fn touch_fluid(&mut self, lava: bool) {
+        self.fluids.touch(lava);
+    }
+
+    fn break_fall(&mut self) {
+        self.fall_distance = 0.0;
     }
 
     fn entity_inside(&mut self, world: &impl Blocks, pos: [i32; 3], precise: bool) {

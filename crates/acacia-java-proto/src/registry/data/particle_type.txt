@@ -29,6 +29,7 @@ minecraft:end_rod
 minecraft:entity_effect
 minecraft:explosion_emitter
 minecraft:explosion
+minecraft:freezing
 minecraft:gust
 minecraft:small_gust
 minecraft:gust_emitter_large
@@ -62,7 +63,6 @@ minecraft:pause_mob_growth
 minecraft:reset_mob_growth
 minecraft:item_slime
 minecraft:item_cobweb
-minecraft:item_snowball
 minecraft:large_smoke
 minecraft:lava
 minecraft:mycelium

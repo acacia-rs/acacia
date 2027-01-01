@@ -1,5 +1,5 @@
 //! Play packets of the client's session and workstation data: the respawn request, swing animation and recipe sets.
-//! Layouts were checked with `javap -p -c` on the 26.3 classes (`ServerboundClientCommandPacket`,
+//! Layouts were checked with `javap -p -c` on the 26.4.1 classes (`ServerboundClientCommandPacket`,
 //! `ClientboundSwingAnimationPacket`, `ClientboundUpdateRecipesPacket`). Disconnect and custom payload bodies are
 //! [`crate::server::config`]'s (same layout in play); movement, input and ability bodies are in [`crate::packets`].
 

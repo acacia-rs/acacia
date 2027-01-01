@@ -23,9 +23,9 @@ pub const DAMAGE: i32 = 3;
 pub const UNBREAKABLE: i32 = 4;
 pub const CUSTOM_NAME: i32 = 6;
 pub const ENCHANTMENTS: i32 = 13;
-pub const MAP_ID: i32 = 48;
-pub const POTION_CONTENTS: i32 = 53;
-pub const WRITABLE_BOOK_CONTENT: i32 = 56;
+pub const MAP_ID: i32 = 49;
+pub const POTION_CONTENTS: i32 = 54;
+pub const WRITABLE_BOOK_CONTENT: i32 = 57;
 
 /// A non-empty stack. On the wire an empty one is a count of 0, so slots read as `Option<ItemStack>`.
 #[derive(Debug, Clone, PartialEq, Default)]

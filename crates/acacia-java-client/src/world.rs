@@ -106,7 +106,7 @@ impl World {
         self.light = Pending::default();
         self.dimension = dimension;
         self.entities.clear();
-        (self.weather.zoom_seed, self.weather.sea_level) = read_spawn_rest(input)?;
+        self.weather.sea_level = read_spawn_rest(input)?;
         self.weather.rain_level = 0.0;
         Ok(())
     }
@@ -157,7 +157,7 @@ impl World {
             from::ENTITY_POSITION_SYNC => {
                 let id = read_varint(input)?;
                 let path = read_path(input)?;
-                let (y_rot, x_rot, on_ground) = (f32::read(input)?, f32::read(input)?, bool::read(input)?);
+                let (y_rot, x_rot, _head, on_ground) = (f32::read(input)?, f32::read(input)?, f32::read(input)?, bool::read(input)?);
                 let driven = self.driven == Some(id);
                 if let Some(e) = self.entities.get_mut(&id) {
                     e.base = path.end();
@@ -183,6 +183,12 @@ impl World {
                 let id = read_varint(input)?;
                 if let Some(e) = self.entities.get_mut(&id) {
                     e.motion = read_lp_vec3(input)?;
+                }
+            }
+            from::ADD_ENTITY_MOTION => {
+                let (id, impulse) = (read_varint(input)?, read_lp_vec3(input)?);
+                if let Some(e) = self.entities.get_mut(&id) {
+                    (0..3).for_each(|i| e.motion[i] += impulse[i]);
                 }
             }
             from::SET_PASSENGERS => {

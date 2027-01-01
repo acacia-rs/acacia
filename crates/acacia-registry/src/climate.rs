@@ -1,4 +1,4 @@
-//! Java biome climates and what falls from the sky: 26.3's `Biome.getPrecipitationAt` from `ClimateSettings`
+//! Java biome climates and what falls from the sky: 26.4.1's `Biome.getPrecipitationAt` from `ClimateSettings`
 //! (temperature, `temperature_modifier`, `has_precipitation`).
 
 use std::sync::LazyLock;
@@ -20,7 +20,7 @@ pub enum Precipitation {
     Snow,
 }
 
-/// 26.3's vanilla biomes by path: temperature, `has_precipitation`, frozen.
+/// 26.4.1's vanilla biomes by path: temperature, `has_precipitation`, frozen.
 #[rustfmt::skip]
 const VANILLA: &[(&str, f32, bool, bool)] = &[
     ("badlands", 2.0, false, false), ("bamboo_jungle", 0.95, true, false), ("basalt_deltas", 2.0, false, false),
@@ -32,7 +32,7 @@ const VANILLA: &[(&str, f32, bool, bool)] = &[
     ("end_barrens", 0.5, false, false), ("end_highlands", 0.5, false, false), ("end_midlands", 0.5, false, false),
     ("eroded_badlands", 2.0, false, false), ("flower_forest", 0.7, true, false), ("forest", 0.7, true, false),
     ("frozen_ocean", 0.0, true, true), ("frozen_peaks", -0.7, true, false), ("frozen_river", 0.0, true, false),
-    ("grove", -0.2, true, false), ("ice_spikes", 0.0, true, false), ("jagged_peaks", -0.7, true, false),
+    ("grove", -0.2, true, false), ("ice_caves", 0.0, true, false), ("ice_spikes", 0.0, true, false), ("jagged_peaks", -0.7, true, false),
     ("jungle", 0.95, true, false), ("lukewarm_ocean", 0.5, true, false), ("lush_caves", 0.5, true, false),
     ("mangrove_swamp", 0.8, true, false), ("meadow", 0.5, true, false), ("mushroom_fields", 0.9, true, false),
     ("nether_wastes", 2.0, false, false), ("ocean", 0.5, true, false), ("old_growth_birch_forest", 0.6, true, false),

@@ -12,10 +12,8 @@ fn spawn() -> SpawnInfo {
     SpawnInfo {
         dimension_type: VarInt(0),
         dimension: "minecraft:overworld".into(),
-        seed: 0x0102_0304_0506_0708,
         game_type: GameMode::Creative,
         previous_game_type: OptionalGameMode(Some(GameMode::Survival)),
-        is_debug: false,
         is_flat: true,
         last_death: Some(GlobalPos { dimension: "minecraft:the_nether".into(), pos: BlockPos([1, 2, 3]) }),
         portal_cooldown: VarInt(5),
@@ -52,9 +50,8 @@ fn login_is_the_vanilla_layout_with_a_var_int_previous_game_mode() {
     want.extend([20, 10, 8, 0, 1, 0]);
     want.extend([0]);
     string(&mut want, "minecraft:overworld");
-    want.extend(0x0102_0304_0506_0708i64.to_be_bytes());
-    // game type 1; previous none = 0; debug 0, flat 1; no death location; cooldown 5; sea level 63; online 0, secure 1
-    want.extend([1, 0, 0, 1, 0, 5, 63, 0, 1]);
+    // game type 1; previous none = 0; flat 1; no death location; cooldown 5; sea level 63; online 0, secure 1
+    want.extend([1, 0, 1, 0, 5, 63, 0, 1]);
     assert_eq!(round_trip(packet), want);
 }
 
@@ -64,8 +61,8 @@ fn previous_game_mode_is_id_plus_one() {
         let mut info = spawn();
         info.previous_game_type = OptionalGameMode(previous);
         let bytes = round_trip(info);
-        // type 0, "minecraft:overworld", seed, game type 1, then the previous mode.
-        assert_eq!(bytes[1 + 1 + 19 + 8 + 1], byte);
+        // type 0, "minecraft:overworld", game type 1, then the previous mode.
+        assert_eq!(bytes[1 + 1 + 19 + 1], byte);
     }
 }
 

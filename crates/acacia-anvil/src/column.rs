@@ -6,9 +6,6 @@ use crate::dimension::java_dimension;
 use crate::mapping::{self, AIR, JavaState, StateMap};
 use crate::section::{Blocks, VOLUME, index};
 
-/// Biome cells of a section: 4×4×4, index `(qy << 4) | (qz << 2) | qx`.
-pub type SectionBiomes = [u16; 64];
-
 #[derive(PartialEq)]
 pub struct JavaColumn {
     pub x: i32,
@@ -16,7 +13,8 @@ pub struct JavaColumn {
     /// Section y of `sections[0]` (−4 in the overworld).
     pub min_section: i32,
     pub sections: Vec<Blocks>,
-    pub biomes: Vec<SectionBiomes>,
+    /// A biome id per block.
+    pub biomes: Vec<Blocks>,
 }
 
 impl JavaColumn {
@@ -62,7 +60,7 @@ impl JavaColumn {
     }
 
     pub fn heap_bytes(&self) -> usize {
-        self.sections.iter().map(Blocks::heap_bytes).sum::<usize>() + self.biomes.len() * 128 + 64
+        self.sections.iter().chain(&self.biomes).map(Blocks::heap_bytes).sum::<usize>() + 64
     }
 }
 
@@ -149,16 +147,15 @@ impl Converter {
         let biome_map = mapping::biomes();
         let mut sections = Vec::with_capacity(count);
         let mut biomes = Vec::with_capacity(count);
-        let mut prev_biomes = [biome_map.java(1); 64];
+        let mut prev_biomes = Blocks::Uniform(biome_map.java(1));
         for i in 0..count {
             sections.push(self.convert_section(chunk, i, s));
             if chunk.copy_biomes(i, &mut s.biomes) {
-                for (q, cell) in prev_biomes.iter_mut().enumerate() {
-                    let (qx, qz, qy) = (q & 3, (q >> 2) & 3, q >> 4);
-                    *cell = biome_map.java(s.biomes[(qx * 4) << 8 | (qz * 4) << 4 | (qy * 4)]);
-                }
+                let java = &mut s.java;
+                from_bedrock_order(|bedrock, i| java[i] = biome_map.java(s.biomes[bedrock]));
+                prev_biomes = Blocks::from_full(java);
             }
-            biomes.push(prev_biomes);
+            biomes.push(prev_biomes.clone());
         }
         // Java's nether goes up to 256: the part Bedrock never sees is air with the top section's biomes.
         let java = java_dimension(dim);
@@ -181,15 +178,18 @@ impl Converter {
         if !chunk.copy_section(i, &mut s.blocks, &mut s.liquid) {
             return Blocks::Uniform(AIR);
         }
-        // Bedrock is XZY, Java YZX.
-        for x in 0..16 {
-            for z in 0..16 {
-                let col = (x << 8) | (z << 4);
-                for y in 0..16 {
-                    s.java[index(x, y, z)] = self.state(s.blocks[col | y], s.liquid[col | y]);
-                }
+        from_bedrock_order(|bedrock, i| s.java[i] = self.state(s.blocks[bedrock], s.liquid[bedrock]));
+        Blocks::from_full(&s.java)
+    }
+}
+
+/// Calls `put(bedrock index, java index)` for every cell of a section: Bedrock is XZY, Java YZX.
+fn from_bedrock_order(mut put: impl FnMut(usize, usize)) {
+    for x in 0..16 {
+        for z in 0..16 {
+            for y in 0..16 {
+                put((x << 8) | (z << 4) | y, index(x, y, z));
             }
         }
-        Blocks::from_full(&s.java)
     }
 }

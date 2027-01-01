@@ -5,7 +5,7 @@ use acacia_registry::{Block, BlockTag};
 use crate::aabb::Aabb;
 use crate::block_factors::bounce;
 use crate::collide::{Blocks, Colliders, Context};
-use crate::fluid::FluidScan;
+use crate::fluid_scan::FluidScan;
 use crate::input::Keys;
 use crate::lerp::Lerp;
 use crate::inside::Move;
@@ -103,7 +103,7 @@ impl Boat {
         self.status = self.read_status(world);
         let under = matches!(self.status, BoatStatus::UnderWater | BoatStatus::UnderFlowingWater);
         self.out_of_control = if under { self.out_of_control + 1.0 } else { 0.0 };
-        FluidScan::of(world, self.bounding_box(), None, true).push(&mut self.delta, false);
+        FluidScan::of(world, self.bounding_box(), None, true).push(&mut self.delta, false, false);
         self.float(world);
         let paddles = self.control(keys);
         self.move_self(world);

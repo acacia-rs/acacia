@@ -3,8 +3,7 @@
 //! indices as a VarInt array, the redirect index when flagged, then the literal's text or the argument's name,
 //! parser and options. After the list comes the root's index.
 
-use crate::registry::COMMAND_ARGUMENT_TYPE;
-use crate::types::var_int_enum;
+use crate::registry::{COMMAND_ARGUMENT_TYPE, COMMAND_SUGGESTION_TYPE};
 use crate::wire::read_len;
 use crate::{Error, VarInt, Wire, read_varint, write_varint};
 
@@ -14,15 +13,17 @@ const REDIRECT: u8 = 8;
 const SUGGESTIONS: u8 = 16;
 const RESTRICTED: u8 = 32;
 
-var_int_enum!(
-    /// `StringArgumentType.StringType`.
-    StringKind, "string kind",
-    [SingleWord, Quotable, Greedy]
-);
+/// The three string argument types.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StringKind {
+    SingleWord,
+    Quotable,
+    Greedy,
+}
 
-/// The argument types with a known option layout (`ArgumentTypeInfo.serializeToNetwork`, from javap). Numeric
+/// The argument types with a known option layout (the stream codecs of `SerializableArgumentTypes`). Numeric
 /// bounds are a flags byte (1 min, 2 max) and the present bounds; entity is a flags byte (1 single, 2 players
-/// only); the rest take no options.
+/// only); `vec2` and `vec3` a bool, whether whole coordinates mean block centres; the rest take no options.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Parser {
     Bool,
@@ -35,8 +36,8 @@ pub enum Parser {
     GameProfile,
     BlockPos,
     ColumnPos,
-    Vec3,
-    Vec2,
+    Vec3 { center: bool },
+    Vec2 { center: bool },
     Component,
     Message,
 }
@@ -44,18 +45,20 @@ pub enum Parser {
 impl Parser {
     fn name(&self) -> &'static str {
         match self {
-            Self::Bool => "brigadier:bool",
-            Self::Integer { .. } => "brigadier:integer",
-            Self::Long { .. } => "brigadier:long",
-            Self::Float { .. } => "brigadier:float",
-            Self::Double { .. } => "brigadier:double",
-            Self::String(_) => "brigadier:string",
+            Self::Bool => "minecraft:bool",
+            Self::Integer { .. } => "minecraft:integer",
+            Self::Long { .. } => "minecraft:long",
+            Self::Float { .. } => "minecraft:float",
+            Self::Double { .. } => "minecraft:double",
+            Self::String(StringKind::SingleWord) => "minecraft:word",
+            Self::String(StringKind::Quotable) => "minecraft:quoted_string",
+            Self::String(StringKind::Greedy) => "minecraft:greedy_string",
             Self::Entity { .. } => "minecraft:entity",
             Self::GameProfile => "minecraft:game_profile",
             Self::BlockPos => "minecraft:block_pos",
             Self::ColumnPos => "minecraft:column_pos",
-            Self::Vec3 => "minecraft:vec3",
-            Self::Vec2 => "minecraft:vec2",
+            Self::Vec3 { .. } => "minecraft:vec3",
+            Self::Vec2 { .. } => "minecraft:vec2",
             Self::Component => "minecraft:component",
             Self::Message => "minecraft:message",
         }
@@ -78,12 +81,14 @@ impl Wire for Parser {
     fn read(input: &mut &[u8]) -> Result<Self, Error> {
         let id = read_varint(input)?;
         Ok(match COMMAND_ARGUMENT_TYPE.name(id).ok_or(Error::Invalid("argument type"))? {
-            "brigadier:bool" => Self::Bool,
-            "brigadier:integer" => read_bounds(input).map(|(min, max)| Self::Integer { min, max })?,
-            "brigadier:long" => read_bounds(input).map(|(min, max)| Self::Long { min, max })?,
-            "brigadier:float" => read_bounds(input).map(|(min, max)| Self::Float { min, max })?,
-            "brigadier:double" => read_bounds(input).map(|(min, max)| Self::Double { min, max })?,
-            "brigadier:string" => Self::String(StringKind::read(input)?),
+            "minecraft:bool" => Self::Bool,
+            "minecraft:integer" => read_bounds(input).map(|(min, max)| Self::Integer { min, max })?,
+            "minecraft:long" => read_bounds(input).map(|(min, max)| Self::Long { min, max })?,
+            "minecraft:float" => read_bounds(input).map(|(min, max)| Self::Float { min, max })?,
+            "minecraft:double" => read_bounds(input).map(|(min, max)| Self::Double { min, max })?,
+            "minecraft:word" => Self::String(StringKind::SingleWord),
+            "minecraft:quoted_string" => Self::String(StringKind::Quotable),
+            "minecraft:greedy_string" => Self::String(StringKind::Greedy),
             "minecraft:entity" => {
                 let flags = u8::read(input)?;
                 Self::Entity { single: flags & 1 != 0, players_only: flags & 2 != 0 }
@@ -91,8 +96,8 @@ impl Wire for Parser {
             "minecraft:game_profile" => Self::GameProfile,
             "minecraft:block_pos" => Self::BlockPos,
             "minecraft:column_pos" => Self::ColumnPos,
-            "minecraft:vec3" => Self::Vec3,
-            "minecraft:vec2" => Self::Vec2,
+            "minecraft:vec3" => Self::Vec3 { center: bool::read(input)? },
+            "minecraft:vec2" => Self::Vec2 { center: bool::read(input)? },
             "minecraft:component" => Self::Component,
             "minecraft:message" => Self::Message,
             _ => return Err(Error::Invalid("argument type without a known layout")),
@@ -106,9 +111,46 @@ impl Wire for Parser {
             Self::Long { min, max } => write_bounds(min, max, out),
             Self::Float { min, max } => write_bounds(min, max, out),
             Self::Double { min, max } => write_bounds(min, max, out),
-            Self::String(kind) => kind.write(out),
+            Self::Vec3 { center } | Self::Vec2 { center } => center.write(out),
             Self::Entity { single, players_only } => (u8::from(*single) | u8::from(*players_only) << 1).write(out),
             _ => {}
+        }
+    }
+}
+
+/// A custom suggestion provider (`SerializableSuggestionTypes`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Suggestions {
+    AskServer,
+    AvailableSounds,
+    SummonableEntities,
+    PostEffects,
+    Literal(Vec<String>),
+}
+
+impl Wire for Suggestions {
+    fn read(input: &mut &[u8]) -> Result<Self, Error> {
+        Ok(match COMMAND_SUGGESTION_TYPE.name(read_varint(input)?).ok_or(Error::Invalid("suggestion type"))? {
+            "minecraft:ask_server" => Self::AskServer,
+            "minecraft:available_sounds" => Self::AvailableSounds,
+            "minecraft:summonable_entities" => Self::SummonableEntities,
+            "minecraft:post_effects" => Self::PostEffects,
+            "minecraft:literal" => Self::Literal(Vec::read(input)?),
+            _ => return Err(Error::Invalid("suggestion type without a known layout")),
+        })
+    }
+
+    fn write(&self, out: &mut Vec<u8>) {
+        let name = match self {
+            Self::AskServer => "minecraft:ask_server",
+            Self::AvailableSounds => "minecraft:available_sounds",
+            Self::SummonableEntities => "minecraft:summonable_entities",
+            Self::PostEffects => "minecraft:post_effects",
+            Self::Literal(_) => "minecraft:literal",
+        };
+        write_varint(COMMAND_SUGGESTION_TYPE.id(name).expect("generated registry has the suggestion type"), out);
+        if let Self::Literal(values) = self {
+            values.write(out);
         }
     }
 }
@@ -117,8 +159,7 @@ impl Wire for Parser {
 pub enum NodeKind {
     Root,
     Literal(String),
-    /// `suggestions` names a custom suggestion provider (`minecraft:ask_server`, `minecraft:summonable_entities`...).
-    Argument { name: String, parser: Parser, suggestions: Option<String> },
+    Argument { name: String, parser: Parser, suggestions: Option<Suggestions> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -148,7 +189,7 @@ impl Wire for CommandNode {
             2 => NodeKind::Argument {
                 name: String::read(input)?,
                 parser: Parser::read(input)?,
-                suggestions: if flags & SUGGESTIONS != 0 { Some(String::read(input)?) } else { None },
+                suggestions: if flags & SUGGESTIONS != 0 { Some(Suggestions::read(input)?) } else { None },
             },
             _ => return Err(Error::Invalid("command node type")),
         };

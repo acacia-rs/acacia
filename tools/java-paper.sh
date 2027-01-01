@@ -1,7 +1,7 @@
 # Sourced by tools/java-drills.sh and tools/java-switch.sh: Paper + Grim servers for the Java drills.
-# Needs ~/java-truth/grim/{paper.jar,plugins/grim.jar}; Grim's config is copied from ~/java-truth/grim/run.
+# Needs ~/java-truth/grim-26.4.1/{paper.jar,plugins/grim.jar}; Grim's config is copied from ~/java-truth/grim/run.
 JDK=$HOME/java-truth/jdk/bin/java
-G=$HOME/java-truth/grim
+G=${GRIM_DIR:-$HOME/java-truth/grim-26.4.1}
 ALERTS='grim.*(failed|flagged)|\[Grim\].*x[0-9]'
 
 # paper_start <dir> <port>: boots a fresh flat world in <dir> (log <dir>/out.log) and waits for it. Sets PAPER_PID

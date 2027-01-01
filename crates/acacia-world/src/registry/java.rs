@@ -1,4 +1,4 @@
-//! A registry whose ids are Java 26.3 global palette ids, which are also the neutral state ids. Collision boxes are
+//! A registry whose ids are Java 26.4.1 global palette ids, which are also the neutral state ids. Collision boxes are
 //! Java's own; flags, friction, mining and light come from the Bedrock counterpart.
 // TODO: selection shapes are still Bedrock's.
 

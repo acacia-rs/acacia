@@ -16,7 +16,7 @@ static BLOCK_OF_STATE: LazyLock<Box<[Block]>> = LazyLock::new(|| {
     table.into_boxed_slice()
 });
 
-/// A neutral block state. Ids below `JAVA_STATE_COUNT` are Java 26.3's global palette ids, so a Java
+/// A neutral block state. Ids below `JAVA_STATE_COUNT` are Java 26.4.1's global palette ids, so a Java
 /// chunk needs no translation; Bedrock-only blocks follow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct BlockState(pub(crate) u32);

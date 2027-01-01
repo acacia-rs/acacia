@@ -2,7 +2,7 @@
 # Java swarm load baseline: swarm_load with JAVA=1 against a local Paper + Grim, under perf stat and /usr/bin/time.
 # tools/java-load.sh <swarm_load binary built with --features java> <bots> <wanderers> [seconds]
 # Prints one summary line: bots spawned, client CPU seconds, instructions, peak RSS, Grim alerts. Takes the heavy
-# lock. Logs in ~/java-truth/grim/load.
+# lock. Logs in ~/java-truth/grim-26.4.1/load.
 . "$(dirname "$0")/java-paper.sh"
 BIN=$1 BOTS=$2 WANDER=$3 SECS=${4:-120}
 R=$G/load

@@ -16,7 +16,7 @@ use acacia_java_proto::item::ItemStack;
 const MAIN_ROWS: u8 = 27;
 
 use super::{Op, SlotRef, ui};
-use crate::state::java_inventory::{station_slots, CRAFTING_MENU, GRID_START};
+use crate::state::java_inventory::{is_crafting, station_slots, GRID_START};
 use crate::bot::Backend;
 use crate::{ActionError, Bot};
 
@@ -44,7 +44,7 @@ fn window(inv: &Inventory, slot: SlotRef) -> Result<i16, ActionError> {
         (Some(own), SlotRef::Main(i @ 9..36)) => own + usize::from(i - 9),
         (Some(own), SlotRef::Container(i)) if usize::from(i) < own => usize::from(i),
         (None, SlotRef::Ui(i @ ui::CRAFTING_2X2..ui::CRAFTING_3X3)) => GRID_START + usize::from(i - ui::CRAFTING_2X2),
-        (Some(_), SlotRef::Ui(i @ ui::CRAFTING_3X3..=ui::CRAFTING_3X3_LAST)) if inv.window.as_ref().is_some_and(|w| w.menu == CRAFTING_MENU) => {
+        (Some(_), SlotRef::Ui(i @ ui::CRAFTING_3X3..=ui::CRAFTING_3X3_LAST)) if inv.window.as_ref().is_some_and(|w| is_crafting(w.menu)) => {
             GRID_START + usize::from(i - ui::CRAFTING_3X3)
         }
         (_, other) => return Err(not_possible(&format!("{other:?} is not in the open Java menu"))),

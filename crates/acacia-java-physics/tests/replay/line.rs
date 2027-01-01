@@ -1,5 +1,6 @@
 //! One tick of a movement trace (the bridge's MovementTrace.java): space-separated columns, floats as hex bits.
 
+use acacia_java_physics::attributes::Operation;
 use acacia_java_physics::{Aabb, Effects, ItemUse, Keys};
 
 pub struct Nearby {
@@ -24,7 +25,8 @@ pub struct Line {
     pub flying_speed: f32,
     pub effects: Effects,
     pub nearby: Vec<Nearby>,
-    pub speed_add: f64,
+    /// The `movement_speed` modifiers but the sprint one.
+    pub speed: Vec<(String, f64, Operation)>,
     pub item_use: Option<ItemUse>,
 }
 
@@ -80,6 +82,21 @@ fn parse_nearby(text: &str) -> Vec<Nearby> {
         .collect()
 }
 
+fn parse_modifiers(text: &str) -> Vec<(String, f64, Operation)> {
+    text.split(',')
+        .filter(|e| *e != "-")
+        .map(|entry| {
+            let cols: Vec<&str> = entry.split('=').collect();
+            let operation = match cols[1] {
+                "0" => Operation::AddValue,
+                "1" => Operation::AddMultipliedBase,
+                _ => Operation::AddMultipliedTotal,
+            };
+            (cols[0].to_owned(), f64_at(&cols, 2), operation)
+        })
+        .collect()
+}
+
 pub fn parse(line: &str) -> Line {
     let cols: Vec<&str> = line.split(' ').collect();
     let has = |column: usize, letter: char| cols[column].contains(letter);
@@ -106,7 +123,7 @@ pub fn parse(line: &str) -> Line {
         flying_speed: f32_at(&cols, 20),
         effects: parse_effects(cols[21]),
         nearby: parse_nearby(cols[22]),
-        speed_add: if cols.len() > 23 { f64_at(&cols, 23) } else { 0.0 },
+        speed: parse_modifiers(cols[23]),
         item_use: cols.get(24).and_then(|c| c.split_once(':')).map(|(speed, sprint)| ItemUse {
             speed: f32::from_bits(u32::from_str_radix(speed, 16).expect("float bits")),
             can_sprint: sprint == "true",

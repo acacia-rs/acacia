@@ -19,7 +19,7 @@ fn column(blocks: &[([usize; 3], JavaState)]) -> JavaColumn {
         z: 0,
         min_section: -4,
         sections,
-        biomes: vec![[0; 64]; 24],
+        biomes: vec![Blocks::Uniform(0); 24],
     }
 }
 

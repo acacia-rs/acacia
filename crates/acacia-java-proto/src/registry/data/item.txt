@@ -10,6 +10,18 @@ minecraft:deepslate
 minecraft:cobbled_deepslate
 minecraft:polished_deepslate
 minecraft:calcite
+minecraft:calcite_pillar
+minecraft:calcite_slab
+minecraft:calcite_stairs
+minecraft:calcite_wall
+minecraft:polished_calcite
+minecraft:polished_calcite_slab
+minecraft:polished_calcite_stairs
+minecraft:polished_calcite_wall
+minecraft:polished_calcite_bricks
+minecraft:polished_calcite_brick_slab
+minecraft:polished_calcite_brick_stairs
+minecraft:polished_calcite_brick_wall
 minecraft:tuff
 minecraft:tuff_slab
 minecraft:tuff_stairs
@@ -411,6 +423,10 @@ minecraft:cobblestone_stairs
 minecraft:snow
 minecraft:ice
 minecraft:snow_block
+minecraft:snow_bricks
+minecraft:snow_brick_stairs
+minecraft:snow_brick_slab
+minecraft:snow_brick_wall
 minecraft:cactus
 minecraft:cactus_flower
 minecraft:clay
@@ -505,6 +521,7 @@ minecraft:sculk
 minecraft:sculk_vein
 minecraft:sculk_catalyst
 minecraft:sculk_shrieker
+minecraft:chiseled_soulshale
 minecraft:enchanting_table
 minecraft:end_portal_frame
 minecraft:end_stone
@@ -596,6 +613,11 @@ minecraft:red_carpet
 minecraft:black_carpet
 minecraft:terracotta
 minecraft:packed_ice
+minecraft:packed_ice_bricks
+minecraft:packed_ice_brick_slab
+minecraft:packed_ice_brick_stairs
+minecraft:packed_ice_brick_wall
+minecraft:chiseled_packed_ice
 minecraft:dirt_path
 minecraft:sunflower
 minecraft:lilac
@@ -785,6 +807,7 @@ minecraft:dead_bubble_coral_fan
 minecraft:dead_fire_coral_fan
 minecraft:dead_horn_coral_fan
 minecraft:blue_ice
+minecraft:brittle_ice
 minecraft:conduit
 minecraft:polished_granite_stairs
 minecraft:smooth_red_sandstone_stairs
@@ -1131,6 +1154,7 @@ minecraft:water_bucket
 minecraft:lava_bucket
 minecraft:powder_snow_bucket
 minecraft:snowball
+minecraft:ice_ball
 minecraft:leather
 minecraft:milk_bucket
 minecraft:pufferfish_bucket
@@ -1324,6 +1348,7 @@ minecraft:wandering_trader_spawn_egg
 minecraft:bogged_spawn_egg
 minecraft:camel_husk_spawn_egg
 minecraft:drowned_spawn_egg
+minecraft:frostbite_spawn_egg
 minecraft:husk_spawn_egg
 minecraft:parched_spawn_egg
 minecraft:skeleton_spawn_egg
@@ -1466,6 +1491,7 @@ minecraft:music_disc_chirp
 minecraft:music_disc_creator
 minecraft:music_disc_creator_music_box
 minecraft:music_disc_far
+minecraft:music_disc_flurry
 minecraft:music_disc_lava_chicken
 minecraft:music_disc_mall
 minecraft:music_disc_mellohi
@@ -1569,6 +1595,8 @@ minecraft:small_amethyst_bud
 minecraft:medium_amethyst_bud
 minecraft:large_amethyst_bud
 minecraft:amethyst_cluster
+minecraft:ice_crystal
+minecraft:icicle
 minecraft:pointed_dripstone
 minecraft:sulfur_spike
 minecraft:ochre_froglight

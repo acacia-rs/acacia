@@ -1,12 +1,12 @@
 #!/bin/bash
 # Walks acacia's Java physics on Paper + Grim; prints Grim's alerts and the server's corrections.
 # tools/grim-gate.sh <java_gate binary> <tp "x y z"> <fills file|-> <setup file|-> <glider 0|1> <settle s> [xkeys steps]
-# Needs ~/java-truth/grim/{paper.jar,plugins/grim.jar}. Takes the shared heavy lock.
+# Needs ~/java-truth/grim-26.4.1/{paper.jar,plugins/grim.jar}. Takes the shared heavy lock.
 # The world gets tools/gate-datapack (functions acacia:*, e.g. the dialogs java_dialogs answers).
 BIN=$1 TP=$2 FILLS=$3 SETUP=$4 GLIDER=$5 SETTLE=$6
 shift 6
 JDK=$HOME/java-truth/jdk/bin/java
-G=$HOME/java-truth/grim
+G=${GRIM_DIR:-$HOME/java-truth/grim-26.4.1}
 PORT=25598
 LOG=$G/run/out.log
 exec 9> "${HEAVY_LOCK:-/tmp/acacia-java-bridge-heavy.lock}"
@@ -54,5 +54,6 @@ echo "bot exit: $?"
 echo stop >&8
 exec 8>&-
 tail --pid="$server" -f /dev/null
-echo "grim alerts: $(grep -ciE 'grim.*(failed|flagged)|\[Grim\].*x[0-9]' "$LOG")"
+# Grim 2.3.76 logs "Failed to register Brigadier" at startup on 26.4.1.
+echo "grim alerts: $(grep -v 'Failed to register Brigadier' "$LOG" | grep -ciE 'grim.*(failed|flagged)|\[Grim\].*x[0-9]')"
 grep -iE 'grim.*(failed|flagged)|\[Grim\].*x[0-9]|lost connection|kicked' "$LOG" | tail -n 15 | cut -c1-200

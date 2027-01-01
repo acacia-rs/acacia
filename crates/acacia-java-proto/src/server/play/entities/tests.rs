@@ -56,14 +56,14 @@ fn degrees_pack_into_256ths() {
 fn relative_moves_pack_ground_and_step_count_into_properties() {
     let linear = MoveEntityPos { entity: VarInt(7), on_ground: true, delta: VecDelta::Linear([1, -1, 0]) };
     assert_eq!(round_trip(linear), [7, 1, 0, 1, 0xFF, 0xFF, 0, 0]);
-    let stepped = MoveEntityPosRot { entity: VarInt(7), on_ground: false, delta: VecDelta::Stepped(vec![(3, [1, 0, 0]), (2, [0, 2, 0])]), y_rot: 9, x_rot: 8 };
-    assert_eq!(round_trip(stepped), [7, 4, 3, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 9, 8]);
+    let stepped = MoveEntityPosRot { entity: VarInt(7), on_ground: false, delta: VecDelta::Stepped { steps: vec![(3, [1, 0, 0]), (2, [0, 2, 0])], immediately: true }, y_rot: 9, x_rot: 8 };
+    assert_eq!(round_trip(stepped), [7, 4, 1, 3, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 9, 8]);
     assert_eq!(round_trip(MoveEntityRot { entity: VarInt(7), on_ground: true, y_rot: 9, x_rot: 8 }), [7, 1, 9, 8]);
 }
 
 #[test]
 fn relative_moves_agree_with_the_client_side_reader() {
-    let mut stepped = vec![7, 0b101];
+    let mut stepped = vec![7, 0b101, 0];
     for (ticks, dx) in [(3u8, 4096i16), (2, 2048)] {
         stepped.push(ticks);
         dx.write(&mut stepped);
@@ -74,15 +74,15 @@ fn relative_moves_agree_with_the_client_side_reader() {
     assert!(on_ground);
     assert_eq!(path.end(), [2.5, 2.0, 3.0]);
     let decoded = MoveEntityPos::read(&mut &stepped[..]).unwrap();
-    assert_eq!(decoded.delta, VecDelta::Stepped(vec![(3, [4096, 0, 0]), (2, [2048, 0, 0])]));
+    assert_eq!(decoded.delta, VecDelta::Stepped { steps: vec![(3, [4096, 0, 0]), (2, [2048, 0, 0])], immediately: false });
 }
 
 #[test]
 fn position_sync_carries_the_path_in_full_precision() {
-    let linear = EntityPositionSync { entity: VarInt(1), path: PositionPath::Linear([1.0, 2.0, 3.0]), y_rot: 90.0, x_rot: -10.0, on_ground: true };
+    let linear = EntityPositionSync { entity: VarInt(1), path: PositionPath::Linear([1.0, 2.0, 3.0]), y_rot: 90.0, x_rot: -10.0, y_head_rot: 45.0, on_ground: true };
     let doubles = cat(&[&1.0f64.to_be_bytes(), &2.0f64.to_be_bytes(), &3.0f64.to_be_bytes()]);
-    assert_eq!(round_trip(linear), cat(&[&[1, 0], &doubles, &90.0f32.to_be_bytes(), &(-10.0f32).to_be_bytes(), &[1]]));
-    let stepped = EntityPositionSync { entity: VarInt(1), path: PositionPath::Stepped(vec![([1.0, 2.0, 3.0], 5)]), y_rot: 0.0, x_rot: 0.0, on_ground: false };
+    assert_eq!(round_trip(linear), cat(&[&[1, 0], &doubles, &90.0f32.to_be_bytes(), &(-10.0f32).to_be_bytes(), &45.0f32.to_be_bytes(), &[1]]));
+    let stepped = EntityPositionSync { entity: VarInt(1), path: PositionPath::Stepped { steps: vec![([1.0, 2.0, 3.0], 5)], immediately: false }, y_rot: 0.0, x_rot: 0.0, y_head_rot: 0.0, on_ground: false };
     assert_eq!(round_trip(stepped)[..3], [1, 1, 1]);
 }
 
@@ -216,8 +216,8 @@ fn packet_ids_exist_in_the_play_tables() {
     use crate::ids::play::{clientbound as c, serverbound as s};
     assert_eq!(
         [c::ADD_ENTITY, c::REMOVE_ENTITIES, c::SET_ENTITY_DATA, c::MOVE_ENTITY_POS, c::MOVE_ENTITY_POS_ROT, c::MOVE_ENTITY_ROT, c::ENTITY_POSITION_SYNC],
-        [1, 78, 101, 54, 55, 57, 35]
+        [1, 79, 102, 55, 56, 58, 36]
     );
-    assert_eq!([c::TELEPORT_ENTITY, c::SET_ENTITY_MOTION, c::ROTATE_HEAD, c::ENTITY_EVENT, c::ANIMATE, c::SET_EQUIPMENT], [128, 103, 85, 34, 2, 104]);
+    assert_eq!([c::TELEPORT_ENTITY, c::SET_ENTITY_MOTION, c::ROTATE_HEAD, c::ENTITY_EVENT, c::ANIMATE, c::SET_EQUIPMENT], [129, 104, 86, 35, 3, 105]);
     assert_eq!([s::INTERACT, s::ATTACK, s::PUNCH, s::USE_ITEM, s::SET_CARRIED_ITEM], [26, 1, 46, 67, 54]);
 }

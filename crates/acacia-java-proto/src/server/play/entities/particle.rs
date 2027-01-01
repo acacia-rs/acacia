@@ -71,7 +71,7 @@ pub enum ParticleOptions {
     /// `geyser_base`, `geyser_poof` (water blocks, burst impulse), `dust` (RGB, scale), `effect`, `instant_effect`
     /// (ARGB, power).
     IntFloat(i32, f32),
-    /// `dragon_breath` (power), `sculk_charge` (roll).
+    /// `dragon_breath` (power), `sculk_charge` (roll), `current_down` (radius), `bubble_column_up` (pop chance).
     Float(f32),
     DustTransition { from: i32, to: i32, scale: f32 },
     Item(ItemTemplate),
@@ -101,7 +101,7 @@ impl Particle {
             "block" | "block_marker" | "falling_dust" | "dust_pillar" | "block_crumble" => O::BlockState(VarInt::read(input)?.0),
             "geyser" | "geyser_plume" | "entity_effect" | "flash" | "tinted_leaves" => O::Int(i32::read(input)?),
             "geyser_base" | "geyser_poof" | "dust" | "effect" | "instant_effect" => O::IntFloat(i32::read(input)?, f32::read(input)?),
-            "dragon_breath" | "sculk_charge" => O::Float(f32::read(input)?),
+            "dragon_breath" | "sculk_charge" | "current_down" | "bubble_column_up" => O::Float(f32::read(input)?),
             "dust_color_transition" => O::DustTransition { from: i32::read(input)?, to: i32::read(input)?, scale: f32::read(input)? },
             "item" => O::Item(ItemTemplate::read(input)?),
             "vibration" => O::Vibration { source: PositionSource::read(input)?, arrival_ticks: VarInt::read(input)?.0 },

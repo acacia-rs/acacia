@@ -45,13 +45,11 @@ impl Chunks {
         Some((section, Section::index((x & 15) as usize, (y & 15) as usize, (z & 15) as usize)))
     }
 
-    /// `ChunkAccess.getNoiseBiome`: the biome id of a 4×4×4 cell, y clamped into the column; `None` unloaded.
-    pub fn noise_biome(&self, [qx, qy, qz]: [i32; 3]) -> Option<u32> {
-        let column = self.columns.get(&(qx >> 2, qz >> 2))?;
-        let low = self.min_y >> 2;
-        let qy = qy.clamp(low, low + column.len() as i32 * 4 - 1);
-        let section = column.get(((qy - low) >> 2) as usize)?;
-        Some(section.biomes.get((((qy & 3) << 4) | ((qz & 3) << 2) | (qx & 3)) as usize))
+    /// `ChunkAccess.getBiome`: the biome id at a block, y clamped into the column; `None` unloaded.
+    pub fn biome(&self, [x, y, z]: [i32; 3]) -> Option<u32> {
+        let column = self.columns.get(&(x >> 4, z >> 4))?;
+        let (section, index) = self.locate([x, y.clamp(self.min_y, self.min_y + column.len() as i32 * 16 - 1), z])?;
+        Some(column.get(section)?.biomes.get(index))
     }
 
     /// The top of the build height, exclusive.

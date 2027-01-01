@@ -5,15 +5,23 @@ pub const DEG_TO_RAD: f32 = std::f64::consts::PI as f32 / 180.0;
 
 fn table() -> &'static [f32] {
     static TABLE: OnceLock<Vec<f32>> = OnceLock::new();
-    TABLE.get_or_init(|| (0..65536).map(|i| (i as f64 / SIN_SCALE).sin() as f32).collect())
+    TABLE.get_or_init(|| {
+        let mut sin: Vec<f32> = (0..65536).map(|i| (i as f64 / SIN_SCALE).sin() as f32).collect();
+        for (i, exact) in [(0, 0.0), (16384, 1.0), (32768, 0.0), (49152, -1.0)] {
+            sin[i] = exact;
+        }
+        sin
+    })
 }
 
+/// `Mth.sin` since 26.4: the nearest table entry, odd around zero.
 pub fn sin(radians: f64) -> f32 {
-    table()[((radians * SIN_SCALE) as i64 & 65535) as usize]
+    let at = |r: f64| table()[((r * SIN_SCALE + 0.5) as i64 & 65535) as usize];
+    if radians >= 0.0 { at(radians) } else { -at(-radians) }
 }
 
 pub fn cos(radians: f64) -> f32 {
-    table()[((radians * SIN_SCALE + 16384.0) as i64 & 65535) as usize]
+    table()[((radians.abs() * SIN_SCALE + 16384.0 + 0.5) as i64 & 65535) as usize]
 }
 
 pub fn floor(v: f64) -> i32 {

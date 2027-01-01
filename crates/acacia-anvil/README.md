@@ -1,7 +1,7 @@
 # acacia-anvil
 
 Turns the Bedrock chunks an acacia bot holds (`acacia-world`) into a Java Edition world on disk: Anvil
-`.mca` region files, chunk NBT in Java 26.3's format (DataVersion 5023, zlib by default; see Compression),
+`.mca` region files, chunk NBT in Java 26.4.1's format (DataVersion 5141, zlib by default; see Compression),
 with sky and block light computed here. Built so bluemap-rs (or Java BlueMap) renders a Geyser-crawled server like Java BlueMap
 renders the server's own world, and so `bluemap -u` picks up changes as the bots see them.
 
@@ -41,13 +41,13 @@ Inputs in `tools/.cache` (git-ignored):
 - `blocks.nbt`, `biomes.json`: GeyserMC/mappings at `4d3f66f` (Java 26.4 + Bedrock 26.70, MIT), fetched by
   the generator. `blocks.nbt` is indexed by that Java version's state id (`geyser-java-blocks.json`, its data report); a missing `bedrock_identifier` means the Java name,
   as in Geyser's `BlockRegistryPopulator`.
-- `java-26.3-blocks.json`: the vanilla data report,
-  `java -DbundlerMainClass=net.minecraft.data.Main -jar server-26.3.jar --reports` (`reports/blocks.json`).
-- `java-26.3-light.json`: `tools/javadump/LightDump.java` run against the unobfuscated server jar (classpath:
-  the bundler's `versions/26.3/server-26.3.jar` plus `libraries/**.jar`, which the report run extracts):
+- `java-26.4.1-blocks.json`: the vanilla data report,
+  `java -DbundlerMainClass=net.minecraft.data.Main -jar server-26.4.1.jar --reports` (`reports/blocks.json`).
+- `java-26.4.1-light.json`: `tools/javadump/LightDump.java` run against the unobfuscated server jar (classpath:
+  the bundler's `versions/26.4.1/server-26.4.1.jar` plus `libraries/**.jar`, which the report run extracts):
   per state `getLightDampening`, `getLightEmission`, the full faces of `LightEngine.getOcclusionShape` for
   shape-occluding states, air and fluid bits.
-- `tags/`: `unzip server-26.3.jar 'data/minecraft/tags/block/*'`. Heightmaps test `#blocks_motion` and
+- `tags/`: `unzip server-26.4.1.jar 'data/minecraft/tags/block/*'`. Heightmaps test `#blocks_motion` and
   `#blocks_motion_no_leaves`, which need a datapack, so the generator resolves them.
 
 ## Mapping
@@ -140,7 +140,7 @@ Results (2026-10-24, about 400 columns around the scene):
 | after the compression setting and encode change (zlib 6) | 809 490 | 100.00% | 0 | 0 |
 
 Face counts vary between runs with how far the bot's view reached. Fixed on the way to the nether and End
-rows: Java's nether is 256 high (columns padded, heightmaps at 9 bits); Java 26.3's End has sky light
+rows: Java's nether is 256 high (columns padded, heightmaps at 9 bits); Java 26.4.1's End has sky light
 (`has_skylight: true` in its dimension type, unlike Bedrock's); Geyser's filler chunks (all air, biome id 0,
 sent for a Java unload or the edge of the view) had overwritten seen terrain with air (53 nether columns).
 
@@ -207,7 +207,7 @@ Extracting a column's light allocated 49 boxes; it now refills the worker's (lig
 allocations per column, full bench 233k → 183k allocations, peak RSS 113 → 105 MB). What the light pass
 does, in profile order (`light/engine.rs`):
 
-- One 16-bit cell per block: dampening class (Java 26.3 dampens by 0, 1 or 15 only), six full-face bits,
+- One 16-bit cell per block: dampening class (Java 26.4.1 dampens by 0, 1 or 15 only), six full-face bits,
   sky and block level, so a BFS step loads one word and the volume is 2 bytes a block. At 12 threads the
   pass was memory-bound (one thread 4.1k columns/s, twelve 9.2k with 32-bit cells; 14.7k with 16-bit).
 - The volume has a one-cell opaque border, so the bucketed BFS needs no coordinates (three divisions a

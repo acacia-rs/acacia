@@ -21,7 +21,8 @@ impl Player {
 
     fn jump_out_of_fluid(&mut self, world: &impl Blocks, old_y: f64) {
         let m = self.delta;
-        if self.horizontal_collision && self.is_free(world, [m[0], m[1] + 0.6_f32 as f64 - self.pos[1] + old_y, m[2]]) {
+        let climbs_out = self.keys.jump || self.swimming || self.mount.is_some();
+        if climbs_out && self.horizontal_collision && self.is_free(world, [m[0], m[1] + 0.6_f32 as f64 - self.pos[1] + old_y, m[2]]) {
             self.delta[1] = 0.3_f32 as f64;
         }
     }

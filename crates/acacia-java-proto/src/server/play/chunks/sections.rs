@@ -3,7 +3,7 @@
 //! Per section: non-empty block count, fluid count (both shorts), then the block and biome paletted containers.
 //! A container is a bits byte, a palette (single value or linear list; none for the global palette), then the
 //! storage longs (no length prefix) with entries never spanning two longs. `Strategy` rules: blocks use 4-bit linear
-//! palettes up to 8 bits then the global palette; biomes 1..=3 bits then global. Entry order is `y z x`.
+//! palettes up to 8 bits then the global palette; biomes, per block too, 1..=8 bits then global. Entry order is `y z x`.
 
 use std::collections::HashMap;
 
@@ -12,7 +12,7 @@ use crate::chunk::{Section, Values};
 use crate::{VarInt, Wire, write_varint};
 
 const BLOCKS: usize = 4096;
-const BIOMES: usize = 64;
+const MAX_PALETTE_BITS: u8 = 8;
 
 /// Global palette widths: `ceillog2` of each registry's size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,19 +22,17 @@ pub struct Widths {
 }
 
 impl Widths {
-    /// 35723 block states in 26.3's `reports/blocks.json`.
-    pub const BLOCK_STATES_26_3: u8 = 16;
+    /// 37840 block states in 26.4.1's `reports/blocks.json`.
+    pub const BLOCK_STATES: u8 = 16;
 
     /// Vanilla block states, and a biome registry of `biome_count` entries.
     pub fn new(biome_count: usize) -> Self {
-        Self { block_bits: Self::BLOCK_STATES_26_3, biome_bits: ceil_log2(biome_count) }
+        Self { block_bits: Self::BLOCK_STATES, biome_bits: ceil_log2(biome_count) }
     }
 }
 
 struct Strategy {
-    entries: usize,
     min_bits: u8,
-    max_linear: u8,
     global_bits: u8,
 }
 
@@ -48,8 +46,8 @@ impl Section {
 
 /// `sections` lowest first, as the chunk packet's `buffer`.
 pub fn write_sections(sections: &[Section], widths: Widths, out: &mut Vec<u8>) {
-    let blocks = Strategy { entries: BLOCKS, min_bits: 4, max_linear: 8, global_bits: widths.block_bits };
-    let biomes = Strategy { entries: BIOMES, min_bits: 1, max_linear: 3, global_bits: widths.biome_bits };
+    let blocks = Strategy { min_bits: 4, global_bits: widths.block_bits };
+    let biomes = Strategy { min_bits: 1, global_bits: widths.biome_bits };
     for section in sections {
         section.non_empty.write(out);
         section.fluids.write(out);
@@ -63,7 +61,7 @@ fn write_container(values: &Values, strategy: &Strategy, out: &mut Vec<u8>) {
         Values::Single(v) => return write_single(*v, out),
         Values::Each(all) => all,
     };
-    debug_assert_eq!(all.len(), strategy.entries);
+    debug_assert_eq!(all.len(), BLOCKS);
     let mut palette: Vec<u32> = Vec::new();
     let mut index: HashMap<u32, u64> = HashMap::new();
     for &v in all.iter() {
@@ -76,7 +74,7 @@ fn write_container(values: &Values, strategy: &Strategy, out: &mut Vec<u8>) {
         return write_single(palette[0], out);
     }
     let bits = ceil_log2(palette.len()).max(strategy.min_bits);
-    if bits <= strategy.max_linear {
+    if bits <= MAX_PALETTE_BITS {
         out.push(bits);
         write_varint(palette.len() as i32, out);
         palette.iter().for_each(|&v| VarInt(v as i32).write(out));

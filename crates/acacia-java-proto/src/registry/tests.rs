@@ -11,7 +11,7 @@ fn ids_match_the_report() {
     assert_eq!(POTION.id("minecraft:awkward"), Some(3));
     assert_eq!(BLOCK_ENTITY_TYPE.id("minecraft:hanging_sign"), Some(8));
     assert_eq!(VILLAGER_TYPE.id("minecraft:plains"), Some(2));
-    assert_eq!(SOUND_EVENT.id("minecraft:block.note_block.harp"), Some(1171));
+    assert_eq!(SOUND_EVENT.id("minecraft:block.note_block.harp"), Some(791));
     assert_eq!(NUMBER_FORMAT_TYPE.names().collect::<Vec<_>>(), ["minecraft:blank", "minecraft:styled", "minecraft:fixed"]);
 }
 
@@ -26,8 +26,8 @@ fn names_and_ids_are_inverse_and_unique() {
         assert_eq!(registry.name(registry.len() as i32), None);
         assert_eq!(registry.name(-1), None);
     }
-    assert_eq!(SOUND_EVENT.len(), 1991);
-    assert_eq!((ITEM.id("minecraft:air"), ITEM.id("minecraft:stone"), ITEM.len()), (Some(0), Some(1), 1658));
+    assert_eq!(SOUND_EVENT.len(), 2049);
+    assert_eq!((ITEM.id("minecraft:air"), ITEM.id("minecraft:stone"), ITEM.len()), (Some(0), Some(1), 1686));
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn entries_and_holders_write_varints() {
     SOUND_EVENT.write_entry("block.note_block.harp", &mut out).unwrap();
     SOUND_EVENT.write_holder_ref("block.note_block.harp", &mut out).unwrap();
     let mut input = &out[..];
-    assert_eq!(VarInt::read(&mut input), Ok(VarInt(1171)));
-    assert_eq!(VarInt::read(&mut input), Ok(VarInt(1172)));
+    assert_eq!(VarInt::read(&mut input), Ok(VarInt(791)));
+    assert_eq!(VarInt::read(&mut input), Ok(VarInt(792)));
     assert!(input.is_empty());
 }

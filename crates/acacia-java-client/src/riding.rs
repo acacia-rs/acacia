@@ -3,6 +3,7 @@
 //! `sendChanges`. A vehicle the client doesn't control (a minecart, an unsaddled horse) only carries the player.
 
 use acacia_java_physics::{Boat, Keys, MountKind, Placement, Rider, clamp_rider};
+use acacia_java_proto::entity::read_lp_vec3;
 use acacia_java_proto::packets::{COMMAND_START_RIDING_JUMP, MovePlayerRot, PaddleBoat, PositionMoveRotation, VehiclePose};
 use acacia_java_proto::{Wire, ids, read_varint};
 
@@ -74,6 +75,12 @@ impl Client {
                         Some(synced) => apply_synced(mount, synced),
                         None => apply_attributes(mount, &data),
                     }
+                }
+            }
+            from::ADD_ENTITY_MOTION => {
+                let (id, impulse) = (read_varint(input)?, read_lp_vec3(input)?);
+                if let Some(driven) = self.driven_mut(id) {
+                    (0..3).for_each(|i| driven.delta_mut()[i] += impulse[i]);
                 }
             }
             _ => {}

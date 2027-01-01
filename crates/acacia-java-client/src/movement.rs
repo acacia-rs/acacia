@@ -110,6 +110,9 @@ impl Movement {
     pub(crate) fn apply(&mut self, id: i32, mut input: &[u8], player_id: i32) -> Result<(), WireError> {
         if id == from::SET_ENTITY_MOTION && read_varint(&mut input)? == player_id {
             self.player.delta = read_lp_vec3(&mut input)?;
+        } else if id == from::ADD_ENTITY_MOTION && read_varint(&mut input)? == player_id {
+            let impulse = read_lp_vec3(&mut input)?;
+            (0..3).for_each(|i| self.player.delta[i] += impulse[i]);
         } else if id == from::SET_ENTITY_DATA && read_varint(&mut input)? == player_id {
             let mut living = input;
             if seek_data(&mut living, DATA_LIVING_FLAGS)? == Some(SERIALIZER_BYTE) {

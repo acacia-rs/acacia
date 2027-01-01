@@ -4,7 +4,7 @@ use crate::aabb::Aabb;
 use crate::attributes::{Attribute, Attributes};
 use crate::block_factors::jump_factor;
 use crate::collide::{Blocks, Colliders, Context};
-use crate::fluid::FluidContact;
+use crate::fluid_scan::FluidContact;
 use crate::input::{Keys, Pose};
 use crate::mount_body::MountBody;
 use crate::mth::{cos, floor, sin, DEG_TO_RAD};
@@ -71,7 +71,6 @@ pub struct Player {
     pub nearby: Vec<Nearby>,
     pub(crate) auto_spin_ticks: i32,
     pub(crate) fluids: FluidContact,
-    pub(crate) was_eye_in_water: bool,
     pub(crate) pose: Pose,
     pub(crate) crouching: bool,
     pub(crate) move_vector: [f32; 2],
@@ -85,6 +84,8 @@ pub struct Player {
     pub(crate) moves: Vec<([f64; 3], [f64; 3], [f64; 3])>,
     pub(crate) no_jump_delay: i32,
     pub(crate) sprint_trigger: i32,
+    /// `wasUnderwater`: eyes in water as the tick began. Only the shallow-water test reads it.
+    pub(crate) was_underwater: bool,
     pub jump_trigger: i32,
     /// Set when this body is a ridden mount rather than the player.
     pub(crate) mount: Option<MountBody>,
@@ -208,7 +209,7 @@ impl Player {
     }
 
     pub(crate) fn under_water(&self) -> bool {
-        self.was_eye_in_water && self.in_water
+        self.fluids.eyes_in_water()
     }
 
     pub(crate) fn jump_threshold(&self) -> f64 {

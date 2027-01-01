@@ -1,4 +1,4 @@
-//! What the sky light engine reads from a block state, dumped from 26.3 by `tools/SkyLightDump.java`.
+//! What the sky light engine reads from a block state, dumped from 26.4.1 by `tools/SkyLightDump.java`.
 
 use std::sync::OnceLock;
 

@@ -1,6 +1,6 @@
 //! Server-role codecs: the handshake, status, login and configuration packets a server sends (encode) and receives
 //! (decode), plus length-prefixed framing. Every body is a [`Wire`](crate::Wire), so both directions round-trip.
-//! Ids live in [`crate::ids`]; layouts were checked with `javap -p -c` on the 26.3 codec classes.
+//! Ids live in [`crate::ids`]; layouts were checked with `javap -p -c` on the 26.4.1 codec classes.
 
 pub mod config;
 pub mod frame;
@@ -66,8 +66,8 @@ mod tests {
 
     #[test]
     fn intention_round_trips_and_maps_intents() {
-        let bytes = round_trip(Intention { protocol: VarInt(777), host: "localhost".into(), port: 25565, intent: VarInt(2) });
-        assert_eq!(bytes[..3], [0x89, 0x06, 9]);
+        let bytes = round_trip(Intention { protocol: VarInt(779), host: "localhost".into(), port: 25565, intent: VarInt(2) });
+        assert_eq!(bytes[..3], [0x8b, 0x06, 9]);
         assert_eq!(&bytes[bytes.len() - 3..], &[0x63, 0xdd, 2]);
         for intent in [Intent::Status, Intent::Login, Intent::Transfer] {
             assert_eq!(Intent::from_id(intent.id()), Ok(intent));

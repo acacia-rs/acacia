@@ -98,7 +98,7 @@ mod tests {
     use crate::server::{Empty, KeepAlive, KnownPack, SelectKnownPacks, round_trip};
 
     #[test]
-    fn ids_match_the_26_3_reports() {
+    fn ids_match_the_reports() {
         assert_eq!(
             [clientbound::CUSTOM_PAYLOAD, clientbound::DISCONNECT, clientbound::FINISH_CONFIGURATION, clientbound::KEEP_ALIVE, clientbound::REGISTRY_DATA, clientbound::SELECT_KNOWN_PACKS],
             [1, 2, 3, 4, 7, 15]
@@ -136,7 +136,7 @@ mod tests {
         assert!(round_trip(Empty {}).is_empty());
         assert_eq!(round_trip(KeepAlive { id: 1 }), [0, 0, 0, 0, 0, 0, 0, 1]);
         assert_eq!(round_trip(crate::packets::Ping { id: 5 }), [0, 0, 0, 5]);
-        let packs = SelectKnownPacks { packs: vec![KnownPack { namespace: "minecraft".into(), id: "core".into(), version: "26.3".into() }] };
+        let packs = SelectKnownPacks { packs: vec![KnownPack { namespace: "minecraft".into(), id: "core".into(), version: "26.4.1".into() }] };
         assert_eq!(round_trip(packs)[0], 1);
         let brand = CustomPayload { channel: "minecraft:brand".into(), data: vec![7, b'a', b'c', b'a', b'c', b'i', b'a', b'!'] };
         assert!(round_trip(brand).ends_with(b"acacia!"));

@@ -9,7 +9,10 @@ use crate::{Error, VarInt, Wire};
 #[derive(Debug, Clone, PartialEq)]
 pub enum VecDelta {
     Linear([i16; 3]),
-    Stepped(Vec<(u32, [i16; 3])>),
+    Stepped {
+        steps: Vec<(u32, [i16; 3])>,
+        immediately: bool,
+    },
 }
 
 impl Default for VecDelta {
@@ -22,7 +25,7 @@ impl VecDelta {
     fn step_count(&self) -> usize {
         match self {
             Self::Linear(_) => 0,
-            Self::Stepped(steps) => steps.len(),
+            Self::Stepped { steps, .. } => steps.len(),
         }
     }
 
@@ -30,10 +33,13 @@ impl VecDelta {
         let write_delta = |delta: &[i16; 3], out: &mut Vec<u8>| delta.iter().for_each(|c| c.write(out));
         match self {
             Self::Linear(delta) => write_delta(delta, out),
-            Self::Stepped(steps) => steps.iter().for_each(|(ticks, delta)| {
-                VarInt(*ticks as i32).write(out);
-                write_delta(delta, out);
-            }),
+            Self::Stepped { steps, immediately } => {
+                immediately.write(out);
+                for (ticks, delta) in steps {
+                    VarInt(*ticks as i32).write(out);
+                    write_delta(delta, out);
+                }
+            }
         }
     }
 
@@ -42,11 +48,12 @@ impl VecDelta {
         if count == 0 {
             return read_delta(input).map(Self::Linear);
         }
+        let immediately = bool::read(input)?;
         let mut steps = Vec::with_capacity(count.min(64));
         for _ in 0..count {
             steps.push((VarInt::read(input)?.0 as u32, read_delta(input)?));
         }
-        Ok(Self::Stepped(steps))
+        Ok(Self::Stepped { steps, immediately })
     }
 }
 
@@ -110,6 +117,8 @@ impl Wire for MoveEntityPosRot {
 packet!(MoveEntityRot { entity: VarInt, on_ground: bool, y_rot: u8, x_rot: u8 });
 packet!(RotateHead { entity: VarInt, y_head_rot: u8 });
 packet!(SetEntityMotion { entity: VarInt, movement: LpVec3 });
+// Adds to the motion the client holds.
+packet!(AddEntityMotion { entity: VarInt, impulse: LpVec3 });
 // `relatives` is `Relative`'s bit set as a big-endian int, bit = ordinal.
 packet!(TeleportEntity { entity: VarInt, change: PositionMoveRotation, relatives: i32, on_ground: bool });
 
@@ -119,7 +128,7 @@ impl Default for PositionPath {
     }
 }
 
-/// `PositionPath.STREAM_CODEC`: a type VarInt (linear 0, stepped 1), then one `Vec3`, or a list of `(Vec3, ticks)`.
+/// `PositionPath.STREAM_CODEC`: a type VarInt (linear 0, stepped 1), then one `Vec3`, or a list of `(Vec3, ticks)` and whether to start at once.
 impl Wire for PositionPath {
     fn read(input: &mut &[u8]) -> Result<Self, Error> {
         read_path(input)
@@ -131,16 +140,17 @@ impl Wire for PositionPath {
                 VarInt(0).write(out);
                 Vec3 { x: end[0], y: end[1], z: end[2] }.write(out);
             }
-            Self::Stepped(steps) => {
+            Self::Stepped { steps, immediately } => {
                 VarInt(1).write(out);
                 VarInt(steps.len() as i32).write(out);
                 for (at, ticks) in steps {
                     Vec3 { x: at[0], y: at[1], z: at[2] }.write(out);
                     VarInt(*ticks as i32).write(out);
                 }
+                immediately.write(out);
             }
         }
     }
 }
 
-packet!(EntityPositionSync { entity: VarInt, path: PositionPath, y_rot: f32, x_rot: f32, on_ground: bool });
+packet!(EntityPositionSync { entity: VarInt, path: PositionPath, y_rot: f32, x_rot: f32, y_head_rot: f32, on_ground: bool });

@@ -3,7 +3,8 @@
 use crate::{Error, VarInt, Wire, read_varint};
 
 const BLOCKS: usize = 4096;
-const BIOMES: usize = 64;
+/// A section's biomes are per block since 26.4.
+const BIOMES: usize = 4096;
 
 /// A container's values: one for the whole section, or one per entry in `y z x` order.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,22 +61,21 @@ impl Section {
     }
 }
 
-/// Bits a value occupies in storage for the `bits` the server sent; the linear palette for blocks is always 4 wide.
-fn storage_bits(bits: u32, entries: usize) -> u32 {
-    if entries == BLOCKS && (1..=4).contains(&bits) { 4 } else { bits }
-}
+/// Widest palette; wider entries are global ids.
+const PALETTE_MAX: u32 = 8;
 
-fn read_container(input: &mut &[u8], entries: usize, palette_max: u32) -> Result<Values, Error> {
+/// `min_width` is the narrowest storage of a palette: 4 bits for blocks whatever the header says.
+fn read_container(input: &mut &[u8], entries: usize, min_width: u32) -> Result<Values, Error> {
     let bits = u32::from(u8::read(input)?);
     if bits == 0 {
         return Ok(Values::Single(read_varint(input)? as u32));
     }
-    let palette = if bits <= palette_max {
+    let palette = if bits <= PALETTE_MAX {
         Some(<Vec<VarInt>>::read(input)?)
     } else {
         None
     };
-    let width = storage_bits(bits, entries);
+    let width = bits.max(min_width);
     if width > 32 {
         return Err(Error::BadBits(bits));
     }
@@ -103,8 +103,8 @@ pub fn read_sections(mut input: &[u8]) -> Result<Vec<Section>, Error> {
         sections.push(Section {
             non_empty: i16::read(&mut input)?,
             fluids: i16::read(&mut input)?,
-            blocks: read_container(&mut input, BLOCKS, 8)?,
-            biomes: read_container(&mut input, BIOMES, 3)?,
+            blocks: read_container(&mut input, BLOCKS, 4)?,
+            biomes: read_container(&mut input, BIOMES, 1)?,
         });
     }
     Ok(sections)

@@ -47,7 +47,7 @@ pub struct BlockChange {
 }
 
 /// `ClientboundSectionBlocksUpdatePacket`: the section, then a VarLong each of `state << 12 | x << 8 | z << 4 | y`.
-/// 26.3 carries no light flag.
+/// 26.4.1 carries no light flag.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SectionBlocksUpdate {
     pub section: SectionPos,

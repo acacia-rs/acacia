@@ -1,23 +1,14 @@
-//! The 26.3 `potion` registry, a built-in one: ids are `Potions`' registration order.
+//! Potion ids and the `potion_contents` component.
 
+use crate::registry::POTION;
 use crate::wire::read_len;
 use crate::{Error, Wire, read_varint, write_varint};
 
 use super::codecs::{mob_effect, optional, string};
 
-pub const POTIONS: [&str; 46] = [
-    "water", "mundane", "thick", "awkward", "night_vision", "long_night_vision", "invisibility", "long_invisibility",
-    "leaping", "long_leaping", "strong_leaping", "fire_resistance", "long_fire_resistance", "swiftness",
-    "long_swiftness", "strong_swiftness", "slowness", "long_slowness", "strong_slowness", "turtle_master",
-    "long_turtle_master", "strong_turtle_master", "water_breathing", "long_water_breathing", "healing",
-    "strong_healing", "harming", "strong_harming", "poison", "long_poison", "strong_poison", "regeneration",
-    "long_regeneration", "strong_regeneration", "strength", "long_strength", "strong_strength", "weakness",
-    "long_weakness", "luck", "slow_falling", "long_slow_falling", "wind_charged", "weaving", "oozing", "infested",
-];
-
 /// The namespaced name of potion `id`.
 pub fn potion_name(id: i32) -> Option<String> {
-    POTIONS.get(usize::try_from(id).ok()?).map(|name| format!("minecraft:{name}"))
+    POTION.name(id).map(String::from)
 }
 
 /// `PotionContents.STREAM_CODEC`: the potion id of a plain one (no custom colour, effects or name), else `None`.

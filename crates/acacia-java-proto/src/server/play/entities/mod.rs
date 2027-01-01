@@ -1,6 +1,6 @@
 //! Entity packets for the server role: spawn and removal, movement, status events, equipment, effects and attributes,
 //! the player list, entity metadata ([`data`]) and the serverbound interactions. Every body is a [`Wire`], so both
-//! directions round-trip; ids are in `crate::ids::play`. Layouts were checked with `javap -p -c` on the 26.3 packet
+//! directions round-trip; ids are in `crate::ids::play`. Layouts were checked with `javap -p -c` on the 26.4.1 packet
 //! and codec classes, and the ones azalea had wrong (see the bridge's docs/PROTOCOL_AUDIT.md) follow the vanilla codec.
 
 pub mod data;

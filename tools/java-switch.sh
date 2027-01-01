@@ -1,7 +1,7 @@
 #!/bin/bash
 # The `switch` drill behind Velocity (tools/java-proxy/velocity.toml): the bot joins backend a, moves to b with
 # `/server b` (a reconfiguration in play) and must walk there with 0 Grim alerts on either backend and 0 setbacks.
-# tools/java-switch.sh <java_drill binary>. Needs ~/java-truth/velocity/velocity.jar (a 26.3 build). Takes the
+# tools/java-switch.sh <java_drill binary>. Needs ~/java-truth/velocity/velocity.jar (the one there is a 26.3 build; 26.4.1 needs a newer one). Takes the
 # shared heavy lock. Exit 1 on failure; logs in ~/java-truth/velocity/{a,b,run}.
 . "$(dirname "$0")/java-paper.sh"
 BIN=$1

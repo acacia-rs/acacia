@@ -7,7 +7,6 @@ use acacia_java_proto::{Error, Wire, ids, read_varint};
 use acacia_registry::climate::{Climate, Precipitation};
 use acacia_registry::{BlockState, BlockTag};
 
-use crate::biomes::noise_cell;
 use crate::join::Client;
 use crate::world::World;
 
@@ -23,26 +22,22 @@ const RAIN_LEVEL_CHANGE: u8 = 7;
 pub struct Weather {
     /// `Level.rainLevel`; the client sets it as sent and never ramps it itself.
     pub rain_level: f32,
-    /// `CommonPlayerSpawnInfo.seed`: the hashed seed `BiomeManager` zooms with.
-    pub(crate) zoom_seed: i64,
     pub(crate) sea_level: i32,
     /// `worldgen/biome` climates by network id, from configuration.
     pub(crate) climates: Vec<Option<Climate>>,
 }
 
-/// `CommonPlayerSpawnInfo` after the dimension: the zoom seed and sea level.
-pub(crate) fn read_spawn_rest(input: &mut &[u8]) -> Result<(i64, i32), Error> {
-    let seed = i64::read(input)?;
+/// `CommonPlayerSpawnInfo` after the dimension: its sea level.
+pub(crate) fn read_spawn_rest(input: &mut &[u8]) -> Result<i32, Error> {
     read_varint(input)?;
     read_varint(input)?;
-    bool::read(input)?;
     bool::read(input)?;
     if bool::read(input)? {
         String::read(input)?;
         i64::read(input)?;
     }
     read_varint(input)?;
-    Ok((seed, read_varint(input)?))
+    read_varint(input)
 }
 
 /// `Heightmap.Types.MOTION_BLOCKING`.
@@ -95,8 +90,8 @@ impl World {
         if (pos[1]..top).any(|y| self.block([pos[0], y, pos[2]]).and_then(BlockState::from_id).is_some_and(motion_blocking)) {
             return false;
         }
-        // An unloaded column reads plains, as `ClientLevel.getUncachedNoiseBiome` does.
-        let climate = match self.chunks().noise_biome(noise_cell(self.weather.zoom_seed, pos)) {
+        // An unloaded column reads plains, as `ClientLevel.getUncachedBiome` does.
+        let climate = match self.chunks().biome(pos) {
             Some(id) => self.weather.climates.get(id as usize).copied().flatten(),
             None => Climate::vanilla("plains"),
         };
@@ -121,7 +116,7 @@ mod tests {
         column[5].blocks = Values::Single(0);
         column.iter_mut().for_each(|s| s.biomes = Values::Single(1));
         world.chunks.insert(1, 0, column);
-        world.weather = Weather { rain_level: 1.0, sea_level: 63, climates: vec![Climate::vanilla("plains"), Climate::vanilla("desert")], ..Weather::default() };
+        world.weather = Weather { rain_level: 1.0, sea_level: 63, climates: vec![Climate::vanilla("plains"), Climate::vanilla("desert")] };
         assert!(world.is_raining_at([3, 100, 3]), "above the glass");
         assert!(!world.is_raining_at([3, -40, 3]), "under the glass at y 16..31");
         assert!(!world.is_raining_at([20, 64, 3]), "desert");

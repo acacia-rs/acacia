@@ -1,4 +1,4 @@
-//! Other entities' positions as a vanilla client holds them: `SteppedInterpolationHandler` (26.3), positions
+//! Other entities' positions as a vanilla client holds them: `SteppedInterpolationHandler` (26.4), positions
 //! only; rotations are taken as sent. Anticheats judge reach against this lagging view, not the newest packet.
 //! Non-living types get vanilla's linear or no-op handlers; this treats them as stepped, or snaps fast-updating
 //! ones (projectiles, items), which nothing reaches for.
@@ -12,33 +12,36 @@ const MOVED: f64 = 9.999999747378752E-6;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lerp {
-    /// Ticks per server update (`EntityType.updateInterval`); 0 snaps.
-    steps: u32,
-    queue: VecDeque<([f64; 3], u32)>,
+    /// `interpolationSteps`: the ticks a new target is reached in; 0 snaps.
+    ticks: u32,
+    /// `EntityType.updateInterval`: the weight of a path without steps of its own.
+    interval: u32,
+    /// Waypoints and the weight left of each.
+    queue: VecDeque<([f64; 3], f32)>,
     /// Final target and its rotation.
     target: ([f64; 3], f32, f32),
-    last_step: [f64; 3],
-    current: f32,
+    current: [f64; 3],
     remaining: f32,
-    speed: f32,
+    weight: f32,
     last: [f64; 3],
 }
 
 impl Lerp {
     /// The handler for an entity type, by registry name.
     pub fn for_kind(name: &str) -> Self {
-        Lerp { steps: steps(name), queue: VecDeque::new(), target: ([0.0; 3], 0.0, 0.0), last_step: [0.0; 3], current: 0.0, remaining: 0.0, speed: 1.0, last: [0.0; 3] }
+        let (ticks, interval) = steps(name);
+        Lerp { ticks, interval, queue: VecDeque::new(), target: ([0.0; 3], 0.0, 0.0), current: [0.0; 3], remaining: 0.0, weight: 0.0, last: [0.0; 3] }
     }
 
     /// `interpolateTo`: queues `path` from the entity at `pos` facing `facing`; without a path, a hold where it is
     /// headed, and without a rotation, the one it is headed to.
     pub fn interpolate_to(&mut self, pos: &mut [f64; 3], facing: (f32, f32), path: Option<PositionPath>, rot: Option<(f32, f32)>) {
-        let active = !self.queue.is_empty();
+        let active = self.remaining > 0.0;
         let (base, by, bx) = if active { self.target } else { (*pos, facing.0, facing.1) };
         let path = path.unwrap_or(PositionPath::Linear(base));
         let (y, x) = rot.unwrap_or((by, bx));
         let end = path.end();
-        if self.steps == 0 {
+        if self.ticks == 0 {
             *pos = end;
             self.cancel();
             return;
@@ -46,22 +49,25 @@ impl Lerp {
         if active && self.target == (end, y, x) {
             return;
         }
-        if !active {
-            (self.last_step, self.current) = (*pos, 1.0);
+        if matches!(path, PositionPath::Stepped { immediately: true, .. }) {
+            self.cancel();
+        }
+        if self.remaining <= 0.0 {
+            self.current = *pos;
         }
         match path {
-            _ if end == self.target.0 => self.push(end, self.steps),
-            PositionPath::Linear(end) => self.push(end, self.steps),
-            PositionPath::Stepped(steps) => steps.into_iter().for_each(|(p, t)| self.push(p, t)),
+            PositionPath::Stepped { steps, .. } if end != self.target.0 => steps.into_iter().for_each(|(p, t)| self.push(p, t)),
+            _ => self.push(end, self.interval),
         }
         self.target = (end, y, x);
+        self.remaining = self.ticks as f32;
         self.last = *pos;
     }
 
     /// `interpolate`, once a client tick before the entity's own tick: moves `pos` along the queue. A snap (setting
     /// `pos` directly) since the last call moves the queued steps along by the jump, as vanilla's `snapTo` does.
     pub fn interpolate(&mut self, pos: &mut [f64; 3]) {
-        if self.queue.is_empty() {
+        if self.remaining <= 0.0 {
             self.cancel();
             return;
         }
@@ -70,88 +76,113 @@ impl Lerp {
         if delta.iter().map(|d| d * d).sum::<f64>() > MOVED {
             let shift = |p: &mut [f64; 3]| (0..3).for_each(|i| p[i] += delta[i]);
             shift(&mut self.target.0);
-            shift(&mut self.last_step);
+            shift(&mut self.current);
             self.queue.iter_mut().for_each(|(p, _)| shift(p));
         }
-        *pos = self.next();
-        let n = self.steps as f32;
-        let catch_up = (self.remaining / n).max(1.0);
-        self.speed += 1.0 / n * (catch_up - self.speed);
-        let advance = if self.speed < self.remaining {
-            self.speed
-        } else {
-            let all = self.remaining;
-            self.speed = 1.0;
-            all
-        };
-        self.current += advance;
-        self.remaining -= advance;
+        let advance = self.weight / self.remaining;
+        self.weight -= advance;
+        self.remaining -= 1.0;
+        self.advance(advance);
+        *pos = self.current;
         self.last = *pos;
     }
 
-    fn next(&mut self) -> [f64; 3] {
-        while let Some(&(p, t)) = self.queue.front() {
-            if self.current < t as f32 {
-                let a = f64::from(self.current / t as f32);
-                return [0, 1, 2].map(|i| self.last_step[i] + a * (p[i] - self.last_step[i]));
+    /// `advanceToNextStep`: moves `current` along the queue by `weight`; past its end the interpolation is over.
+    fn advance(&mut self, mut weight: f32) {
+        while let Some((end, left)) = self.queue.front_mut() {
+            if weight < *left {
+                let a = weight / *left;
+                if a > 0.0 {
+                    let from = self.current;
+                    self.current = [0, 1, 2].map(|i| from[i] + f64::from(a) * (end[i] - from[i]));
+                }
+                *left -= weight;
+                return;
             }
-            self.current -= t as f32;
-            self.last_step = p;
+            weight -= *left;
+            self.current = *end;
             self.queue.pop_front();
         }
-        self.target.0
+        self.cancel();
     }
 
-    fn push(&mut self, pos: [f64; 3], ticks: u32) {
-        self.queue.push_back((pos, ticks));
-        self.remaining += ticks as f32;
+    fn push(&mut self, pos: [f64; 3], weight: u32) {
+        self.queue.push_back((pos, weight as f32));
+        self.weight += weight as f32;
     }
 
     fn cancel(&mut self) {
         self.queue.clear();
-        (self.remaining, self.speed) = (0.0, 1.0);
+        (self.remaining, self.weight) = (0.0, 0.0);
     }
 }
 
-/// `EntityType.updateInterval` where it is under 4 (26.3 `EntityTypes`; living ones default to 3); 0 for the
-/// fast-updating rest, which snap.
-fn steps(name: &str) -> u32 {
-    match name.strip_prefix("minecraft:").unwrap_or(name) {
-        "player" | "allay" | "mannequin" | "evoker_fangs" => 2,
+/// `interpolationSteps` and `EntityType.updateInterval` where it is under 4 (26.4 `EntityTypes`; living ones default
+/// to 3 and take their interval as steps, players 3 of 2); 0 for the fast-updating rest, which snap.
+fn steps(name: &str) -> (u32, u32) {
+    let interval = match name.strip_prefix("minecraft:").unwrap_or(name) {
+        "player" => return (3, 2),
+        "allay" | "mannequin" | "evoker_fangs" => 2,
         "block_display" | "item_display" | "text_display" => 1,
-        "arrow" | "spectral_arrow" | "trident" | "item" | "experience_orb" | "falling_block" | "fishing_bobber" | "eye_of_ender"
-        | "breeze_wind_charge" | "wind_charge" | "cushion" | "dragon_fireball" | "fireball" | "small_fireball" | "wither_skull"
-        | "egg" | "ender_pearl" | "snowball" | "experience_bottle" | "splash_potion" | "lingering_potion" | "firework_rocket"
-        | "llama_spit" | "tnt" => 0,
+        "arrow" | "spectral_arrow" | "trident" | "item" | "experience_orb" | "falling_block" | "fishing_bobber" | "eye_of_ender" | "breeze_wind_charge"
+        | "wind_charge" | "cushion" | "dragon_fireball" | "fireball" | "small_fireball" | "wither_skull" | "egg" | "ender_pearl" | "snowball" | "ice_ball"
+        | "experience_bottle" | "splash_potion" | "lingering_potion" | "firework_rocket" | "llama_spit" | "tnt" => 0,
         _ => 3,
-    }
+    };
+    (interval, interval)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_zombie_reaches_each_target_in_three_ticks() {
-        let mut lerp = Lerp::for_kind("minecraft:zombie");
-        let mut pos = [0.0, 64.0, 0.0];
-        lerp.interpolate_to(&mut pos, (0.0, 0.0), Some(PositionPath::Stepped(vec![([0.3, 64.0, 0.0], 3)])), None);
-        assert_eq!(pos[0], 0.0);
-        let seen: Vec<f64> = (0..4).map(|_| { lerp.interpolate(&mut pos); pos[0] }).collect();
-        assert_eq!(seen, [0.3 * f64::from(1.0_f32 / 3.0), 0.3 * f64::from(2.0_f32 / 3.0), 0.3, 0.3]);
+    fn step(x: f64, immediately: bool) -> Option<PositionPath> {
+        Some(PositionPath::Stepped { steps: vec![([x, 0.0, 0.0], 3)], immediately })
+    }
+
+    fn run(lerp: &mut Lerp, pos: &mut [f64; 3], ticks: usize) -> Vec<f64> {
+        (0..ticks)
+            .map(|_| {
+                lerp.interpolate(pos);
+                (pos[0] * 1e4).round() / 1e4
+            })
+            .collect()
     }
 
     #[test]
-    fn a_packet_mid_way_queues_and_speeds_up() {
+    fn a_zombie_reaches_each_target_in_three_ticks() {
         let mut lerp = Lerp::for_kind("minecraft:zombie");
         let mut pos = [0.0; 3];
-        let step = |x: f64| Some(PositionPath::Stepped(vec![([x, 0.0, 0.0], 3)]));
-        lerp.interpolate_to(&mut pos, (0.0, 0.0), step(3.0), None);
+        lerp.interpolate_to(&mut pos, (0.0, 0.0), step(3.0, false), None);
+        assert_eq!(pos[0], 0.0);
+        assert_eq!(run(&mut lerp, &mut pos, 4), [1.0, 2.0, 3.0, 3.0]);
+    }
+
+    #[test]
+    fn a_packet_mid_way_still_arrives_three_ticks_later() {
+        let mut lerp = Lerp::for_kind("minecraft:zombie");
+        let mut pos = [0.0; 3];
+        lerp.interpolate_to(&mut pos, (0.0, 0.0), step(3.0, false), None);
         lerp.interpolate(&mut pos);
-        lerp.interpolate_to(&mut pos, (0.0, 0.0), step(6.0), None);
-        let seen: Vec<f64> = (0..5).map(|_| { lerp.interpolate(&mut pos); pos[0] }).collect();
-        assert_eq!((seen[0], seen[4]), (3.0 * f64::from(2.0_f32 / 3.0), 6.0));
-        assert!((3.2..3.25).contains(&seen[1]), "no catch-up: {seen:?}");
+        lerp.interpolate_to(&mut pos, (0.0, 0.0), step(6.0, false), None);
+        assert_eq!(run(&mut lerp, &mut pos, 4), [2.6667, 4.3333, 6.0, 6.0]);
+    }
+
+    #[test]
+    fn an_immediate_path_drops_the_old_one() {
+        let mut lerp = Lerp::for_kind("minecraft:zombie");
+        let mut pos = [0.0; 3];
+        lerp.interpolate_to(&mut pos, (0.0, 0.0), step(30.0, false), None);
+        lerp.interpolate_to(&mut pos, (0.0, 0.0), step(3.0, true), None);
+        assert_eq!(run(&mut lerp, &mut pos, 3), [1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn a_player_takes_three_ticks_over_its_two_tick_interval() {
+        let mut lerp = Lerp::for_kind("minecraft:player");
+        let mut pos = [0.0; 3];
+        lerp.interpolate_to(&mut pos, (0.0, 0.0), Some(PositionPath::Linear([3.0, 0.0, 0.0])), None);
+        assert_eq!(run(&mut lerp, &mut pos, 3), [1.0, 2.0, 3.0]);
     }
 
     #[test]

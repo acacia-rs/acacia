@@ -1,4 +1,4 @@
-//! Java 26.3's dimension types (`data/minecraft/dimension_type/*.json`) for the Bedrock dimensions they
+//! Java 26.4.1's dimension types (`data/minecraft/dimension_type/*.json`) for the Bedrock dimensions they
 //! arrive as: the nether is 256 blocks high in Java (Bedrock gets the bottom 128) and the End has sky light
 //! in Java since 1.21.9 (not in Bedrock). Bedrock dimensions differ only in height here, which is what
 //! tells them apart.

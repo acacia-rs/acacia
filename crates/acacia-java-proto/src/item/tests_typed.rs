@@ -137,7 +137,7 @@ fn firework_components_round_trip_and_bytes_follow_the_codecs() {
     one(OminousBottleAmplifier(3));
     one(BaseColor(11));
     one(Rarity(1));
-    one(TooltipDisplay { hide_tooltip: false, hidden: vec![74] });
+    one(TooltipDisplay { split_lines: true, hide_tooltip: false, hidden: vec![74] });
     one(ChargedProjectiles(vec![stack_with(Components::default().with(&Rarity(2)))]));
     one(BundleContents(vec![stack_with(Components::default()), stack_with(Components::default())]));
     one(Container(vec![Some(stack_with(Components::default())), None, Some(stack_with(Components::default()))]));
@@ -177,4 +177,15 @@ fn typed_components_survive_in_merchant_style_exact_lists() {
     back.write_exact(&mut again);
     assert_eq!(again, out);
     assert_eq!(back.get::<PotionContents>().unwrap(), components.get::<PotionContents>().unwrap());
+}
+
+#[test]
+fn component_ids_match_the_registry() {
+    macro_rules! check {
+        ($($id:ident)*) => { $(
+            let name = crate::registry::DATA_COMPONENT_TYPE.name($id).unwrap();
+            assert_eq!(name.replace('/', "_"), format!("minecraft:{}", stringify!($id).to_lowercase()));
+        )* };
+    }
+    check!(MAX_STACK_SIZE MAX_DAMAGE DAMAGE UNBREAKABLE CUSTOM_NAME ENCHANTMENTS MAP_ID POTION_CONTENTS WRITABLE_BOOK_CONTENT ITEM_NAME LORE ATTRIBUTE_MODIFIERS ENCHANTMENT_GLINT_OVERRIDE STORED_ENCHANTMENTS DYED_COLOR SUSPICIOUS_STEW_EFFECTS WRITTEN_BOOK_CONTENT TRIM PROFILE INSTRUMENT OMINOUS_BOTTLE_AMPLIFIER FIREWORK_EXPLOSION FIREWORKS BANNER_PATTERNS BASE_COLOR RARITY CAN_PLACE_ON CAN_BREAK TOOLTIP_DISPLAY CHARGED_PROJECTILES BUNDLE_CONTENTS LODESTONE_TRACKER CONTAINER TROPICAL_FISH_PATTERN TROPICAL_FISH_BASE_COLOR TROPICAL_FISH_PATTERN_COLOR AXOLOTL_VARIANT);
 }

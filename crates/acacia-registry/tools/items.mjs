@@ -1,11 +1,11 @@
-// Items: Java 26.3's registry (order = Java's network id), stack sizes from the component reports, placed
+// Items: Java 26.4.1's registry (order = Java's network id), stack sizes from the component reports, placed
 // blocks from BlockDump, Bedrock names from Geyser's items.json, item tags from the jar.
 import { HEADER, camel, fail, read, str, write, writeTags } from './lib.mjs';
 
 export function genItems(blockNames) {
-  const dump = JSON.parse(read('java-26.3-block-dump.json')).items;
-  const registry = JSON.parse(read('java-26.3-registries.json'))['minecraft:item'].entries;
-  const stacks = JSON.parse(read('java-26.3-item-stacks.json'));
+  const dump = JSON.parse(read('java-26.4.1-block-dump.json')).items;
+  const registry = JSON.parse(read('java-26.4.1-registries.json'))['minecraft:item'].entries;
+  const stacks = JSON.parse(read('java-26.4.1-item-stacks.json'));
   const geyser = JSON.parse(read('geyser-items.json'));
   const blocks = new Set(blockNames);
 
@@ -36,7 +36,7 @@ export function genItems(blockNames) {
   if (new Set(variants).size !== variants.length) fail('item variant names collide');
   const variant = new Map(dump.map((it, i) => [it.name, variants[i]]));
   let out = `${HEADER}use crate::block::Block;\nuse crate::item::ItemInfo;\n\n`;
-  out += '/// Every item, in Java 26.3 registry order: `item as u16` is Java\'s network id.\n';
+  out += '/// Every item, in Java 26.4.1 registry order: `item as u16` is Java\'s network id.\n';
   out += '#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]\n#[repr(u16)]\npub enum Item {\n';
   out += variants.map((v) => `    ${v},\n`).join('');
   out += '}\n\n';

@@ -1,5 +1,6 @@
 //! Packet bodies. Ids live in [`crate::ids`], since a body like `KeepAlive` is shared by several protocol states.
 
+use crate::server::login::ProfileProperty;
 use crate::{Error, VarInt, Wire};
 
 macro_rules! packet {
@@ -24,10 +25,39 @@ pub(crate) use packet;
 packet!(Intention { protocol: VarInt, host: String, port: u16, intent: VarInt });
 packet!(LoginHello { name: String, uuid: u128 });
 packet!(LoginCompression { threshold: VarInt });
-packet!(EncryptionHello { server_id: String, public_key: Vec<u8>, challenge: Vec<u8>, should_authenticate: bool });
-packet!(EncryptionKey { secret: Vec<u8>, challenge: Vec<u8> });
-// The profile's properties follow; nothing reads them yet.
-packet!(LoginFinished { uuid: u128, name: String });
+// `public_key` and [`ClientKey`]'s are X.509-encoded X25519 keys.
+packet!(ServerKey { salt: i64, server_id: String, public_key: Vec<u8>, should_authenticate: bool });
+// [`connection_options`] to turn on, as [`LoginFinished`] also carries.
+packet!(ApplyOptions { options: u8 });
+packet!(LoginFinished { uuid: u128, name: String, properties: Vec<ProfileProperty>, session_id: u128, options: u8 });
+
+/// `ServerboundKeyPacket`: the signature is 32 raw bytes.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ClientKey {
+    pub public_key: Vec<u8>,
+    pub signature: [u8; 32],
+}
+
+impl Wire for ClientKey {
+    fn read(input: &mut &[u8]) -> Result<Self, Error> {
+        let public_key = Vec::read(input)?;
+        let (signature, rest) = input.split_first_chunk().ok_or(Error::Eof)?;
+        *input = rest;
+        Ok(Self { public_key, signature: *signature })
+    }
+
+    fn write(&self, out: &mut Vec<u8>) {
+        self.public_key.write(out);
+        out.extend_from_slice(&self.signature);
+    }
+}
+
+/// `ConnectionOptionsPacket.Flags`.
+pub mod connection_options {
+    pub const ENCRYPTION: u8 = 1;
+    pub const COMPRESSION: u8 = 2;
+}
+
 packet!(Empty {});
 packet!(KeepAlive { id: i64 });
 packet!(RenameItem { name: String });
@@ -49,6 +79,8 @@ packet!(ResourcePackPush { id: u128, url: String, hash: String, required: bool }
 packet!(ResourcePackResponse { id: u128, action: VarInt });
 // `ServerboundCustomPayloadPacket` carrying `BrandPayload`.
 packet!(Brand { channel: String, brand: String });
+// `ModListPayload` of a client without mods: the count is always 0.
+packet!(ModList { channel: String, count: VarInt });
 packet!(ClientInformation {
     language: String,
     view_distance: i8,

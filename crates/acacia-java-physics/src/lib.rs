@@ -10,6 +10,7 @@ mod boat_inside;
 mod boat_status;
 mod collide;
 mod fluid;
+mod fluid_scan;
 mod input;
 mod inside;
 mod inside_shape;

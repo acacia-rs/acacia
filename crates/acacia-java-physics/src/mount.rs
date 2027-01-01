@@ -208,7 +208,7 @@ impl Mount {
     fn travel_flying(&mut self, world: &impl Blocks) {
         let speed = (self.flying_speed as f32) * 5.0 / 3.0;
         let body = &mut self.body;
-        let drag = if body.in_water { 0.8_f32 as f64 } else if body.in_lava() { 0.5 } else { 0.91_f32 as f64 };
+        let drag = body.fluids.drag().unwrap_or(0.91_f32 as f64);
         body.move_relative(speed);
         body.move_self(world);
         body.delta = body.delta.map(|v| v * drag);

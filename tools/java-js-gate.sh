@@ -3,7 +3,7 @@
 # (packages/acacia-bot: npm run build). tools/java-js-gate.sh [online <token dir> <username>]: offline mode by
 # default; `online` runs an online-mode server with secure chat and signs in from the token dir's cached
 # `<username>.java` entry. Prints the gate line, the server's chat line and Grim's alert count. Takes the heavy
-# lock; logs in ~/java-truth/grim/js-gate.
+# lock; logs in ~/java-truth/grim-26.4.1/js-gate.
 . "$(dirname "$0")/java-paper.sh"
 MODE=$1 TOKENS=$2 NAME=${3:-Gate}
 R=$G/js-gate

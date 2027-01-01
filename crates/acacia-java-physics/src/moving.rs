@@ -74,13 +74,12 @@ impl Player {
         ((ax * movement[0] + az * movement[2]) / (wanted * moved).sqrt()).acos() < 0.13962634_f32 as f64
     }
 
-    fn update_fall_distance(&mut self, world: &impl Blocks, ya: f64) {
-        if !self.in_water {
-            self.update_fluids(world);
+    /// `updateFallDistanceAndCheckFallDamage`, after the tick's block effects.
+    pub(crate) fn update_fall_distance(&mut self, fallen: f64) {
+        if fallen < 0.0 {
+            self.fall_distance -= fallen;
         }
-        if !self.in_water && ya < 0.0 {
-            self.fall_distance -= ya as f32 as f64;
-        }
+        self.fall_distance *= self.fluids.fall_multiplier();
         if self.on_ground {
             self.fall_distance = 0.0;
         }
@@ -164,7 +163,6 @@ impl Player {
         self.update_support(world, movement);
         self.minor_horizontal_collision = self.horizontal_collision && self.is_minor_collision(movement);
         let effect_block = world.block_state(self.on_pos(world, LEGACY_ON_POS)).block();
-        self.update_fall_distance(world, movement[1]);
         if (moved_vertically && self.vertical_collision) || self.horizontal_collision {
             self.restitute(effect_block, x_hit, z_hit, below, movement);
         }

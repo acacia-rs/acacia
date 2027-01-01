@@ -1,4 +1,4 @@
-//! Fireworks, instruments, ominous bottles and shield bases. Layouts from the 26.3 `FireworkExplosion.STREAM_CODEC`
+//! Fireworks, instruments, ominous bottles and shield bases. Layouts from the 26.4.1 `FireworkExplosion.STREAM_CODEC`
 //! (shape, colour list, fade list, trail, twinkle), `Fireworks.STREAM_CODEC` (var-int flight, list of explosions),
 //! `Instrument.STREAM_CODEC` (a registry holder), and the var-int `ominous_bottle_amplifier` and `base_color`.
 

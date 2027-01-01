@@ -11,7 +11,7 @@ use crate::tag::Tag;
 use crate::types::{ChunkPos, HeightmapKind, SectionBlockPos, SectionPos};
 use crate::{VarInt, Wire};
 
-const WIDTHS: Widths = Widths { block_bits: 16, biome_bits: 7 };
+const WIDTHS: Widths = Widths { block_bits: 16, biome_bits: 9 };
 
 fn each(f: impl Fn(usize) -> u32, n: usize) -> Values {
     Values::Each((0..n).map(f).collect::<Vec<_>>().into())
@@ -33,9 +33,9 @@ fn write(sections: &[Section]) -> Vec<u8> {
 fn mixed_sections() -> Vec<Section> {
     vec![
         section(Values::Single(0), Values::Single(3)),
-        section(each(|i| if i % 7 == 0 { 1 } else { 0 }, 4096), each(|i| (i % 3) as u32, 64)),
-        section(each(|i| (i % 20) as u32, 4096), each(|i| (i % 8) as u32, 64)),
-        section(each(|i| (i % 300) as u32 + 1, 4096), each(|i| (i % 40) as u32, 64)),
+        section(each(|i| if i % 7 == 0 { 1 } else { 0 }, 4096), each(|i| (i % 3) as u32, 4096)),
+        section(each(|i| (i % 20) as u32, 4096), each(|i| (i % 8) as u32, 4096)),
+        section(each(|i| (i % 300) as u32 + 1, 4096), each(|i| (i % 40) as u32, 4096)),
         section(each(|i| if i < 2048 { 9 } else { 12 }, 4096), Values::Single(64)),
     ]
 }
@@ -52,26 +52,27 @@ fn palette_bit_widths_follow_the_strategy() {
     let block_bits: Vec<u8> = mixed_sections().iter().map(|s| write(std::slice::from_ref(s))[4]).collect();
     assert_eq!(block_bits, [0, 4, 5, 16, 4]);
     // With a single-value block container ([0, id]) the biome bits byte is at 6.
-    let biome_bits: Vec<u8> = [2usize, 3, 8, 40]
+    let biome_bits: Vec<u8> = [2usize, 3, 40, 300]
         .iter()
-        .map(|&n| write(&[section(Values::Single(0), each(|i| (i % n) as u32, 64))])[6])
+        .map(|&n| write(&[section(Values::Single(0), each(|i| (i % n) as u32, 4096))])[6])
         .collect();
-    assert_eq!(biome_bits, [1, 2, 3, 7], "1..=3 linear, then the global width");
+    assert_eq!(biome_bits, [1, 2, 6, 9], "1..=8 palettes, then the global width");
 }
 
 #[test]
 fn two_entry_containers_have_the_hand_computed_bytes() {
     let mut blocks = vec![5u32; 4096];
     blocks[1] = 6;
-    let mut biomes = vec![3u32; 64];
+    let mut biomes = vec![3u32; 4096];
     biomes[1] = 5;
-    let bytes = write(&[section(each(|i| blocks[i], 4096), each(|i| biomes[i], 64))]);
+    let bytes = write(&[section(each(|i| blocks[i], 4096), each(|i| biomes[i], 4096))]);
     // Blocks: always 4-bit linear, 16 entries a long: entry 1 is index 1 << 4.
     assert_eq!(&bytes[4..8], [4, 2, 5, 6]);
     assert_eq!(&bytes[8..16], 0x10u64.to_be_bytes());
     assert!(bytes[16..8 + 256 * 8].iter().all(|&b| b == 0));
-    // Biomes: one bit, 64 entries in one long.
-    assert_eq!(bytes[8 + 256 * 8..], [1, 2, 3, 5, 0, 0, 0, 0, 0, 0, 0, 2]);
+    // Biomes: one bit, 64 entries a long.
+    assert_eq!(bytes[8 + 256 * 8..][..12], [1, 2, 3, 5, 0, 0, 0, 0, 0, 0, 0, 2]);
+    assert_eq!(bytes.len(), 8 + 256 * 8 + 4 + 64 * 8);
 }
 
 #[test]
@@ -84,7 +85,7 @@ fn counts_come_from_the_contents() {
 
 #[test]
 fn a_uniform_each_writes_as_a_single_value() {
-    let s = section(each(|_| 7, 4096), each(|_| 1, 64));
+    let s = section(each(|_| 7, 4096), each(|_| 1, 4096));
     let back = &read_sections(&write(&[s])).unwrap()[0];
     assert_eq!((&back.blocks, &back.biomes), (&Values::Single(7), &Values::Single(1)));
 }

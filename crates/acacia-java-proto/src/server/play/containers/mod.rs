@@ -1,6 +1,6 @@
 //! Play-state packets for containers, items, the HUD, chat, commands and scoreboards, in the server role: bodies the
 //! server writes and the ones it reads. Every body is a [`Wire`], so both directions round-trip. Ids are in
-//! [`crate::ids::play`]. Layouts come from `javap -p -c` on the 26.3 codec classes; where azalea's differed
+//! [`crate::ids::play`]. Layouts come from `javap -p -c` on the 26.4.1 codec classes; where azalea's differed
 //! (docs/PROTOCOL_AUDIT.md in the bridge) these follow the codec. Container, slot, merchant and item bodies that
 //! already exist at the crate root are re-exported here so the bridge has one path for them.
 

@@ -7,9 +7,9 @@ fn name_props(s: JavaState) -> String {
 }
 
 #[test]
-fn java_table_is_26_3() {
+fn java_table_is_26_4_1() {
     let j = java();
-    assert_eq!(j.state_count(), 35723);
+    assert_eq!(j.state_count(), 37840);
     assert_eq!(j.block(AIR).name, "minecraft:air");
     let stairs = j
         .state(

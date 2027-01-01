@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const { collision } = JSON.parse(fs.readFileSync(path.join(process.argv[2], 'java-26.3-block-dump.json'), 'utf8'));
+const { collision } = JSON.parse(fs.readFileSync(path.join(process.argv[2], 'java-26.4.1-block-dump.json'), 'utf8'));
 
 const index = new Map();
 const shapes = [];

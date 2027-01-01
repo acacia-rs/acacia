@@ -1,5 +1,5 @@
 //! `LevelParticles` and the particle options (`ParticleTypes.STREAM_CODEC`): the type's registry id, then options by
-//! type. Layouts from the 26.3 option classes; azalea's variants are unit for several of these.
+//! type. Layouts from the 26.4.1 option classes; azalea's variants are unit for several of these.
 
 use crate::item::Components;
 use crate::actions::BlockPos;
@@ -73,7 +73,7 @@ pub enum Options {
     Color(i32),
     /// `effect`, `instant_effect`.
     Spell { argb: i32, power: f32 },
-    /// `dragon_breath`.
+    /// `dragon_breath`; `current_down` (radius), `bubble_column_up` (pop chance).
     Power(f32),
     /// `sculk_charge`: the roll.
     SculkCharge(f32),
@@ -98,7 +98,7 @@ fn shape(name: &str) -> Options {
         "dust_color_transition" => DustTransition { from: 0, to: 0, scale: 0.0 },
         "entity_effect" | "tinted_leaves" | "flash" => Color(0),
         "effect" | "instant_effect" => Spell { argb: 0, power: 0.0 },
-        "dragon_breath" => Power(0.0),
+        "dragon_breath" | "current_down" | "bubble_column_up" => Power(0.0),
         "sculk_charge" => SculkCharge(0.0),
         "shriek" => Shriek(0),
         "item" => Item(ItemTemplate::default()),
@@ -218,7 +218,7 @@ impl Wire for Particle {
 /// `ClientboundLevelParticlesPacket.RandomizationType` ids.
 pub const RANDOMIZATION_DEFAULT: i32 = 0;
 
-/// vanilla 26.3's layout: the particle first, three max speeds, a VarInt count and a randomization type.
+/// vanilla 26.4.1's layout: the particle first, three max speeds, a VarInt count and a randomization type.
 /// azalea's is the older one (particle last, one max speed).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LevelParticles {

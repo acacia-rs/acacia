@@ -24,7 +24,7 @@ fn tree() -> CommandTree {
         .argument_to("targets", 0, &[], Some(7), ENTITY, &[0])
         .literal("stop", EXECUTABLE | RESTRICTED, &[], None)
         .literal("tp", 0, &[13], None)
-        .argument("location", EXECUTABLE, &[], VEC3, &[])
+        .argument("location", EXECUTABLE, &[], VEC3, &[1])
         .tree(0)
 }
 
@@ -74,7 +74,7 @@ fn unattended_commands_are_verified_as_vanilla_does() {
     assert_eq!(tree.verify("nope", PLAYER), CommandCheck::ParseErrors);
 }
 
-/// A Paper 26.3 + Grim server's `ClientboundCommandsPacket` body for a player, and for the same player opped.
+/// A Paper 26.4.1 + Grim server's `ClientboundCommandsPacket` body for a player, and for the same player opped.
 fn paper(op: bool) -> CommandTree {
     let body: &[u8] = if op { include_bytes!("../data/paper_commands_op.bin") } else { include_bytes!("../data/paper_commands.bin") };
     let mut input = body;

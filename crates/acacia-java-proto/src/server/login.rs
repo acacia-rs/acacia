@@ -52,22 +52,24 @@ impl Wire for GameProfile {
     }
 }
 
-/// `ClientboundLoginFinishedPacket`: the profile, then the session id. The client-side
-/// [`crate::packets::LoginFinished`] stops after the name.
+/// `ClientboundLoginFinishedPacket`: the profile, the session id, then
+/// [`crate::packets::connection_options`] to turn on.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct LoginFinishedPacket {
     pub profile: GameProfile,
     pub session_id: u128,
+    pub options: u8,
 }
 
 impl Wire for LoginFinishedPacket {
     fn read(input: &mut &[u8]) -> Result<Self, Error> {
-        Ok(Self { profile: GameProfile::read(input)?, session_id: u128::read(input)? })
+        Ok(Self { profile: GameProfile::read(input)?, session_id: u128::read(input)?, options: u8::read(input)? })
     }
 
     fn write(&self, out: &mut Vec<u8>) {
         self.profile.write(out);
         self.session_id.write(out);
+        self.options.write(out);
     }
 }
 
@@ -143,9 +145,9 @@ mod tests {
     use crate::server::{Empty, LoginCompression, LoginHello, round_trip};
 
     #[test]
-    fn ids_match_the_26_3_reports() {
+    fn ids_match_the_reports() {
         assert_eq!(
-            [clientbound::LOGIN_DISCONNECT, clientbound::HELLO, clientbound::LOGIN_FINISHED, clientbound::LOGIN_COMPRESSION, clientbound::CUSTOM_QUERY],
+            [clientbound::LOGIN_DISCONNECT, clientbound::KEY, clientbound::LOGIN_FINISHED, clientbound::SETUP_COMPRESSION, clientbound::CUSTOM_QUERY],
             [0, 1, 2, 3, 4]
         );
         assert_eq!([serverbound::HELLO, serverbound::KEY, serverbound::CUSTOM_QUERY_ANSWER, serverbound::LOGIN_ACKNOWLEDGED], [0, 1, 2, 3]);
@@ -171,18 +173,19 @@ mod tests {
                 ],
             },
             session_id: 9,
+            options: 2,
         };
         let bytes = round_trip(packet);
         assert_eq!(&bytes[16..21], &[3, b'B', b'o', b'b', 2]);
-        assert_eq!(bytes.len(), 16 + 4 + 1 + (1 + 8 + 1 + 1 + 1 + 1 + 1) + (1 + 1 + 1 + 1 + 1 + 0) + 16);
+        assert_eq!(bytes.len(), 16 + 4 + 1 + (1 + 8 + 1 + 1 + 1 + 1 + 1) + (1 + 1 + 1 + 1 + 1 + 0) + 16 + 1);
     }
 
     #[test]
-    fn login_finished_is_prefix_compatible_with_the_client_packet() {
+    fn login_finished_reads_as_the_client_packet() {
         let mut bytes = Vec::new();
-        LoginFinishedPacket { profile: GameProfile { uuid: 5, name: "Al".into(), properties: Vec::new() }, session_id: 1 }.write(&mut bytes);
+        LoginFinishedPacket { profile: GameProfile { uuid: 5, name: "Al".into(), properties: Vec::new() }, session_id: 1, options: 3 }.write(&mut bytes);
         let seen = crate::packets::LoginFinished::read(&mut &bytes[..]).unwrap();
-        assert_eq!((seen.uuid, seen.name.as_str()), (5, "Al"));
+        assert_eq!((seen.uuid, seen.name.as_str(), seen.options), (5, "Al", 3));
     }
 
     #[test]

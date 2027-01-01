@@ -29,10 +29,8 @@ pub mod relative {
 pub struct SpawnInfo {
     pub dimension_type: VarInt,
     pub dimension: String,
-    pub seed: i64,
     pub game_type: GameMode,
     pub previous_game_type: OptionalGameMode,
-    pub is_debug: bool,
     pub is_flat: bool,
     pub last_death: Option<GlobalPos>,
     pub portal_cooldown: VarInt,
@@ -44,10 +42,8 @@ impl Wire for SpawnInfo {
         Ok(Self {
             dimension_type: VarInt::read(input)?,
             dimension: String::read(input)?,
-            seed: i64::read(input)?,
             game_type: GameMode::read(input)?,
             previous_game_type: OptionalGameMode::read(input)?,
-            is_debug: bool::read(input)?,
             is_flat: bool::read(input)?,
             last_death: read_option(input)?,
             portal_cooldown: VarInt::read(input)?,
@@ -58,10 +54,8 @@ impl Wire for SpawnInfo {
     fn write(&self, out: &mut Vec<u8>) {
         self.dimension_type.write(out);
         self.dimension.write(out);
-        self.seed.write(out);
         self.game_type.write(out);
         self.previous_game_type.write(out);
-        self.is_debug.write(out);
         self.is_flat.write(out);
         write_option(&self.last_death, out);
         self.portal_cooldown.write(out);

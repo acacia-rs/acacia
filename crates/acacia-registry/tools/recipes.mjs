@@ -1,4 +1,4 @@
-// Generates src/generated/recipes.rs: Java 26.3's shaped and shapeless crafting recipes, from the server jar's
+// Generates src/generated/recipes.rs: Java 26.4.1's shaped and shapeless crafting recipes, from the server jar's
 // data/minecraft/recipe unzipped into <cacheDir>/recipes (README.md "Data sources").
 // Usage: node crates/acacia-registry/tools/recipes.mjs <cacheDir>
 import fs from 'node:fs';
@@ -35,6 +35,6 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
 }
 
 let out = `${HEADER}use crate::item::Item;\nuse crate::recipe::{Choice, CraftingRecipe};\nuse crate::tag::ItemTag;\n\n`;
-out += `/// Java 26.3's shaped and shapeless crafting recipes, by id.\npub(crate) static CRAFTING: &[CraftingRecipe] = &[\n${rows.join('')}];\n`;
+out += `/// Java 26.4.1's shaped and shapeless crafting recipes, by id.\npub(crate) static CRAFTING: &[CraftingRecipe] = &[\n${rows.join('')}];\n`;
 write('recipes.rs', out);
 console.log(`${rows.length} crafting recipes`);

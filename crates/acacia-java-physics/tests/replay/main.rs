@@ -1,4 +1,4 @@
-//! Compares the port tick by tick with traces recorded from the 26.3 client (bridge tools/move-trace.sh).
+//! Compares the port tick by tick with traces recorded from the 26.4.1 client (bridge tools/move-trace.sh).
 //! `ACACIA_TRACE=<file>` with `ACACIA_COURSE=<file>` replays one uncompressed recording instead.
 
 mod line;

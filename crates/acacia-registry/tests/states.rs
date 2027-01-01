@@ -6,7 +6,7 @@ fn state(s: &str) -> BlockState {
     s.parse().unwrap_or_else(|e| panic!("{s}: {e}"))
 }
 
-// Ids from the Java 26.3 data-generator report.
+// Ids from the Java 26.4.1 data-generator report.
 #[test]
 fn java_ids_match_the_report() {
     assert_eq!(Block::Stone.default_state().java_id(), Some(1));
@@ -16,7 +16,7 @@ fn java_ids_match_the_report() {
     assert_eq!(state("note_block[instrument=custom_head,note=24,powered=false]").id(), 2029);
     assert_eq!(Block::RedBed.default_state().id(), 2257);
     assert_eq!(state("redstone_wire[power=15]").id(), 6862);
-    assert_eq!(state("oak_slab[type=double,waterlogged=false]").id(), 15182);
+    assert_eq!(state("oak_slab[type=double,waterlogged=false]").id(), 16007);
 }
 
 #[test]
@@ -45,7 +45,7 @@ fn typed_properties() {
     assert_eq!(t, state("oak_stairs[facing=east,half=top]"));
     assert_eq!(s.with(prop::HorizontalFacing, Direction::Up), None);
     let slab = Block::OakSlab.default_state().with(prop::SlabType, SlabType::Double).unwrap();
-    assert_eq!(slab.id(), 15182);
+    assert_eq!(slab.id(), 16007);
     assert_eq!(state("redstone_wire").with(prop::Power, 15).unwrap().id(), 6862);
 }
 
@@ -77,5 +77,5 @@ fn bedrock_only_states_follow_java() {
     let tnt = state("underwater_tnt[explode_bit=1]");
     assert_eq!(tnt.get(prop::BedrockExplodeBit), Some(true));
     assert!(tnt.java_id().is_none());
-    assert!(tnt.id() >= 35723);
+    assert!(tnt.id() >= 37840);
 }

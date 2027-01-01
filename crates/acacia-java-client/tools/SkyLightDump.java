@@ -1,6 +1,6 @@
-// Dumps what the sky light engine reads from each 26.3 block state, for sky_props.rs: light dampening, emission,
+// Dumps what the sky light engine reads from each 26.4.1 block state, for sky_props.rs: light dampening, emission,
 // useShapeForLightOcclusion, and classes of the DOWN and UP occlusion face shapes with a table saying which pairs
-// occlude (`Shapes.faceShapeOccludes`). Run: java -cp <26.3 client jar + its libraries> SkyLightDump.java <out.bin>
+// occlude (`Shapes.faceShapeOccludes`). Run: java -cp <26.4.1 client jar + its libraries> SkyLightDump.java <out.bin>
 // Layout: u8 class count n, n*n bytes [top DOWN class][bottom UP class], u8 row count r, r rows of
 // (u8 dampening | use_shape << 4, u8 emission, u8 down class, u8 up class), u32 BE state count, a row index per state.
 import java.io.ByteArrayOutputStream;

@@ -13,14 +13,18 @@ pub fn apply_delta(base: [f64; 3], delta: [i16; 3]) -> [f64; 3] {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PositionPath {
     Linear([f64; 3]),
-    Stepped(Vec<([f64; 3], u32)>),
+    Stepped {
+        steps: Vec<([f64; 3], u32)>,
+        /// Drops what the receiver was still interpolating.
+        immediately: bool,
+    },
 }
 
 impl PositionPath {
     pub fn end(&self) -> [f64; 3] {
         match self {
             PositionPath::Linear(end) => *end,
-            PositionPath::Stepped(steps) => steps.last().map_or([0.0; 3], |s| s.0),
+            PositionPath::Stepped { steps, .. } => steps.last().map_or([0.0; 3], |s| s.0),
         }
     }
 }
@@ -33,6 +37,7 @@ pub fn read_move(input: &mut &[u8], base: [f64; 3]) -> Result<(bool, PositionPat
     let path = if count == 0 {
         PositionPath::Linear(apply_delta(base, read_delta(input)?))
     } else {
+        let immediately = bool::read(input)?;
         let mut at = base;
         let mut steps = Vec::with_capacity(count.min(64) as usize);
         for _ in 0..count {
@@ -40,7 +45,7 @@ pub fn read_move(input: &mut &[u8], base: [f64; 3]) -> Result<(bool, PositionPat
             at = apply_delta(at, read_delta(input)?);
             steps.push((at, ticks));
         }
-        PositionPath::Stepped(steps)
+        PositionPath::Stepped { steps, immediately }
     };
     Ok((properties & 1 != 0, path))
 }
@@ -60,7 +65,7 @@ pub fn read_path(input: &mut &[u8]) -> Result<PositionPath, Error> {
             for _ in 0..count {
                 steps.push((vec3(input)?, read_varint(input)? as u32));
             }
-            Ok(PositionPath::Stepped(steps))
+            Ok(PositionPath::Stepped { steps, immediately: bool::read(input)? })
         }
     }
 }
@@ -138,14 +143,14 @@ mod tests {
     #[test]
     fn stepped_moves_end_at_the_last_step() {
         // On ground, two steps of 1.0 and 0.5 along x.
-        let mut buf = vec![(2 << 1) | 1];
+        let mut buf = vec![(2 << 1) | 1, 0];
         for dx in [4096i16, 2048] {
             buf.push(3);
             dx.write(&mut buf);
             0i16.write(&mut buf);
             0i16.write(&mut buf);
         }
-        let path = PositionPath::Stepped(vec![([2.0, 2.0, 3.0], 3), ([2.5, 2.0, 3.0], 3)]);
+        let path = PositionPath::Stepped { steps: vec![([2.0, 2.0, 3.0], 3), ([2.5, 2.0, 3.0], 3)], immediately: false };
         assert_eq!(read_move(&mut &buf[..], [1.0, 2.0, 3.0]), Ok((true, path)));
     }
 

@@ -64,7 +64,7 @@ pub struct CreateBotParams {
 #[serde(rename_all = "camelCase")]
 pub enum Edition {
     Bedrock,
-    /// Java Edition 26.3.
+    /// Java Edition 26.4.1.
     Java,
 }
 

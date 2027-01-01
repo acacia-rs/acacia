@@ -33,7 +33,7 @@ const SERIALIZER_BYTE: i32 = 0;
 const SERIALIZER_INT: i32 = 1;
 const SERIALIZER_DIRECTION: i32 = 12;
 const SERIALIZER_SNIFFER_STATE: i32 = 35;
-/// Data ids after Mob's 15, AbstractFish's bucket flag, or AgeableMob's two (cube mobs are ageable in 26.3).
+/// Data ids after Mob's 15, AbstractFish's bucket flag, or AgeableMob's two (cube mobs are ageable in 26.4.1).
 const PHANTOM_SIZE: u8 = 16;
 const CUBE_SIZE: u8 = 18;
 const FISH_SIZE: u8 = 17;

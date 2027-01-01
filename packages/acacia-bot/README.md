@@ -2,7 +2,7 @@
 
 Minecraft Bedrock and Java Edition bots for Node.js, running on acacia's Rust client in-process through a Node-API
 addon (`crates/acacia-node`), or on an acacia daemon over WebSocket (`crates/acacia-daemon`) with the same API.
-`createBot({ edition: 'java' })` joins a Java 26.3 server; methods the Java side lacks reject `NOT_POSSIBLE`
+`createBot({ edition: 'java' })` joins a Java 26.4.1 server; methods the Java side lacks reject `NOT_POSSIBLE`
 ("not supported on Java Edition yet").
 Pre-release: published under the `next` tag while the API settles.
 

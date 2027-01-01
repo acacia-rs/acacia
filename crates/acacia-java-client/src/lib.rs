@@ -1,4 +1,4 @@
-//! A Java Edition 26.3 connection: framing, login, configuration, and the replies a client owes the server in play.
+//! A Java Edition 26.4.1 connection: framing, login, configuration, and the replies a client owes the server in play.
 
 mod actions;
 mod arg_types;
@@ -15,6 +15,7 @@ mod command_reader;
 mod command_tree;
 mod configuration;
 mod crypto;
+mod key_exchange;
 pub mod dialog;
 mod driven;
 mod entity;

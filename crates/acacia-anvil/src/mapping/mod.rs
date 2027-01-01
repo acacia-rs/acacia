@@ -1,4 +1,4 @@
-//! Java 26.3 block states and the Bedrock → Java maps, generated from Geyser's mappings
+//! Java 26.4.1 block states and the Bedrock → Java maps, generated from Geyser's mappings
 //! (tools/gen-mapping.mjs; ambiguities in README.md "Mapping").
 
 mod biomes;
@@ -11,7 +11,7 @@ use std::sync::OnceLock;
 
 use acacia_world::BlockRegistry;
 
-/// A Java block state: its id in the vanilla 26.3 state order (what Geyser's mappings are indexed by).
+/// A Java block state: its id in the vanilla 26.4.1 state order (what Geyser's mappings are indexed by).
 pub type JavaState = u16;
 
 pub const AIR: JavaState = 0;

@@ -43,6 +43,7 @@ minecraft:interact_animation
 minecraft:additional_trade_cost
 minecraft:block_transformer
 minecraft:villager_food
+minecraft:dispense_behavior
 minecraft:stored_enchantments
 minecraft:dye
 minecraft:dyed_color

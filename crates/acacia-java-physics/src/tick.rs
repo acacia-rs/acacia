@@ -6,7 +6,6 @@ impl Player {
     pub(crate) fn base_tick(&mut self, world: &impl Blocks) {
         self.was_in_powder_snow = self.in_powder_snow;
         self.in_powder_snow = false;
-        self.was_eye_in_water = self.fluids.eyes_in_water();
         self.update_fluids(world);
         self.update_swimming(world);
     }
@@ -69,15 +68,9 @@ impl Player {
             self.no_jump_delay = 0;
             return;
         }
-        let lava = self.in_lava();
-        let height = self.fluids.height(lava);
-        let threshold = self.jump_threshold();
-        let in_water = self.in_water && height > 0.0;
-        if in_water && !(self.on_ground && height <= threshold) {
+        if self.fluids.deeper_than(if self.on_ground { self.jump_threshold() } else { 0.0 }) {
             self.jump_in_liquid();
-        } else if lava && !(self.on_ground && self.fluids.height(true) <= threshold) {
-            self.jump_in_liquid();
-        } else if (self.on_ground || (in_water && height <= threshold)) && self.no_jump_delay == 0 {
+        } else if self.on_ground && self.no_jump_delay == 0 {
             self.jump_from_ground(world);
             self.no_jump_delay = 10;
         }
@@ -114,6 +107,7 @@ impl Player {
         if self.sleeping_pos.is_some() {
             self.pitch = 0.0;
         }
+        self.was_underwater = self.under_water();
         self.base_tick(world);
         if self.sprint_trigger > 0 {
             self.sprint_trigger -= 1;

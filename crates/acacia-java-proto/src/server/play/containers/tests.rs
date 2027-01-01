@@ -225,7 +225,7 @@ fn command_tree_matches_the_bridges_hand_encoding() {
     let wire = round_trip(tree);
     let mut expected = vec![4, 0, 2, 1, 3];
     expected.extend([1 | 4, 1, 2, 2, b't', b'p']);
-    expected.extend([2 | 4, 0, 6, b't', b'a', b'r', b'g', b'e', b't', 6, 0]);
+    expected.extend([2 | 4, 0, 6, b't', b'a', b'r', b'g', b'e', b't', 12, 0]);
     expected.extend([1 | 8, 0, 1, 8, b't', b'e', b'l', b'e', b'p', b'o', b'r', b't']);
     expected.push(0);
     assert_eq!(wire, expected, "nodes, then the root index");
@@ -234,28 +234,28 @@ fn command_tree_matches_the_bridges_hand_encoding() {
 #[test]
 fn parsers_use_the_registry_ids_and_option_layouts() {
     let cases: [(Parser, &[u8]); 10] = [
-        (Parser::Float { min: None, max: None }, &[1, 0]),
-        (Parser::Integer { min: Some(1), max: Some(9) }, &[3, 3, 0, 0, 0, 1, 0, 0, 0, 9]),
-        (Parser::Integer { min: None, max: None }, &[3, 0]),
-        (Parser::String(StringKind::SingleWord), &[5, 0]),
-        (Parser::String(StringKind::Quotable), &[5, 1]),
-        (Parser::String(StringKind::Greedy), &[5, 2]),
-        (Parser::Entity { single: true, players_only: true }, &[6, 3]),
-        (Parser::Vec3, &[10]),
-        (Parser::Message, &[20]),
-        (Parser::Long { min: None, max: Some(5) }, &[4, 2, 0, 0, 0, 0, 0, 0, 0, 5]),
+        (Parser::Float { min: None, max: None }, &[15, 0]),
+        (Parser::Integer { min: Some(1), max: Some(9) }, &[24, 3, 0, 0, 0, 1, 0, 0, 0, 9]),
+        (Parser::Integer { min: None, max: None }, &[24, 0]),
+        (Parser::String(StringKind::SingleWord), &[62]),
+        (Parser::String(StringKind::Quotable), &[42]),
+        (Parser::String(StringKind::Greedy), &[20]),
+        (Parser::Entity { single: true, players_only: true }, &[12, 3]),
+        (Parser::Vec3 { center: true }, &[61, 1]),
+        (Parser::Message, &[33]),
+        (Parser::Long { min: None, max: Some(5) }, &[29, 2, 0, 0, 0, 0, 0, 0, 0, 5]),
     ];
     for (parser, expected) in cases {
         assert_eq!(round_trip(parser.clone()), expected, "{parser:?}");
     }
-    assert!(Parser::read(&mut &[41u8][..]).is_err(), "no known layout for int_range");
+    assert!(Parser::read(&mut &[23u8][..]).is_err(), "no known layout for int_range");
 }
 
 #[test]
 fn argument_suggestions_and_restriction_are_flagged() {
     let node = CommandNode {
         restricted: true,
-        ..CommandNode::new(NodeKind::Argument { name: "n".into(), parser: Parser::Bool, suggestions: Some("minecraft:ask_server".into()) })
+        ..CommandNode::new(NodeKind::Argument { name: "n".into(), parser: Parser::Bool, suggestions: Some(Suggestions::AskServer) })
     };
     let wire = round_trip(node);
     assert_eq!(wire[0], 2 | 16 | 32);

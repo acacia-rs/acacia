@@ -326,6 +326,10 @@ minecraft:stone_button
 minecraft:snow
 minecraft:ice
 minecraft:snow_block
+minecraft:snow_bricks
+minecraft:snow_brick_slab
+minecraft:snow_brick_stairs
+minecraft:snow_brick_wall
 minecraft:cactus
 minecraft:cactus_flower
 minecraft:clay
@@ -609,6 +613,11 @@ minecraft:black_carpet
 minecraft:terracotta
 minecraft:coal_block
 minecraft:packed_ice
+minecraft:packed_ice_bricks
+minecraft:packed_ice_brick_slab
+minecraft:packed_ice_brick_stairs
+minecraft:packed_ice_brick_wall
+minecraft:chiseled_packed_ice
 minecraft:sunflower
 minecraft:lilac
 minecraft:rose_bush
@@ -727,6 +736,7 @@ minecraft:end_gateway
 minecraft:repeating_command_block
 minecraft:chain_command_block
 minecraft:frosted_ice
+minecraft:brittle_ice
 minecraft:magma_block
 minecraft:nether_wart_block
 minecraft:red_nether_bricks
@@ -1067,6 +1077,7 @@ minecraft:green_candle_cake
 minecraft:red_candle_cake
 minecraft:black_candle_cake
 minecraft:amethyst_block
+minecraft:ice_crystal
 minecraft:budding_amethyst
 minecraft:amethyst_cluster
 minecraft:large_amethyst_bud
@@ -1114,6 +1125,18 @@ minecraft:cinnabar_brick_stairs
 minecraft:cinnabar_brick_wall
 minecraft:chiseled_cinnabar
 minecraft:calcite
+minecraft:calcite_pillar
+minecraft:calcite_slab
+minecraft:calcite_stairs
+minecraft:calcite_wall
+minecraft:polished_calcite
+minecraft:polished_calcite_slab
+minecraft:polished_calcite_stairs
+minecraft:polished_calcite_wall
+minecraft:polished_calcite_bricks
+minecraft:polished_calcite_brick_slab
+minecraft:polished_calcite_brick_stairs
+minecraft:polished_calcite_brick_wall
 minecraft:tinted_glass
 minecraft:powder_snow
 minecraft:sculk_sensor
@@ -1122,6 +1145,7 @@ minecraft:sculk
 minecraft:sculk_vein
 minecraft:sculk_catalyst
 minecraft:sculk_shrieker
+minecraft:chiseled_soulshale
 minecraft:copper_block
 minecraft:exposed_copper
 minecraft:weathered_copper
@@ -1221,6 +1245,7 @@ minecraft:waxed_exposed_lightning_rod
 minecraft:waxed_weathered_lightning_rod
 minecraft:waxed_oxidized_lightning_rod
 minecraft:dripstone_block
+minecraft:icicle
 minecraft:pointed_dripstone
 minecraft:sulfur_spike
 minecraft:cave_vines

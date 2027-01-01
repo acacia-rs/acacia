@@ -67,7 +67,7 @@
               },
               {
                 "const": "java",
-                "description": "Java Edition 26.3.",
+                "description": "Java Edition 26.4.1.",
                 "type": "string"
               }
             ]

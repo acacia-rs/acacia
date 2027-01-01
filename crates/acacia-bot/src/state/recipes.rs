@@ -187,7 +187,7 @@ impl Recipes {
         !self.packets.is_empty() || self.shared.is_some()
     }
 
-    /// Java 26.3's vanilla crafting recipes.
+    /// Java 26.4.1's vanilla crafting recipes.
     #[cfg(feature = "java")]
     pub(crate) fn java() -> Self {
         static BOOK: std::sync::LazyLock<RecipeBook> = std::sync::LazyLock::new(java::book);

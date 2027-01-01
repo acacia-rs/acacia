@@ -1,4 +1,4 @@
-//! Per-Java-state light and heightmap data, dumped from Java 26.3 itself (tools/javadump/LightDump.java):
+//! Per-Java-state light and heightmap data, dumped from Java 26.4.1 itself (tools/javadump/LightDump.java):
 //! `getLightDampening`, `getLightEmission`, the full faces of the light-occlusion shape of states that use
 //! one (slabs, stairs, shelves, ...) and the heightmap tags.
 
