@@ -51,7 +51,9 @@ pub fn methods_json() -> String {
             })
         })
         .collect();
-    let doc = json!({ "protocolVersion": PROTOCOL_VERSION, "methods": methods });
+    let mut doc = json!({ "protocolVersion": PROTOCOL_VERSION, "methods": methods });
+    // Workspace builds turn on serde_json's `preserve_order` (acacia-codegen), which would change the file.
+    doc.sort_all_objects();
     serde_json::to_string_pretty(&doc).expect("schemas serialize") + "\n"
 }
 

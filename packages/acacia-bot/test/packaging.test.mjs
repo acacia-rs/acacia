@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
 
 import { pkg } from './hello-run.mjs'
 
-const noAddon = join(pkg, 'test/no-addon.mjs')
+// --import takes a file URL: a bare `D:\` path fails on Windows.
+const noAddon = pathToFileURL(join(pkg, 'test/no-addon.mjs')).href
 const run = (args) => spawnSync(process.execPath, args, { cwd: pkg, encoding: 'utf8' })
 
 test('importing the package and building a WsTransport loads no addon; a NativeTransport does', () => {
