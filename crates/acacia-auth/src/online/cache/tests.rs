@@ -63,6 +63,23 @@ async fn file_round_trip_keeps_device_key() {
 }
 
 #[tokio::test]
+async fn a_cache_from_before_device_seeds_gains_one_that_stays() {
+    let dir = temp_dir();
+    let cache = FileTokenCache::new(&dir).unwrap();
+    let mut old = serde_json::to_value(sample()).unwrap();
+    old.as_object_mut().unwrap().remove("device_seed");
+    std::fs::write(cache.path_for("old"), old.to_string()).unwrap();
+    let mut read = cache.load("old").await.unwrap().unwrap();
+    let seed = read.tokens.device_seed();
+    cache.store("old", &read.tokens, Some(read.version)).await.unwrap();
+    let mut again = cache.load("old").await.unwrap().unwrap().tokens;
+    again.reset_user_tokens();
+    assert_eq!(again.device_seed(), seed, "kept across reloads and a new sign-in");
+    assert_ne!(sample().device_seed(), seed);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
 async fn file_reads_unversioned_cache_as_version_zero() {
     let dir = temp_dir();
     let cache = FileTokenCache::new(&dir).unwrap();

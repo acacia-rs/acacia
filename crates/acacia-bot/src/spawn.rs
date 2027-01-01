@@ -69,6 +69,11 @@ impl SpawnSequence {
         Self { ticks: 0, inputs: 0, initialized_at: None, rng: seed }
     }
 
+    /// The loading screen is over and SetLocalPlayerAsInitialised sent: the player may move.
+    pub fn initialized(&self) -> bool {
+        self.initialized_at.is_some()
+    }
+
     /// Inputs report PlayMode Screen from here on (before the loading screen ends, as vanilla does).
     pub fn screen_mode(&self) -> bool {
         self.inputs > NORMAL_MODE_INPUTS

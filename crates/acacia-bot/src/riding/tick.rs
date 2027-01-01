@@ -24,7 +24,7 @@ impl Bot {
         if let Some(feet @ [x, y, z]) = exit.filter(|_| !self.state.riding.is_riding()) {
             tracing::debug!(?feet, "left the vehicle");
             self.state.player.position = Vec3f { x, y, z };
-            if let Some((idle, _)) = self.backend.idle_mut() {
+            if let Some(idle) = self.backend.idle_mut() {
                 idle.stepped_to(feet);
             }
         }

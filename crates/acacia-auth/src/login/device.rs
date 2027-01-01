@@ -1,5 +1,5 @@
-//! The Android phone a bot claims to be. Derived from the account, so each bot keeps one device
-//! across joins (the vanilla client reuses its DeviceId and ClientRandomId) while bots differ.
+//! The Android phone a bot claims to be. Derived from a seed kept with the account, so each bot keeps
+//! one device across joins (the vanilla client reuses its DeviceId and ClientRandomId) while bots differ.
 
 use sha2::{Digest, Sha256};
 
@@ -25,10 +25,10 @@ pub(crate) struct Device {
 }
 
 impl Device {
-    /// The device for an account (its display name, or the offline name).
-    pub fn for_account(account: &str) -> Self {
+    /// The device `seed` stands for (`LoginCredentials::device_seed`, or the offline name).
+    pub fn for_seed(seed: &str) -> Self {
         // Salt predates the Acacia rename; changing it gives every account a new device.
-        let digest = Sha256::digest(format!("bedrock-client android device:{account}"));
+        let digest = Sha256::digest(format!("bedrock-client android device:{seed}"));
         let mut id: [u8; 16] = digest[..16].try_into().expect("16 bytes");
         id[6] = (id[6] & 0x0f) | 0x40;
         id[8] = (id[8] & 0x3f) | 0x80;
@@ -43,8 +43,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stable_per_account_and_distinct_between_accounts() {
-        let (a, again, b) = (Device::for_account("Steve"), Device::for_account("Steve"), Device::for_account("Alex"));
+    fn stable_per_seed_and_distinct_between_seeds() {
+        let (a, again, b) = (Device::for_seed("Steve"), Device::for_seed("Steve"), Device::for_seed("Alex"));
         assert_eq!((a.device_id.as_str(), a.client_random_id), (again.device_id.as_str(), again.client_random_id));
         assert_ne!(a.device_id, b.device_id);
         assert_eq!(a.device_id.len(), 32);

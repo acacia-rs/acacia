@@ -120,6 +120,20 @@ fn online_creds(mojang: &SigningKey, identity: &SigningKey, token: Option<&str>)
         identity: "00000000-0000-3000-8000-000000000000".into(),
         playfab_id: None,
         expires_at: 0,
+        device_seed: "seed".into(),
+    }
+}
+
+#[test]
+fn device_and_persona_follow_the_seed_not_the_name() {
+    let data = |seed: &str| ClientData::for_device(seed, "Steve", "example.org:19132", "1.26.50");
+    let (a, again, b) = (data("one"), data("one"), data("two"));
+    assert_eq!(a, again);
+    assert_eq!(a.third_party_name, "Steve");
+    for other in [b, ClientData::default_for("Steve", "example.org:19132", "1.26.50")] {
+        assert_ne!(a.device_id, other.device_id);
+        assert_ne!(a.client_random_id, other.client_random_id);
+        assert_ne!(a.skin.skin_id, other.skin.skin_id);
     }
 }
 

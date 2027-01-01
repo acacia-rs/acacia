@@ -34,6 +34,9 @@ pub struct CachedTokens {
     /// avoids re-requesting the Mojang chain, which is rate limited (HTTP 429).
     #[serde(default)]
     pub client_key: Option<String>,
+    /// [`LoginCredentials::device_seed`]; absent in files written before it existed.
+    #[serde(default)]
+    pub device_seed: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -57,7 +60,13 @@ impl CachedTokens {
             java_profile: None,
             credentials: None,
             client_key: None,
+            device_seed: None,
         }
+    }
+
+    /// The persisted device seed, created if missing.
+    pub(crate) fn device_seed(&mut self) -> String {
+        self.device_seed.get_or_insert_with(crate::credentials::new_device_seed).clone()
     }
 
     /// The persisted client key, created (dropping bound credentials) if missing or unreadable.

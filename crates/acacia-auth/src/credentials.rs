@@ -17,4 +17,12 @@ pub struct LoginCredentials {
     pub playfab_id: Option<String>,
     /// Unix seconds after which the chain or multiplayer token must be re-requested.
     pub expires_at: i64,
+    /// Random per account and kept with its tokens: the device and skin the account shows servers
+    /// derive from it (`ClientData::for_device`).
+    #[serde(default = "new_device_seed")]
+    pub device_seed: String,
+}
+
+pub(crate) fn new_device_seed() -> String {
+    uuid::Uuid::new_v4().simple().to_string()
 }

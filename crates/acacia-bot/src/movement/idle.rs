@@ -43,6 +43,11 @@ impl Idle {
         self.tick
     }
 
+    /// An input has acknowledged the server's move number `teleports` ([`PlayerState::teleports`]).
+    pub(crate) fn acknowledged(&self, teleports: u32) -> bool {
+        self.last_feet.is_some() && self.last_teleports == Some(teleports)
+    }
+
     /// The (yaw, pitch) the next input reports, unless the server moves the player first.
     pub(crate) fn facing(&self, player: &PlayerState) -> (f32, f32) {
         self.look.unwrap_or((player.yaw, player.pitch))

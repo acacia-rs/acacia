@@ -95,7 +95,9 @@ client_data, client_claims }` or a `VerifyError` naming the failed check and JWT
 
 ## Cache (`CachedTokens`, one JSON per account in `FileTokenCache`)
 `msa`, `xbox_device_key` (P-256 hex, reused so device tokens stay valid), `device_id`, `device_token`, `sisu`,
-`xsts{rp→token}`, `playfab`, `service_token`, `credentials` (+ client pubkey; reused while unexpired for the same key).
+`xsts{rp→token}`, `playfab`, `service_token`, `credentials` (+ client pubkey; reused while unexpired for the same key),
+`device_seed` (random; the DeviceId, ClientRandomId, phone and skin servers see derive from it. A cache from before it
+existed gets one on its next login, so that account changes device once. Losing the cache changes it again).
 Tokens are refreshed 60 s before expiry. Files contain refresh tokens: keep the directory private.
 `TokenCache` is async and versioned: `store(account, tokens, expected)` writes only if the stored version is still
 `expected` (`None` = absent), else `Stored::Conflict`. `Account` writes back with the version it read and, on conflict,

@@ -28,8 +28,9 @@ pub struct Bedrock {
     pub(crate) subscribe: PacketFilter,
     pub(crate) world: Option<WorldTracker>,
     pub(crate) movement: Option<Movement>,
-    /// Bots without physics: standing-still input and the loading-screen sequence.
-    pub(crate) idle: Option<(Idle, SpawnSequence)>,
+    /// Standing-still input: bots without physics always, physics bots until they leave the loading screen.
+    pub(crate) idle: Option<Idle>,
+    pub(crate) spawn: SpawnSequence,
     /// Bots without physics: vanilla's sub-chunk requests (physics bots request through `world`).
     pub(crate) subchunks: Option<SubChunkRequester>,
     pub(crate) sync: PredictionSync,
@@ -42,10 +43,6 @@ pub struct Bedrock {
     pub(crate) travel: Option<Travel>,
     /// Physics bots: the simulation has started once.
     pub(crate) spawned: bool,
-    /// Physics bots: the loading-screen packets went out (with the first start, or earlier without terrain).
-    pub(crate) spawn_sent: bool,
-    /// Physics bots: ticks waited for terrain before the first start.
-    pub(crate) spawn_ticks: u32,
     pub(crate) strict: bool,
     /// A client container close still settling (interact/closing.rs).
     pub(crate) closing: Option<PendingClose>,
@@ -81,21 +78,22 @@ impl Bedrock {
         if let Some(store) = client.blob_store() {
             world.set_blob_store(store.clone());
         }
-        let (world, movement, idle) = if config.physics {
+        let (world, movement) = if config.physics {
             let mut movement = Movement::new();
             movement.mouse_input = config.mouse_input;
             movement.rotation_noise = Some(crate::movement::RotationNoise::new(crate::cadence::seed()));
-            (world, Some(movement), None)
+            (world, Some(movement))
         } else {
-            (world.nearby(), None, Some((Idle::default(), SpawnSequence::default())))
+            (world.nearby(), None)
         };
         let bedrock = Bedrock {
             client,
             subscribe: config.subscribe,
             world: Some(world),
+            subchunks: movement.is_none().then(SubChunkRequester::default),
             movement,
-            subchunks: idle.is_some().then(SubChunkRequester::default),
-            idle,
+            idle: Some(Idle::default()),
+            spawn: SpawnSequence::default(),
             sync: PredictionSync::default(),
             recorder,
             queued_flags: Vec::new(),
@@ -103,8 +101,6 @@ impl Bedrock {
             in_flight: Default::default(),
             travel: None,
             spawned: false,
-            spawn_sent: false,
-            spawn_ticks: 0,
             strict: config.strict,
             closing: None,
             lag: config.lag.map(LagLine::new),
@@ -198,11 +194,11 @@ impl Backend {
         Some((b.world.as_ref()?, b.movement.as_mut()?))
     }
 
-    pub(crate) fn idle(&self) -> Option<&(Idle, SpawnSequence)> {
+    pub(crate) fn idle(&self) -> Option<&Idle> {
         self.bedrock()?.idle.as_ref()
     }
 
-    pub(crate) fn idle_mut(&mut self) -> Option<&mut (Idle, SpawnSequence)> {
+    pub(crate) fn idle_mut(&mut self) -> Option<&mut Idle> {
         self.bedrock_mut()?.idle.as_mut()
     }
 }
