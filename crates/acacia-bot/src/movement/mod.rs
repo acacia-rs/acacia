@@ -61,6 +61,9 @@ pub struct Movement {
     pub(crate) spawn_wait: u32,
     /// The movement attribute of the simulation a dimension change stopped: the next one arrives with it.
     carried_attribute: Option<f32>,
+    /// The movement attribute and hunger the server sent while nothing was simulated, for the next start.
+    early_attribute: Option<f32>,
+    early_hungry: bool,
     /// Holding "use" on an item (eating, drinking), which slows movement.
     pub(crate) using_item: bool,
     /// An elytra is worn (set by the bot every tick).
@@ -106,6 +109,8 @@ impl Movement {
             last_vehicle_delta: None,
             spawn_wait: 0,
             carried_attribute: None,
+            early_attribute: None,
+            early_hungry: false,
             using_item: false,
             elytra: false,
             physics: None,

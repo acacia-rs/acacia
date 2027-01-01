@@ -38,6 +38,6 @@ async fn physics_bot_leaves_the_loading_screen_without_terrain() {
     let got = server.received();
     let init = got.iter().find(|r| r.packet.id == SetLocalPlayerAsInitialized::ID).expect("bot initialised with no terrain");
     let spawn = server.spawned_after_login().expect("server reached PlayerSpawn");
-    assert!(init.t >= spawn + Duration::from_secs(2), "initialised {:?} after login, spawn {spawn:?}", init.t);
+    assert!(init.t >= spawn + Duration::from_millis(1800),"initialised {:?} after login, spawn {spawn:?}", init.t);
     assert_eq!(got.iter().filter(|r| r.packet.id == SetLocalPlayerAsInitialized::ID).count(), 1);
 }

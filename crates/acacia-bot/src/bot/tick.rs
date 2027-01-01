@@ -8,8 +8,6 @@ use crate::Bot;
 
 /// Start movement after this long with the spawn chunk loaded even without support below (5 s).
 const SPAWN_WAIT_TICKS: u32 = 100;
-/// Leave the loading screen after this long even with no terrain yet (2.5 s, vanilla's loading end after PlayerSpawn).
-const TERRAINLESS_SPAWN_TICKS: u32 = 50;
 /// Solid entities this near the feet (blocks) take part in the tick: more than a tick's travel.
 const SOLID_REACH: f32 = 4.0;
 
@@ -56,10 +54,33 @@ impl Bot {
                 world.follow(feet.x, feet.z);
             }
         }
-        if b.idle.is_some() {
+        let step = b.spawn.tick();
+        let me = self.state.player.runtime_entity_id;
+        step.before.into_iter().for_each(|p| spawn::send(&b.client, me, p));
+        let (standing, simulates) = (b.idle.is_some(), b.movement.is_some());
+        if !standing {
+            self.play_tick();
+        } else if step.input {
             self.idle_tick();
-            return;
         }
+        if let Some(pause) = step.stall {
+            self.ticker.stall(pause);
+        }
+        let Some(b) = self.backend.bedrock_mut() else { return };
+        if step.after.contains(&SpawnPacket::Settled) {
+            b.sync.spawned();
+        }
+        step.after.into_iter().for_each(|p| spawn::send(&b.client, me, p));
+        if standing && simulates {
+            self.start_movement();
+        } else if standing {
+            // The server is the source of an idle bot's position: nothing to wait for but its acknowledgement.
+            self.travel_tick(true);
+        }
+    }
+
+    /// A physics bot's tick once it has left the loading screen.
+    fn play_tick(&mut self) {
         if self.has_physics() && self.state.player.alive && (self.ride_physics_tick() || self.bed_physics_tick()) {
             return;
         }
@@ -87,26 +108,12 @@ impl Bot {
 
     fn idle_tick(&mut self) {
         let Some(b) = self.backend.bedrock_mut() else { return };
-        let Some((idle, sequence)) = b.idle.as_mut() else { return };
-        let step = sequence.tick();
-        let input = if step.input { idle.tick(&self.state.player, sequence.screen_mode()) } else { None };
-        let me = self.state.player.runtime_entity_id;
-        step.before.into_iter().for_each(|p| spawn::send(&b.client, me, p));
-        if let Some(mut input) = input {
+        let Some(idle) = b.idle.as_mut() else { return };
+        if let Some(mut input) = idle.tick(&self.state.player, b.spawn.screen_mode()) {
             self.seat_idle_input(&mut input);
             self.add_queued_flags(&mut input);
             self.send_bedrock(&input);
         }
-        if let Some(pause) = step.stall {
-            self.ticker.stall(pause);
-        }
-        let Some(b) = self.backend.bedrock_mut() else { return };
-        if step.after.contains(&SpawnPacket::Settled) {
-            b.sync.spawned();
-        }
-        step.after.into_iter().for_each(|p| spawn::send(&b.client, me, p));
-        // The server is the source of an idle bot's position: nothing to wait for but its acknowledgement.
-        self.travel_tick(true);
     }
 
     /// Starts the simulation at the server's position once the terrain there has arrived: at spawn, and
@@ -120,19 +127,14 @@ impl Bot {
         let travelled = b.travel.is_some();
         let mut placed = if travelled { super::dimension::terrain_arrived(view, feet) } else { crate::world::is_chunk_loaded(view, feet) };
         // Geyser's StartGame position is a placeholder until its first teleport, so wait for ground or
-        // liquid near the feet as well as the chunk (or give up waiting when spawned mid-air), then
-        // leave the loading screen like vanilla.
+        // liquid near the feet as well as the chunk (or give up waiting when spawned mid-air).
         if placed && !travelled {
             movement.spawn_wait += 1;
             placed = crate::world::has_support_below(view, registry, feet) || movement.spawn_wait >= SPAWN_WAIT_TICKS;
         }
-        // gophertunnel proxies (Oomph) hold every backend packet, chunks included, until SetLocalPlayerAsInitialised.
-        if !placed && !travelled && !b.spawned {
-            b.spawn_ticks += 1;
-            if b.spawn_ticks == TERRAINLESS_SPAWN_TICKS {
-                send_spawn_packets(&b.client, &mut b.spawn_sent, p.runtime_entity_id);
-            }
-        }
+        // The loading screen ends without waiting for terrain: gophertunnel proxies (Oomph) hold every backend
+        // packet, chunks included, until SetLocalPlayerAsInitialised.
+        placed &= b.spawn.initialized();
         // After the spawn the look is the player's own; the server's is from before the change.
         let (yaw, pitch) = if b.spawned { (movement.controls.yaw, movement.controls.pitch) } else { (p.yaw, p.pitch) };
         if !self.travel_tick(placed) {
@@ -144,11 +146,10 @@ impl Bot {
         if let Some(r) = &mut b.recorder {
             r.write(&trace::Event::Start { feet, yaw, pitch });
         }
-        if std::mem::replace(&mut b.spawned, true) {
-            return;
+        b.spawned = true;
+        if let Some(idle) = b.idle.take() {
+            movement.continue_from(&idle, self.state.player.teleports);
         }
-        send_spawn_packets(&b.client, &mut b.spawn_sent, self.state.player.runtime_entity_id);
-        b.sync.spawned();
     }
 
     fn physics_tick(&mut self) {
@@ -193,16 +194,5 @@ impl Bot {
             }
             self.send_bedrock(&input);
         }
-    }
-}
-
-/// Physics bots' loading screen and SetLocalPlayerAsInitialised, once.
-// TODO: physics bots skip vanilla's spawn timing (crate::spawn); idle bots follow it.
-fn send_spawn_packets(client: &acacia_client::Client, sent: &mut bool, me: u64) {
-    if std::mem::replace(sent, true) {
-        return;
-    }
-    for packet in [SpawnPacket::LoadingScreenStart, SpawnPacket::LoadingScreenEnd, SpawnPacket::Initialized] {
-        spawn::send(client, me, packet);
     }
 }

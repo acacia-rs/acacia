@@ -4,7 +4,7 @@
 use acacia_physics::{PlayerState, Vec3, WorldView, collide_box};
 
 use super::rewind::History;
-use super::Movement;
+use super::{Idle, Movement};
 
 const GROUND_PROBE: f32 = 0.01;
 
@@ -19,8 +19,19 @@ impl Movement {
             // gravity, so a player put in mid-air falls 0.0784 on the first input (live, 1.26.52).
             st.apply_correction(feet, super::idle::STANDING_DELTA, true);
         }
+        if let Some(value) = self.early_attribute.take() {
+            st.set_movement_attribute(value);
+        }
+        st.hungry = self.early_hungry;
         self.physics = Some(st);
         (self.controls.yaw, self.controls.pitch) = (yaw, pitch);
+    }
+
+    /// Takes over from the standing inputs of the loading screen: the input ticks go on, and a teleport
+    /// they acknowledged isn't acknowledged again.
+    pub(crate) fn continue_from(&mut self, idle: &Idle, teleports: u32) {
+        self.tick = idle.last_tick();
+        self.ack_teleport &= !idle.acknowledged(teleports);
     }
 
     /// [`Movement::start`] standing, with the movement speed attribute at `attribute`.
@@ -35,6 +46,7 @@ impl Movement {
     pub(super) fn leave_dimension(&mut self) {
         if let Some(st) = self.physics.take() {
             self.carried_attribute = Some(st.movement_attribute);
+            self.early_hungry = st.hungry;
         }
         self.history = History::default();
         self.spawn_wait = 0;

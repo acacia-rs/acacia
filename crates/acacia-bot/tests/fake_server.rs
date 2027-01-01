@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use acacia_bot::client::{Client, TransportKind};
 use acacia_bot::proto::packets::{
-    ClientCacheBlobStatus, ClientCacheStatus, ClientCameraAimAssist, ClientMovementPredictionSync, ClientToServerHandshake, PlayerAction, PlayerAuthInput,
+    ClientCacheBlobStatus, ClientCacheStatus, ClientCameraAimAssist, ClientMovementPredictionSync, ClientToServerHandshake, EmoteList, PlayerAction, PlayerAuthInput,
     RequestChunkRadius, ResourcePackClientResponse, ServerboundLoadingScreen, SetLocalPlayerAsInitialized, SubchunkRequest,
 };
 use acacia_bot::proto::types::Action;
@@ -73,4 +73,24 @@ async fn idle_bot_follows_the_vanilla_join_timeline() {
     assert!(!got.iter().any(|r| r.packet.decode::<PlayerAction>().is_ok_and(|a| a.action == Action::Respawn)));
     let sync = ms(first(&got, ClientMovementPredictionSync::ID)) - ms(first(&got, ClientCameraAimAssist::ID));
     assert!((9_400..=10_600).contains(&sync), "prediction sync {sync} ms after settling");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn physics_bot_follows_the_vanilla_loading_screen() {
+    let server = FakeServer::start(Script::bds_spawn()).await.unwrap();
+    let builder = Client::builder(server.addr().to_string()).offline("PhysicsTester").transport(TransportKind::RakNet);
+    let mut bot = Bot::connect(builder, BotConfig { physics: true, ..BotConfig::default() }).await.expect("bot joins the fake server");
+    let _ = tokio::time::timeout(Duration::from_secs(8), async { while bot.next().await.is_some() {} }).await;
+    assert!(bot.bedrock().and_then(|b| b.movement()).is_some_and(|m| m.is_started()), "the simulation took over");
+
+    let got = server.received();
+    let order = [ServerboundLoadingScreen::ID, EmoteList::ID, PlayerAuthInput::ID, SetLocalPlayerAsInitialized::ID, ClientCameraAimAssist::ID];
+    let at = order.map(|id| got.iter().position(|r| r.packet.id == id).unwrap_or_else(|| panic!("bot never sent packet {id}")));
+    assert!(at.is_sorted(), "spawn packets out of order: {at:?}");
+    let screens: Vec<u128> = got.iter().filter(|r| r.packet.id == ServerboundLoadingScreen::ID).map(ms).collect();
+    assert_eq!(screens.len(), 2);
+    assert!(screens[1] - screens[0] >= 1800, "loading screen lasted {} ms", screens[1] - screens[0]);
+
+    let ticks: Vec<u64> = got.iter().filter_map(|r| r.packet.decode::<PlayerAuthInput>().ok()).map(|i| i.tick).collect();
+    assert!(ticks.windows(2).all(|w| w[1] == w[0] + 1), "input ticks run on into the simulation: {ticks:?}");
 }

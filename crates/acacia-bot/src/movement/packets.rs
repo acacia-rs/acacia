@@ -23,6 +23,20 @@ const EFFECT_LEVITATION: i32 = 24;
 const EFFECT_SLOW_FALLING: i32 = 27;
 const EFFECT_WEAVING: i32 = 33;
 
+/// The movement attribute and freeze in `p`. Speed and Slowness arrive as modifiers on the attribute, and so do
+/// the sprint boost (multiplying) and freezing (adding), which the simulation applies itself.
+fn movement_attribute(p: &UpdateAttributes) -> impl Iterator<Item = (f32, f32)> {
+    p.attributes.iter().filter(|a| a.name == "minecraft:movement").map(|a| {
+        let amount = |name: &str| a.modifiers.iter().find(|m| m.name == name).map_or(0.0, |m| m.amount);
+        let value = a.current / (1.0 + amount("Sprinting speed boost")) - amount("Freeze effect");
+        (value, amount("Freeze effect") / FREEZE_SPEED_MODIFIER)
+    })
+}
+
+fn hungry(p: &UpdateAttributes) -> Option<bool> {
+    p.attributes.iter().find(|a| a.name == "minecraft:player.hunger").map(|a| a.current <= HUNGRY_FOOD)
+}
+
 impl Movement {
     pub const PACKETS: &'static [u32] = &[
         MovePlayer::ID,
@@ -73,6 +87,12 @@ impl Movement {
                     self.ack_teleport = true;
                     (self.controls.yaw, self.controls.pitch) = (m.yaw, m.pitch);
                 }
+            } else if packet.id == UpdateAttributes::ID && crate::state::leading_entity(packet) == Some(me.runtime_entity_id) {
+                let p: UpdateAttributes = packet.decode()?;
+                if let Some((value, _)) = movement_attribute(&p).last() {
+                    self.early_attribute = Some(value);
+                }
+                self.early_hungry = hungry(&p).unwrap_or(self.early_hungry);
             }
             return Ok(());
         };
@@ -141,27 +161,18 @@ impl Movement {
             }
             UpdateAttributes::ID if crate::state::leading_entity(packet) == Some(me.runtime_entity_id) => {
                 let p: UpdateAttributes = packet.decode()?;
-                {
-                    // Speed and Slowness arrive as modifiers on the movement attribute, and so do the sprint
-                    // boost (multiplying) and freezing (adding), which the simulation applies itself.
-                    for a in p.attributes.iter().filter(|a| a.name == "minecraft:movement") {
-                        let amount = |name: &str| a.modifiers.iter().find(|m| m.name == name).map_or(0.0, |m| m.amount);
-                        let value = a.current /(1.0 + amount("Sprinting speed boost")) - amount("Freeze effect");
-                        let freeze = amount("Freeze effect") / FREEZE_SPEED_MODIFIER;
-                        tracing::debug!(our_tick = self.tick, server_tick = p.tick, value, freeze, "movement attribute");
-                        st.set_movement_attribute(value);
-                        self.history.movement_attribute(p.tick, value);
-                        // Our freeze steps per input tick, the server's per world tick: follow the server's.
-                        let change = self.history.freeze(p.tick, freeze);
-                        st.set_freeze((st.freeze + change).clamp(0.0, 1.0));
-                        if p.tick >= self.tick {
-                            st.server_freeze = Some(freeze);
-                        }
-                    }
-                    if let Some(a) = p.attributes.iter().find(|a| a.name == "minecraft:player.hunger") {
-                        st.hungry = a.current <= HUNGRY_FOOD;
+                for (value, freeze) in movement_attribute(&p) {
+                    tracing::debug!(our_tick = self.tick, server_tick = p.tick, value, freeze, "movement attribute");
+                    st.set_movement_attribute(value);
+                    self.history.movement_attribute(p.tick, value);
+                    // Our freeze steps per input tick, the server's per world tick: follow the server's.
+                    let change = self.history.freeze(p.tick, freeze);
+                    st.set_freeze((st.freeze + change).clamp(0.0, 1.0));
+                    if p.tick >= self.tick {
+                        st.server_freeze = Some(freeze);
                     }
                 }
+                st.hungry = hungry(&p).unwrap_or(st.hungry);
             }
             Respawn::ID => {
                 let r: Respawn = packet.decode()?;

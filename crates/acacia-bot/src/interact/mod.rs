@@ -148,7 +148,7 @@ impl Bot {
     pub fn facing(&self) -> (f32, f32) {
         match (self.backend.controls(), self.backend.idle()) {
             (Some(c), _) => (c.yaw, c.pitch),
-            (None, Some((idle, _))) => idle.facing(&self.state.player),
+            (None, Some(idle)) => idle.facing(&self.state.player),
             (None, None) => (self.state.player.yaw, self.state.player.pitch),
         }
     }
@@ -163,7 +163,7 @@ impl Bot {
             let before = *controls;
             controls.look_at(eye, target);
             ((before.yaw, before.pitch), (controls.yaw, controls.pitch))
-        } else if let Some((idle, _)) = self.backend.idle_mut() {
+        } else if let Some(idle) = self.backend.idle_mut() {
             let before = idle.facing(&self.state.player);
             idle.look_at(eye, target);
             (before, idle.facing(&self.state.player))
