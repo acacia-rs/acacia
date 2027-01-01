@@ -135,3 +135,19 @@ Not every correction is physics, and the replay leaves out those the client coul
   the server then reported is not counted; a vanilla client is corrected there too. `tools/physics/dupstamp.sh
   <trace>` and `tools/physics/freeze.sh` show those ticks.
 - A correction for a tick simulated in a chunk not received yet (just after a long teleport) is not counted.
+
+## Anticheats and the real client
+
+An anticheat is a second model of a vanilla client. Where one objects, the real client decides; "the server does that
+too" needs a recording of it first. Plugins are untrusted: `tools/anticheat/box.sh` gives them no network and no home.
+
+- `matrix.sh <slug...>`: all `java_drill` drills and fuzz seeds against `~/java-truth/anticheats/<slug>/plugin.jar`
+  (`none` is plain Paper), read with `report.py <run dir...>`. Each run ends with `cheat`, which must draw setbacks.
+  `ONLY` takes names separated by spaces. `features.sh` narrows a fuzz objection to one terrain feature.
+- `real.sh <slug|none> <commands> <keys...>`: the real client on the same server; `packets.log` has its positions and
+  the server's setbacks.
+- Random worlds recorded from the real client replay bit for bit in acacia-java-physics' `tests/replay`; the recorder
+  is the bridge repo's `tools/fuzz-course.py` and `tools/move-courses.sh`.
+- `strict-bds.sh <server> <@account> <out> [job...]`: Bedrock drills and fuzzer on BDS 1.26.70+, each on a new world
+  (`BDS_DIR`), since one job's water floods the next one's pad. `forge` is the control.
+- Run a timing-sensitive drill ten times or more: one pass says little when the client's phase decides it.

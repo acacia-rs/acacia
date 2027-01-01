@@ -182,8 +182,7 @@ Example `java_dialogs` runs the four dialogs in `tools/gate-datapack`, 0 alerts.
   creative deletes read back from the server) and book (write, move by clicks with 0 hash misses, edit a page,
   sign; the server's copy read back), fly (`fly_to` 120 blocks from the ground, landing within the radius), and boat and boat_human (`boat_to` across
   a 23-block channel from the hotbar, the boat picked back up);
-  powder_snow_fall, shulker_push and shulker_box_push run only by name: the server pushes
-  the player too and `isEntityCollidingWithAnythingNew` teleports it back when its push leads, 1-3 setbacks a run). Grim tolerates a missing push, so the size drills check the push (or its absence) themselves. `DRILL_TRACE=1` prints the player
+  powder_snow_fall runs only by name, see "Status, chat and loading"). Grim tolerates a missing push, so the size drills check the push (or its absence) themselves. `DRILL_TRACE=1` prints the player
   every tick with a UTC clock to match Grim's log; `RUST_LOG=acacia_bot::bot::java=debug` logs each setback.
   Every drill server requires a resource pack, so each join also checks the pack answers. Setup waits out Grim's
   silent setbacks (random negative teleport ids, no alert) after the far setup `/tp`. A real 26.3 client gets them
@@ -193,6 +192,18 @@ Example `java_dialogs` runs the four dialogs in `tools/gate-datapack`, 0 alerts.
 - `tools/java-switch.sh <java_drill binary>`: the `switch` drill behind Velocity (`tools/java-proxy/velocity.toml`,
   jar at `~/java-truth/velocity/velocity.jar`) with two Paper + Grim backends; `/server b` reconfigures the client
   in play, and it must walk on b with 0 alerts on both and 0 setbacks.
+- Other anticheats: docs/testing.md "Anticheats and the real client".
+
+## Client timing
+
+- Ticks come every 50 ms, each at most a frame late (`cadence::Pace::JAVA`, `DeltaTracker.Timer`), or at the server's
+  `/tick rate` when that is slower. Bedrock's captured pace is uneven and must not be used here: late ticks put the
+  player inside a moving shulker lid on the server.
+- Since 26.4 input, sprint, look and position go out at the end of the tick, after entities and block entities
+  (`Minecraft.tick`'s `playerSync`), so they hold what a lid moved this tick. `aiStep`'s packets (abilities, glide
+  start, riding jump) still go out within the player's tick.
+- The server's copies of the player's own flags, pose, no-gravity and attributes overwrite the client's between ticks
+  (`own_data.rs`).
 
 ## Joining
 

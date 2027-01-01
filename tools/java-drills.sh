@@ -1,14 +1,14 @@
 #!/bin/bash
 # Runs java_drill scenarios on one Paper + Grim server, one connection each; a drill passes with 0 Grim alerts,
 # 0 setbacks and its own checks ok. tools/java-drills.sh <java_drill binary> [drill...]  (default: all but switch,
-# which tools/java-switch.sh runs, and the opt-in powder_snow_fall, shulker_push and shulker_box_push; see
+# which tools/java-switch.sh runs, and the opt-in powder_snow_fall; see
 # docs/java-edition.md). Takes the shared heavy lock. Exit 1 if any drill fails.
 # DRILL_SHARD=<n> with its own HEAVY_LOCK gives a second run its own server, so halves of the list can run at once.
 # Each drill's output lands in ~/java-truth/grim-26.4.1/drills/<n>-<drill>.log (DRILL_TRACE=1: the player every tick).
 . "$(dirname "$0")/java-paper.sh"
 BIN=$1
 shift
-DRILLS=${*:-speed slowness jump_boost levitation slow_falling hunger powder_snow nether_lava push death chat crowd gravity jump_strength step_height scale_small scale_big sneaking_speed movement_efficiency friction air_drag sprint_taps riptide riptide_short rain_riptide rain_roofed rain_relit minecart cobweb berry_bush cauldron crowd_scaled baby_push slime_push camel_dash riptide_armor_stand sulfur_push camel_sit scaled_rider boat_pair boat_back_seat camel_back_seat horse_rear camel_sit_down strider_walk horse_step boat_shulker_push horse_lid_push sleep sleep_day brew hold_mine fish sign sign_place destroy book fly boat boat_human}
+DRILLS=${*:-speed slowness jump_boost levitation slow_falling hunger powder_snow nether_lava push death chat crowd gravity jump_strength step_height scale_small scale_big sneaking_speed movement_efficiency friction air_drag sprint_taps riptide riptide_short rain_riptide rain_roofed rain_relit minecart cobweb berry_bush cauldron crowd_scaled baby_push slime_push camel_dash riptide_armor_stand sulfur_push camel_sit scaled_rider boat_pair boat_back_seat camel_back_seat horse_rear camel_sit_down strider_walk horse_step shulker_push shulker_box_push boat_shulker_push horse_lid_push sleep sleep_day brew hold_mine fish sign sign_place destroy book fly boat boat_human}
 NAME=Driller
 R=$G/drills${DRILL_SHARD:-}
 PORT=$((25599 - ${DRILL_SHARD:-0} * 10))
