@@ -1,7 +1,9 @@
 //! One Java drill on an offline server where the bot is operator (tools/java-drills.sh runs the suite on Paper +
 //! Grim): the drill sets itself up by commands, runs its course, then prints
 //! `DRILL <name> setbacks <n> check <ok|reason>`; the runner adds Grim's alerts for the same window.
+//! `DRILL_BEDROCK=1` joins as a Bedrock player instead, on Geyser (tools/anticheat).
 //! `cargo run -p acacia-bot --features java --example java_drill -- <host> <port> <drill> [name]`
+mod actions;
 mod attrs;
 mod back_seats;
 mod beds;
@@ -11,9 +13,13 @@ mod digging;
 mod fishing;
 mod boating;
 mod flight;
+#[path = "../support/forge.rs"]
+mod forge;
+mod fuzz;
 mod signs;
 mod camel;
 mod creative;
+mod control;
 mod crowd;
 mod drills;
 mod inside;
@@ -27,6 +33,7 @@ mod sizes;
 
 use std::sync::{Arc, Mutex};
 
+use acacia_bot::client::{Client, TransportKind};
 use acacia_bot::{Bot, BotConfig, BotEvent, Events};
 
 /// A drill's place on the flat world (surface y -60), clear of the others.
@@ -108,11 +115,13 @@ impl Drill {
     }
 
     pub fn feet(&self) -> [f64; 3] {
-        self.bot.java().map_or([0.0; 3], |j| j.client().movement.player.pos)
+        let bedrock = || self.bot.bedrock().and_then(|b| b.movement()).and_then(|m| m.position()).map(|p| p.map(f64::from));
+        self.bot.java().map(|j| j.client().movement.player.pos).or_else(bedrock).unwrap_or_default()
     }
 
     pub fn setbacks(&self) -> u32 {
-        self.bot.java().map_or(0, |j| j.setbacks())
+        let bedrock = || self.bot.bedrock().and_then(|b| b.movement()).map(|m| m.corrections);
+        self.bot.java().map(|j| j.setbacks()).or_else(bedrock).unwrap_or(0)
     }
 
     pub fn seen(&self, f: impl Fn(&BotEvent) -> bool) -> bool {
@@ -130,11 +139,36 @@ impl Drill {
         config.trackers.entities = true;
         config.auto_respawn = true;
         config.event_sink = Some(Arc::new(move |e| sink.lock().unwrap().push(e)));
-        let bot = Bot::connect_java_offline(&server.0, server.1, name, config).await.map_err(|e| e.to_string())?;
+        let bot = if std::env::var_os("DRILL_BEDROCK").is_some() {
+            config.physics = true;
+            let builder = Client::builder(format!("{}:{}", server.0, server.1)).offline(name).transport(TransportKind::RakNet);
+            Bot::connect(builder, config).await.map_err(|e| e.to_string())?
+        } else {
+            Bot::connect_java_offline(&server.0, server.1, name, config).await.map_err(|e| e.to_string())?
+        };
         let mut d = Drill { bot, events, server: server.clone() };
         d.ticks(SETTLE_TICKS).await?;
         Ok(d)
     }
+}
+
+/// `watch`: a staff member off to the side, printing every chat line until the server stops: many anticheats tell
+/// only players with the alert permission.
+async fn watch(d: &mut Drill) -> Result<(), Box<dyn std::error::Error>> {
+    d.bot.command("gamemode spectator @s");
+    // One command a line: what turns a plugin's alerts on.
+    for command in std::fs::read_to_string("watch.cmds").unwrap_or_default().lines() {
+        d.bot.command(command);
+        d.ticks(5).await?;
+    }
+    while d.ticks(2).await.is_ok() {
+        for e in d.events.lock().unwrap().drain(..) {
+            if let BotEvent::Chat(m) = e {
+                println!("{}", m.message.replace('\n', " / "));
+            }
+        }
+    }
+    Ok(())
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -144,6 +178,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let [host, port, drill] = &args[..3] else { return Err("usage: java_drill <host> <port> <drill> [name]".into()) };
     let name = args.get(3).map_or("Driller", String::as_str);
     let mut d = Drill::connect(&(host.clone(), port.parse()?), name).await?;
+    if drill == "watch" {
+        return watch(&mut d).await;
+    }
     let (start, check) = match drills::run(drill, &mut d).await {
         Ok((start, check)) => (start, check),
         Err(e) => (d.setbacks(), Err(e)),

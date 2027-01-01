@@ -98,7 +98,7 @@ fn dig(client: &mut Client, step: Dig, pos: [i32; 3]) -> Result<(), acacia_java_
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let settle = (args[2].parse::<f32>()? * 20.0) as usize;
-    let cheat = std::env::var_os("ACACIA_GATE_CHEAT").is_some();
+    let cheat = std::env::var("ACACIA_GATE_CHEAT").unwrap_or_default();
     let mut client = Client::join_offline(&args[0], args[1].parse()?, "AcaciaGate").await?;
     client.movement.player.has_glider = args[3] == "1";
     if let Ok(text) = std::env::var("ACACIA_GATE_SAY") {
@@ -127,11 +127,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let underfoot = player.pos.map(|c| c.floor() as i32);
                 dig(&mut client, tick.dig, [underfoot[0], underfoot[1] - 1, underfoot[2]])?;
                 client.step(tick.keys)?;
-                // Control run: proves the gate can fail.
-                if cheat && at > settle {
-                    let delta = &mut client.movement.player.delta;
-                    delta[0] *= 1.3;
-                    delta[2] *= 1.3;
+                // Control runs: prove the gate can fail. `hover` holds its height in the air, `timer` plays a
+                // tenth too fast, anything else is a growing speed hack.
+                if at > settle {
+                    let player = &mut client.movement.player;
+                    match cheat.as_str() {
+                        "" => {}
+                        "hover" if !player.on_ground && player.delta[1] < 0.0 => player.delta[1] = 0.0784,
+                        "hover" => {}
+                        "timer" if at % 10 == 0 => client.step(tick.keys)?,
+                        "timer" => {}
+                        _ => (player.delta[0], player.delta[2]) = (player.delta[0] * 1.3, player.delta[2] * 1.3),
+                    }
                 }
                 at += 1;
                 // No catch-up bursts after a stall: Grim's TimerLimit counts them.

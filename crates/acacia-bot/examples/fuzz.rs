@@ -5,17 +5,28 @@
 //! `FUZZ_OFF=pitch,web` disables features (see [`on`]); `FUZZ_BOTS=4` runs four bots at once;
 //! `FUZZ_CMD="/effect @s speed 9999 1;/gamerule x y"` runs commands once per bot before the first round;
 //! `FUZZ_WEAR="diamond_boots:depth_strider:3,diamond_leggings:swift_sneak:3"` puts armour on;
+//! `FUZZ_SHAPES=1` builds mostly from rarer partial blocks; `FUZZ_CHEAT=1` forges moves, the control that must be corrected;
 //! `FUZZ_GLIDE=1` (with `FUZZ_WEAR=elytra`) adds an elytra dive after each round.
+#[path = "support/fuzz_blocks.rs"]
+mod fuzz_blocks;
+#[path = "support/forge.rs"]
+mod forge;
+#[path = "support/rng.rs"]
+mod rng;
+#[path = "support/wear.rs"]
+mod wear;
 mod support;
 
 use std::path::PathBuf;
 
 use acacia_bot::movement::Controls;
-use acacia_bot::survival::{Destination, EquipMethod};
 use acacia_bot::world::SharedWorlds;
 use acacia_bot::Bot;
+use fuzz_blocks::{CLIMBABLES, COLUMN_BASES, FLOORS, INSIDE, MORE_SHAPES, OBSTACLES, SHAPES};
+use rng::Rng;
 use support::{corrections, Commander, Error, Fill, Pad, PAD_MIN};
 use tokio::sync::mpsc;
+use wear::wear;
 
 /// Pads of side-by-side bots are this far apart along x (a pad and its parking spot span 33 blocks).
 const PAD_SPACING: i32 = 48;
@@ -28,21 +39,6 @@ const SETTLE_TICKS: u32 = 80;
 /// Random terrain stays inside this part of the pad (offsets), and so does the bot.
 const AREA_MIN: [i32; 2] = [0, -8];
 const AREA_MAX: [i32; 2] = [20, 8];
-const FLOORS: &[&str] = &["ice", "packed_ice", "blue_ice", "slime", "honey_block", "soul_sand"];
-const OBSTACLES: &[&str] = &["stone", "glass", "smooth_stone_slab", "oak_stairs", "oak_fence", "cobblestone_wall", "white_carpet"];
-/// Climbables lean on a stone column on their -z side (ladders and vines need one to face).
-const CLIMBABLES: &[&str] = &["ladder [\"facing_direction\"=3]", "vine [\"vine_direction_bits\"=4]", "scaffolding", "twisting_vines"];
-const INSIDE: &[&str] = &["powder_snow", "sweet_berry_bush [\"growth\"=3]"];
-const SHAPES: &[&str] = &[
-    "oak_fence_gate",
-    "oak_trapdoor",
-    "iron_bars",
-    "glass_pane",
-    "snow_layer [\"height\"=1]",
-    "snow_layer [\"height\"=2]",
-    "snow_layer [\"height\"=4]",
-];
-const COLUMN_BASES: &[&str] = &["soul_sand", "magma"];
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<(), Error> {
@@ -142,39 +138,6 @@ async fn fuzz_bot(
     Ok(())
 }
 
-/// Gives `item[:enchantment:level]`, enchants it in the hand and puts it on.
-async fn wear(bot: &mut Bot, pad: &Pad, piece: &str) -> Result<(), Error> {
-    let mut parts = piece.split(':');
-    let item = parts.next().unwrap_or_default();
-    let name = format!("minecraft:{item}");
-    pad.run(bot, &format!("/clear @s {item}"));
-    pad.run(bot, &format!("/give @s {item}"));
-    bot.wait_ticks(20).await?;
-    if let (Some(enchantment), Some(level)) = (parts.next(), parts.next()) {
-        let given = bot.find_item_named(&name).ok_or_else(|| format!("{item} was not given"))?;
-        bot.equip(given, Destination::Hand).await?;
-        bot.wait_ticks(10).await?;
-        pad.run(bot, &format!("/enchant @s {enchantment} {level}"));
-        bot.wait_ticks(20).await?;
-    }
-    let to = match item {
-        i if i.ends_with("_helmet") => Destination::Head,
-        i if i.ends_with("_leggings") => Destination::Legs,
-        i if i.ends_with("_boots") => Destination::Feet,
-        _ => Destination::Chest,
-    };
-    let from = bot.find_item_named(&name).ok_or_else(|| format!("{item} was not given"))?;
-    let method = if std::env::var_os("FUZZ_EQUIP_USE").is_some() { EquipMethod::Use } else { EquipMethod::Inventory };
-    bot.equip_by(from, to, method).await?;
-    bot.wait_ticks(20).await?;
-    println!("wearing {piece}: {:?}", bot.bedrock().and_then(|b| b.movement()).map(|m| m.equipment()));
-    if std::env::var_os("FUZZ_DEBUG").is_some() {
-        let inv = &bot.state().inventory;
-        println!("  armor {:?}\n  hand {:?}", inv.armor, inv.main[usize::from(inv.selected_hotbar_slot)]);
-    }
-    Ok(())
-}
-
 /// Stays connected as the operator account `admin`, running each command sent on `commands` in order
 /// until every sender is gone.
 async fn run_commands(server: &str, admin: &str, mut commands: mpsc::UnboundedReceiver<String>) -> Result<(), Error> {
@@ -196,6 +159,7 @@ async fn run_commands(server: &str, admin: &str, mut commands: mpsc::UnboundedRe
 /// cobwebs, climbables, honey walls, powder snow and berry bushes, still and bubbling pools, lava, low
 /// ceilings and flowing water. The start cell stays plain stone.
 fn terrain(rng: &mut Rng) -> Vec<Fill<'static>> {
+    let more = std::env::var_os("FUZZ_SHAPES").is_some();
     let mut fills = Vec::new();
     for _ in 0..rng.range(10, 17) {
         let (x, z) = (rng.range(AREA_MIN[0], AREA_MAX[0]), rng.range(AREA_MIN[1], AREA_MAX[1]));
@@ -203,6 +167,7 @@ fn terrain(rng: &mut Rng) -> Vec<Fill<'static>> {
         let (a, b) = ([x, 0, z], [(x + w).min(AREA_MAX[0]), 0, (z + d).min(AREA_MAX[1])]);
         let (kind, floor, obstacle, top, depth) = (rng.range(0, 13), *rng.pick(FLOORS), *rng.pick(OBSTACLES), rng.range(0, 2), rng.range(1, 5));
         let (climbable, inside, shape, base) = (*rng.pick(CLIMBABLES), *rng.pick(INSIDE), *rng.pick(SHAPES), *rng.pick(COLUMN_BASES));
+        let (kind, shape) = if more && rng.chance(65) { (12, *rng.pick(MORE_SHAPES)) } else { (kind, shape) };
         let pool = ([a[0], -depth, a[2]], [(b[0] + 3).min(AREA_MAX[0]), -1, (b[2] + 3).min(AREA_MAX[1])]);
         match kind {
             0 | 1 if on("floors") => fills.push(([a[0], -1, a[2]], [b[0], -1, b[2]], floor)),
@@ -231,6 +196,7 @@ fn terrain(rng: &mut Rng) -> Vec<Fill<'static>> {
 
 /// Holds random controls for random spans, turning as it goes and steering back inside the area.
 async fn drive(bot: &mut Bot, pad: &Pad, rng: &mut Rng, ticks: u32) -> Result<(), Error> {
+    let cheat = std::env::var_os("FUZZ_CHEAT").is_some();
     let origin = pad.block([0, 0, 0]).map(|v| v as f32);
     let (mut left, mut turn) = (0, 0.0);
     let mut c = Controls::default();
@@ -273,6 +239,9 @@ async fn drive(bot: &mut Bot, pad: &Pad, rng: &mut Rng, ticks: u32) -> Result<()
             *controls = c;
         }
         bot.wait_ticks(1).await?;
+        if cheat {
+            forge::forge(bot);
+        }
     }
     if let Some(controls) = bot.controls() {
         controls.stop();
@@ -314,29 +283,4 @@ async fn glide(bot: &mut Bot, pad: &Pad, rng: &mut Rng) -> Result<(), Error> {
 /// bisecting a mismatch to its cause.
 fn on(feature: &str) -> bool {
     std::env::var("FUZZ_OFF").map_or(true, |off| !off.split(',').any(|f| f == feature))
-}
-
-/// xorshift64*: reproducible runs from a printed seed, without a dependency.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
-    }
-
-    /// Uniform in `lo..hi`.
-    fn range(&mut self, lo: i32, hi: i32) -> i32 {
-        lo + (self.next() % (hi - lo) as u64) as i32
-    }
-
-    fn chance(&mut self, percent: i32) -> bool {
-        self.range(0, 100) < percent
-    }
-
-    fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {
-        &items[self.range(0, items.len() as i32) as usize]
-    }
 }

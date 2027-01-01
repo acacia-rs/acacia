@@ -11,8 +11,8 @@ pub mod schematic;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use acacia_bot::client::auth::{Account, AuthClient, AuthConfig, FileTokenCache};
-use acacia_bot::client::Client;
+use acacia_bot::client::auth::{Account, AuthClient, AuthConfig, FileTokenCache, Title};
+use acacia_bot::client::{Client, TransportKind};
 use acacia_bot::world::SharedWorlds;
 use acacia_bot::{Bot, BotConfig};
 use tokio::sync::mpsc;
@@ -31,6 +31,7 @@ pub const PAD_MIN: [i32; 3] = [-3, -5, -12];
 pub const PAD_MAX: [i32; 3] = [24, 10, 12];
 
 /// Connects `name` (`@account` for online mode) with physics on, recording to `BEDROCK_RECORD` if set,
+/// (signed in from the token cache `ACACIA_TOKENS`, `.tokens`, with the title `ACACIA_TITLE=switch` or the default),
 /// waits for movement to start and clears mobs (their hits look like physics mismatches).
 pub async fn connect(server: &str, name: &str) -> Result<(Bot, Pad), Error> {
     let record = std::env::var_os("BEDROCK_RECORD").map(Into::into);
@@ -52,9 +53,12 @@ pub async fn connect_config(server: &str, name: &str, config: BotConfig) -> Resu
     }
     builder = match name.strip_prefix('@') {
         Some(account) => {
-            let account = Account::new(Arc::new(AuthClient::new(AuthConfig::default())?), Arc::new(FileTokenCache::new(".tokens")?), account);
+            let title = if std::env::var("ACACIA_TITLE").is_ok_and(|t| t == "switch") { Title::NintendoSwitch } else { Title::default() };
+            let auth = AuthClient::new(AuthConfig { title, ..AuthConfig::default() })?;
+            let tokens = std::env::var("ACACIA_TOKENS").unwrap_or_else(|_| ".tokens".into());
+            let account = Account::new(Arc::new(auth), Arc::new(FileTokenCache::new(&tokens)?), account);
             let (key, credentials) = account.login_credentials().await?;
-            builder.online(credentials, key)
+            builder.online(credentials, key).transport(TransportKind::NetherNet)
         }
         None => builder.offline(name),
     };

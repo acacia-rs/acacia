@@ -83,7 +83,7 @@ impl Movement {
     }
 
     /// Tick of the last `PlayerAuthInput` built.
-    pub(crate) fn input_tick(&self) -> u64 {
+    pub fn input_tick(&self) -> u64 {
         self.tick
     }
 

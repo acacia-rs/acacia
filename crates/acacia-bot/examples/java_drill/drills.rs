@@ -27,6 +27,8 @@ pub async fn start(d: &mut Drill, x: i32, extra: &[&str]) -> Result<u32, String>
         format!("execute in minecraft:overworld run tp @s {x} {surface} 0 -90 0"),
     ];
     let commands: Vec<&str> = base.iter().map(String::as_str).chain(extra.iter().copied()).collect();
+    // The server remembers the slot an earlier drill held, and `/give` fills the first.
+    let _ = d.bot.select_hotbar(0);
     d.setup(&commands).await?;
     Ok(d.setbacks())
 }
@@ -40,7 +42,7 @@ pub async fn run(name: &str, d: &mut Drill) -> Outcome {
         let sizes = crate::crowd::NAMES.iter().chain(crate::sizes::NAMES).chain(crate::camel::NAMES);
         let seats = crate::back_seats::NAMES.iter().chain(crate::seat_moves::NAMES);
         let late = crate::lids::NAMES.iter().chain(crate::seats::NAMES).chain(crate::relight::NAMES).chain(seats);
-        NAMES.iter().chain(crate::attrs::NAMES).chain(crate::riptide::NAMES).chain(crate::minecart::NAMES).chain(crate::inside::NAMES).chain(sizes).chain(late).chain(crate::beds::NAMES).chain(crate::brewing::NAMES).chain(crate::digging::NAMES).chain(crate::fishing::NAMES).chain(crate::signs::NAMES).chain(crate::creative::NAMES).chain(crate::books::NAMES).chain(crate::flight::NAMES).chain(crate::boating::NAMES)
+        NAMES.iter().chain(crate::attrs::NAMES).chain(crate::riptide::NAMES).chain(crate::minecart::NAMES).chain(crate::inside::NAMES).chain(sizes).chain(late).chain(crate::beds::NAMES).chain(crate::brewing::NAMES).chain(crate::digging::NAMES).chain(crate::fishing::NAMES).chain(crate::signs::NAMES).chain(crate::creative::NAMES).chain(crate::books::NAMES).chain(crate::flight::NAMES).chain(crate::boating::NAMES).chain(crate::actions::NAMES).chain(crate::fuzz::NAMES).chain(crate::control::NAMES)
     };
     let index = all().position(|n| *n == name).ok_or(format!("no drill {name}; drills: {}", all().copied().collect::<Vec<_>>().join(" ")))?;
     let x = 64 + 32 * index as i32;
@@ -178,6 +180,9 @@ pub async fn run(name: &str, d: &mut Drill) -> Outcome {
         "destroy" => crate::creative::run(d, x).await,
         "book" => crate::books::run(d, x).await,
         "fly" => crate::flight::run(d, x).await,
+        "fuzz" => crate::fuzz::run(d).await,
+        "forge" => crate::control::run(d, x).await,
+        n if crate::actions::NAMES.contains(&n) => crate::actions::run(n, d, x).await,
         "boat" | "boat_human" => crate::boating::run(name, d, x).await,
         n => crate::attrs::run(n, d, x).await,
     }
