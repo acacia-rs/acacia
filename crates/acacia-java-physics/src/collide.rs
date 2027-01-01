@@ -4,8 +4,9 @@ use acacia_registry::{Block, BlockState, CollisionBox};
 use crate::aabb::Aabb;
 use crate::fluid::{fluid_of, Face};
 use crate::mth::{floor, horizontal_sqr, length_sqr};
+use crate::shape::Shape;
 
-const EPS: f64 = 1.0E-7;
+pub(crate) const EPS: f64 = 1.0E-7;
 const ABOVE_MARGIN: f64 = 1.0E-5_f32 as f64;
 static FULL_BLOCK: [CollisionBox; 1] = [[0.0, 0.0, 0.0, 1.0, 1.0, 1.0]];
 static FALLING_SNOW: [CollisionBox; 1] = [[0.0, 0.0, 0.0, 1.0, 0.9_f32 as f64, 1.0]];
@@ -84,74 +85,6 @@ pub fn full_face(state: BlockState, face: Face) -> bool {
     })
 }
 
-enum Boxes {
-    Block(&'static [CollisionBox]),
-    Entity([CollisionBox; 1]),
-}
-
-pub struct Shape {
-    pub pos: [i32; 3],
-    boxes: Boxes,
-}
-
-impl Shape {
-    fn boxes(&self) -> &[CollisionBox] {
-        match &self.boxes {
-            Boxes::Block(b) => b,
-            Boxes::Entity(b) => b,
-        }
-    }
-
-    fn offset(&self) -> [f64; 3] {
-        self.pos.map(|v| v as f64)
-    }
-
-    fn collide(&self, axis: usize, moving: &Aabb, mut distance: f64) -> f64 {
-        if distance.abs() < EPS {
-            return 0.0;
-        }
-        let at = self.offset();
-        let (b, c) = ((axis + 1) % 3, (axis + 2) % 3);
-        for part in self.boxes() {
-            let (lo, hi) = part.split_at(3);
-            let overlaps = |o: usize| lo[o] + at[o] < moving.max[o] - EPS && hi[o] + at[o] > moving.min[o] + EPS;
-            if !overlaps(b) || !overlaps(c) {
-                continue;
-            }
-            if distance > 0.0 {
-                let wall = lo[axis] + at[axis] - moving.max[axis];
-                if wall >= -EPS {
-                    distance = distance.min(wall);
-                }
-            } else {
-                let wall = hi[axis] + at[axis] - moving.min[axis];
-                if wall <= EPS {
-                    distance = distance.max(wall);
-                }
-            }
-        }
-        distance
-    }
-
-    fn intersects(&self, area: &Aabb) -> bool {
-        let at = self.offset();
-        self.boxes().iter().any(|b| {
-            let part = Aabb {
-                min: [b[0] + at[0], b[1] + at[1], b[2] + at[2]],
-                max: [b[3] + at[0], b[4] + at[1], b[5] + at[2]],
-            };
-            part.intersects(area)
-        })
-    }
-
-    fn y_coords(&self) -> Vec<f64> {
-        let mut ys: Vec<f64> = self.boxes().iter().flat_map(|b| [b[1], b[4]]).collect();
-        ys.sort_by(f64::total_cmp);
-        ys.dedup();
-        ys.iter().map(|y| y + self.pos[1] as f64).collect()
-    }
-}
-
 /// Everything solid the player runs into, for one collision query.
 #[derive(Clone, Copy)]
 pub struct Colliders<'a, W: Blocks> {
@@ -181,8 +114,8 @@ impl<W: Blocks> Colliders<'_, W> {
             for y in low[1]..=high[1] {
                 for x in low[0]..=high[0] {
                     let state = self.world.state(x, y, z).and_then(BlockState::from_id);
-                    let Some(boxes) = state.and_then(|s| self.boxes(s, [x, y, z])) else { continue };
-                    let shape = Shape { pos: [x, y, z], boxes: Boxes::Block(boxes) };
+                    let Some((state, boxes)) = state.and_then(|s| Some((s, self.boxes(s, [x, y, z])?))) else { continue };
+                    let shape = Shape::block([x, y, z], state, boxes);
                     if !boxes.is_empty() && shape.intersects(area) {
                         shapes.push(shape);
                     }
@@ -197,10 +130,7 @@ impl<W: Blocks> Colliders<'_, W> {
             .entities
             .iter()
             .filter(|e| e.intersects(area))
-            .map(|e| Shape {
-                pos: [0; 3],
-                boxes: Boxes::Entity([[e.min[0], e.min[1], e.min[2], e.max[0], e.max[1], e.max[2]]]),
-            })
+            .map(Shape::entity)
             .collect();
         shapes.extend(self.blocks_in(area));
         shapes

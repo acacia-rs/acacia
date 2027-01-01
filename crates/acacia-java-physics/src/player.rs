@@ -71,7 +71,9 @@ pub struct Player {
     pub nearby: Vec<Nearby>,
     pub(crate) auto_spin_ticks: i32,
     pub(crate) fluids: FluidContact,
-    pub(crate) pose: Pose,
+    pub pose: Pose,
+    /// `Entity.isNoGravity`, set by the server.
+    pub no_gravity: bool,
     pub(crate) crouching: bool,
     pub(crate) move_vector: [f32; 2],
     pub(crate) xxa: f32,
@@ -200,7 +202,7 @@ impl Player {
     }
 
     pub(crate) fn gravity(&self) -> f64 {
-        let gravity = self.attribute(Attribute::Gravity);
+        let gravity = if self.no_gravity { 0.0 } else { self.attribute(Attribute::Gravity) };
         if self.delta[1] <= 0.0 && self.effects.slow_falling { gravity.min(0.01) } else { gravity }
     }
 

@@ -1,6 +1,7 @@
 // Dumps Java 26.x blocks and items for gen.mjs: per block its properties (as the static field that declares
 // each, so same-named properties with different values stay apart), default state and first state id; per item
-// the block it places; per state its collision boxes with an empty context at the origin.
+// the block it places; the blocks whose shape shifts with their position; per state its collision and outline boxes
+// with an empty context, unshifted.
 // Run: see ../../README.md "Data sources".
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -16,12 +17,15 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class BlockDump {
     static final Map<Property<?>, String> CONSTANTS = new IdentityHashMap<>();
@@ -42,6 +46,41 @@ public class BlockDump {
 
     static String value(Object v) {
         return v instanceof StringRepresentable r ? r.getSerializedName() : String.valueOf(v);
+    }
+
+    interface Shape {
+        VoxelShape of(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context);
+    }
+
+    /** One list of boxes per state, without the block's position-dependent offset. */
+    static void shapes(StringBuilder out, String key, Shape shape) {
+        out.append(",").append(json(key)).append(":[");
+        for (int id = 0; id < Block.BLOCK_STATE_REGISTRY.size(); id++) {
+            BlockState s = Block.BLOCK_STATE_REGISTRY.byId(id);
+            if (id > 0) out.append(",");
+            out.append("[");
+            boolean firstBox = true;
+            VoxelShape at = shape.of(s, EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty());
+            boolean shifted = s.hasOffsetFunction() && !at.isEmpty() && moves(s, shape);
+            for (AABB a : at.toAabbs()) {
+                if (shifted) a = a.move(s.getOffset(BlockPos.ZERO).reverse());
+                if (!firstBox) out.append(",");
+                firstBox = false;
+                out.append("[").append(a.minX).append(",").append(a.minY).append(",").append(a.minZ).append(",")
+                    .append(a.maxX).append(",").append(a.maxY).append(",").append(a.maxZ).append("]");
+            }
+            out.append("]");
+        }
+        out.append("]");
+    }
+
+    /** A block may have an offset its shape ignores (tall grass is only drawn shifted). */
+    static boolean moves(BlockState s, Shape shape) {
+        double here = shape.of(s, EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty()).bounds().minX;
+        for (int x = 1; x < 16; x++) {
+            if (shape.of(s, EmptyBlockGetter.INSTANCE, new BlockPos(x, 0, 0), CollisionContext.empty()).bounds().minX != here) return true;
+        }
+        return false;
     }
 
     public static void main(String[] args) throws Exception {
@@ -91,20 +130,20 @@ public class BlockDump {
             }
             out.append("}");
         }
-        out.append("],\"collision\":[");
-        for (int id = 0; id < Block.BLOCK_STATE_REGISTRY.size(); id++) {
-            BlockState s = Block.BLOCK_STATE_REGISTRY.byId(id);
-            if (id > 0) out.append(",");
-            out.append("[");
-            boolean firstBox = true;
-            for (AABB a : s.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty()).toAabbs()) {
-                if (!firstBox) out.append(",");
-                firstBox = false;
-                out.append("[").append(a.minX).append(",").append(a.minY).append(",").append(a.minZ).append(",")
-                    .append(a.maxX).append(",").append(a.maxY).append(",").append(a.maxZ).append("]");
-            }
-            out.append("]");
+        out.append("],\"offsets\":{");
+        boolean firstOffset = true;
+        for (Block b : BuiltInRegistries.BLOCK) {
+            BlockState s = b.defaultBlockState();
+            if (!s.hasOffsetFunction() || !moves(s, BlockState::getShape)) continue;
+            if (!firstOffset) out.append(",");
+            firstOffset = false;
+            // At the origin every axis sits at its lowest offset.
+            Vec3 lowest = s.getOffset(BlockPos.ZERO);
+            out.append(json(BuiltInRegistries.BLOCK.getKey(b).toString())).append(":[").append(-lowest.x).append(",").append(-lowest.y).append("]");
         }
-        Files.writeString(Path.of(args[0]), out.append("]}\n"));
+        out.append("}");
+        shapes(out, "collision", BlockState::getCollisionShape);
+        shapes(out, "outline", BlockState::getShape);
+        Files.writeString(Path.of(args[0]), out.append("}\n"));
     }
 }

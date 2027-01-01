@@ -32,7 +32,7 @@ pub struct BlockRegistry {
     /// Vanilla palette index → runtime id, for registries with custom blocks merged in.
     from_vanilla: OnceLock<Vec<u32>>,
     /// Ids are neutral state ids ([`BlockRegistry::java`]).
-    ids_are_neutral: bool,
+    pub(crate) ids_are_neutral: bool,
 }
 
 /// A block from `StartGame.block_properties`. `state_count` is the product of the value counts of

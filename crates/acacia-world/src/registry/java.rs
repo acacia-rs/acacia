@@ -1,11 +1,11 @@
 //! A registry whose ids are Java 26.4.1 global palette ids, which are also the neutral state ids. Collision boxes are
-//! Java's own; flags, friction, mining and light come from the Bedrock counterpart.
-// TODO: selection shapes are still Bedrock's.
+//! and outlines (`selection`) are Java's own; flags, friction, mining and light come from the Bedrock counterpart.
 
 use std::sync::{Arc, LazyLock};
 
 use rustc_hash::FxHashMap;
 
+use super::offset::SelectionOffset;
 use super::{Aabb, BlockFlags, BlockRegistry, BlockState, custom_state, intern};
 
 static JAVA: LazyLock<Arc<BlockRegistry>> = LazyLock::new(|| {
@@ -30,8 +30,13 @@ fn java_states() -> Vec<BlockState> {
     (0..).map_while(acacia_registry::BlockState::from_java_id).map(|neutral| {
         let name = neutral.block().name();
         let mut state = bedrock.runtime_id_of(neutral).and_then(|id| bedrock.get(id)).cloned().unwrap_or_else(|| custom_state(name));
-        let java = neutral.java_collision().unwrap_or(&[]);
-        state.boxes = shapes.entry((java.as_ptr() as usize, java.len())).or_insert_with(|| leak_boxes(java));
+        let mut shape = |java: Option<&'static [acacia_registry::CollisionBox]>| {
+            let java = java.unwrap_or(&[]);
+            *shapes.entry((java.as_ptr() as usize, java.len())).or_insert_with(|| leak_boxes(java))
+        };
+        state.boxes = shape(neutral.java_collision());
+        state.selection = shape(neutral.java_outline());
+        state.selection_offset = SelectionOffset::None;
         let full = state.boxes == [Aabb::FULL];
         state.flags = BlockFlags(if full { state.flags.0 | BlockFlags::FULL_CUBE.0 } else { state.flags.0 & !BlockFlags::FULL_CUBE.0 });
         state.name = name;

@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use acacia_java_physics::attributes::Attribute;
-use acacia_java_physics::{Aabb, Blocks, Keys, Player};
+use acacia_java_physics::{Aabb, Blocks, Keys, Player, Pose};
 use acacia_registry::{Block, BlockState};
 
 use crate::line::{Line, Nearby, parse};
@@ -114,6 +114,7 @@ struct Tally {
     teleports: u32,
     pushes_matched: u32,
     external: u32,
+    echoes: u32,
     moved: f64,
 }
 
@@ -148,6 +149,47 @@ fn report(player: &Player, line: &Line) {
     println!("  ground got {} want {} sprint got {} want {}", player.on_ground, line.on_ground, player.sprinting, line.sprinting);
 }
 
+/// One tick, with what the server's late copy of the player's own state undoes, which the trace only shows by its
+/// result: the sprint flag (on or off until the next echo), the sprint's speed modifier while attributes are resent,
+/// or the pose, whose box lasts until the tick's end.
+fn tick_with_echoes(player: &mut Player, world: &Course, previous: &Line, line: &Line, echoed: &mut bool, tally: &mut Tally) {
+    let before = player.clone();
+    player.tick(world, line.keys);
+    let started = line.sprinting && !player.sprinting && !previous.sprinting;
+    if started || (*echoed && player.sprinting && !line.sprinting) {
+        *player = before.clone();
+        player.set_sprinting(line.sprinting);
+        player.tick(world, line.keys);
+        tally.echoes += 1;
+        *echoed = started;
+        return;
+    }
+    let lands = |p: &Player| same(p.pos, line.pos) && same(p.delta, line.delta) && p.on_ground == line.on_ground;
+    if lands(player) {
+        return;
+    }
+    let mut slowed = before.clone();
+    slowed.attributes.set_sprinting(false);
+    let resent = (previous.speed != line.speed && before.sprinting).then_some(slowed);
+    let posed = [Pose::Standing, Pose::Crouching, Pose::Swimming].into_iter().filter(|p| *p != before.pose).map(|pose| {
+        let mut posed = before.clone();
+        posed.pose = pose;
+        posed
+    });
+    // The flag alone, as the packet sets it: the speed modifier stays.
+    let mut unsprinted = before.clone();
+    unsprinted.sprinting = false;
+    let stopped = (before.sprinting && !line.sprinting).then_some(unsprinted);
+    for mut echo in resent.into_iter().chain(stopped).chain(posed) {
+        echo.tick(world, line.keys);
+        if lands(&echo) {
+            *player = echo;
+            tally.echoes += 1;
+            return;
+        }
+    }
+}
+
 /// Returns how many ticks differ from the trace.
 pub fn replay(text: &str, course: &str) -> u32 {
     let lines: Vec<Line> = text.lines().map(parse).collect();
@@ -159,12 +201,15 @@ pub fn replay(text: &str, course: &str) -> u32 {
     if lines[first].keys.jump && lines[first].mobility.contains('m') {
         player.jump_trigger = 6;
     }
-    let mut tally = Tally::default();
+    if lines[first].keys.jump && first > 0 && lines[first - 1].on_ground && !lines[first].on_ground {
+        player.set_jump_delay(10);
+    }
+    let (mut tally, mut echoed) = (Tally::default(), false);
     for pair in lines[first..].windows(2) {
         let (previous, line) = (&pair[0], &pair[1]);
         apply_server_state(&mut player, previous, line);
         apply_between_ticks(&mut player, line, &mut tally);
-        player.tick(&world, line.keys);
+        tick_with_echoes(&mut player, &world, previous, line, &mut echoed, &mut tally);
         // The trace is written after the other entities tick, so their pushes are already in it.
         let area = player.bounding_box();
         for other in line.nearby.iter().filter(|n| n.pushes && reaches(n, &area)) {
@@ -183,13 +228,14 @@ pub fn replay(text: &str, course: &str) -> u32 {
     }
     let t = tally;
     println!(
-        "compared {} ticks over {:.2} blocks, {} differ, {} teleports, {} between-tick changes ({} explained by pushes)",
+        "compared {} ticks over {:.2} blocks, {} differ, {} teleports, {} between-tick changes ({} explained by pushes), {} echoes",
         t.compared,
         t.moved,
         t.wrong,
         t.teleports,
         t.external + t.pushes_matched,
         t.pushes_matched,
+        t.echoes,
     );
     t.wrong
 }

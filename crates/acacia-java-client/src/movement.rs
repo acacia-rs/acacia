@@ -1,6 +1,5 @@
 //! Runs the local player's physics and tells the server, as `LocalPlayer.sendChanges` does.
 
-use acacia_java_physics::attributes::{Attribute, Operation};
 use acacia_java_physics::{Blocks, Keys, Placement, Player};
 use acacia_java_proto::packets::{
     COMMAND_START_FALL_FLYING, COMMAND_START_SPRINTING, COMMAND_STOP_SPRINTING, ClientboundAbilities, Empty, MovePlayerPos, MovePlayerPosRot, MovePlayerRot, MovePlayerStatusOnly,
@@ -9,7 +8,6 @@ use acacia_java_proto::packets::{
 use acacia_java_proto::entity::read_lp_vec3;
 use acacia_java_proto::{Error as WireError, VarInt, Wire, ids, read_varint};
 
-use crate::entity::seek_data;
 use crate::frame::Error;
 use crate::join::Client;
 use crate::riding::Riding;
@@ -19,14 +17,6 @@ use ids::play::{clientbound as from, serverbound as to};
 
 const ABILITY_FLYING: u8 = 2;
 const ABILITY_MAY_FLY: u8 = 4;
-const DATA_SHARED_FLAGS: u8 = 0;
-const SERIALIZER_BYTE: i32 = 0;
-const FLAG_SPRINTING: u8 = 1 << 3;
-const FLAG_SWIMMING: u8 = 1 << 4;
-/// `LivingEntity.DATA_LIVING_ENTITY_FLAGS`; bit 4 is the auto spin attack the server sets on a riptide.
-const DATA_LIVING_FLAGS: u8 = 8;
-const LIVING_SPIN_ATTACK: u8 = 4;
-const FLAG_FALL_FLYING: u8 = 1 << 7;
 const MIN_MOVE_SQUARED: f64 = 2.0E-4 * 2.0E-4;
 const POSITION_REMINDER_TICKS: u32 = 20;
 
@@ -114,54 +104,15 @@ impl Movement {
             let impulse = read_lp_vec3(&mut input)?;
             (0..3).for_each(|i| self.player.delta[i] += impulse[i]);
         } else if id == from::SET_ENTITY_DATA && read_varint(&mut input)? == player_id {
-            let mut living = input;
-            if seek_data(&mut living, DATA_LIVING_FLAGS)? == Some(SERIALIZER_BYTE) {
-                self.player.spin_attack = u8::read(&mut living)? & LIVING_SPIN_ATTACK != 0;
-            }
-            self.read_shared_flags(&mut input)?;
+            self.read_own_data(input)?;
         } else if id == from::UPDATE_ATTRIBUTES && read_varint(&mut input)? == player_id {
-            self.read_attributes(&mut input)?;
+            self.read_own_attributes(&mut input)?;
         } else if id == from::PLAYER_ABILITIES {
             let abilities = ClientboundAbilities::read(&mut input)?;
             self.player.flying = abilities.flags & ABILITY_FLYING != 0;
             self.player.may_fly = abilities.flags & ABILITY_MAY_FLY != 0;
             self.player.flying_speed = abilities.flying_speed;
             self.sent_flying = self.player.flying;
-        }
-        Ok(())
-    }
-
-    /// Only the server ends a glide: the client glides on, landed or not, until the shared flags say otherwise.
-    /// The sprint and swim flags are overwritten too (not through `setSprinting`, so the speed modifier stays); a
-    /// differing sprint flag makes the next tick send a command. Items come in index order, so the flags come first.
-    fn read_shared_flags(&mut self, input: &mut &[u8]) -> Result<(), WireError> {
-        if u8::read(input)? == DATA_SHARED_FLAGS && read_varint(input)? == SERIALIZER_BYTE {
-            let flags = u8::read(input)?;
-            self.player.fall_flying = flags & FLAG_FALL_FLYING != 0;
-            self.glide_echoes += u32::from(self.player.fall_flying);
-            self.player.sprinting = flags & FLAG_SPRINTING != 0;
-            self.player.swimming = flags & FLAG_SWIMMING != 0;
-        }
-        Ok(())
-    }
-
-    /// `handleUpdateAttributes`: the server's view replaces the client's, sprint modifier included, so a sprint
-    /// toggled within the round trip runs at the echoed speed until the next toggle. Grim predicts the same.
-    fn read_attributes(&mut self, input: &mut &[u8]) -> Result<(), WireError> {
-        for _ in 0..read_varint(input)? {
-            let attribute = Attribute::from_id(read_varint(input)?);
-            let base = f64::read(input)?;
-            let mut modifiers = Vec::new();
-            for _ in 0..read_varint(input)? {
-                let id = String::read(input)?;
-                let amount = f64::read(input)?;
-                if let Some(op) = Operation::from_id(read_varint(input)?) {
-                    modifiers.push((id, amount, op));
-                }
-            }
-            if let Some(attribute) = attribute {
-                self.player.attributes.sync(attribute, base, &modifiers);
-            }
         }
         Ok(())
     }

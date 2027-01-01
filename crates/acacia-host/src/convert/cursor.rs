@@ -33,12 +33,7 @@ pub(crate) fn block_at_cursor(reader: &SnapshotReader, p: &BlockAtCursorParams) 
     let dir = [-ys * pc, -ps, yc * pc].map(f64::from);
     let reach = f64::from(p.max_distance.unwrap_or(DEFAULT_DISTANCE).clamp(0.0, MAX_DISTANCE));
     let (cells, registry) = (Loaded(&world), world.registry());
-    // As acacia-bot's sight: collision stops an anticheat's ray, selection the crosshair's.
-    let shapes = |pos: [i32; 3], id: u32, out: &mut Vec<Aabb>| {
-        if let Some(s) = registry.get(id) {
-            out.extend(s.boxes.iter().copied().chain(selection::boxes_at(&cells, registry, pos)));
-        }
-    };
+    let shapes = |pos: [i32; 3], _: u32, out: &mut Vec<Aabb>| selection::sight_boxes(&cells, registry, pos, out);
     let hit = ray::cast(&cells, eye, dir, reach, shapes).and_then(|h| cursor_hit(&world, h));
     Ok(BlockAtCursorResult { hit })
 }

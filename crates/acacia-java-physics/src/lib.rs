@@ -23,6 +23,7 @@ mod moving;
 mod mth;
 mod open_map;
 mod riptide;
+mod shape;
 mod shove;
 mod player;
 mod support;

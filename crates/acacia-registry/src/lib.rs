@@ -5,6 +5,7 @@ pub mod climate;
 mod collision;
 mod generated;
 mod item;
+mod offset;
 pub mod prop;
 pub mod recipe;
 mod simplex;

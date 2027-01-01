@@ -117,11 +117,13 @@ pub(crate) fn has_mob_flags(kind: i32) -> bool {
 
 /// `FireworkRocketEntity.DATA_ATTACHED_TO_TARGET`, an optional unsigned int (0 none, else entity id + 1).
 pub(crate) const ROCKET_TARGET: u8 = 9;
-const SERIALIZER_BYTE: i32 = 0;
-const SERIALIZER_BOOLEAN: i32 = 8;
-const SERIALIZER_POSE: i32 = 20;
+pub(crate) const SERIALIZER_BYTE: i32 = 0;
+pub(crate) const SERIALIZER_BOOLEAN: i32 = 8;
+pub(crate) const SERIALIZER_POSE: i32 = 20;
+/// `Entity.DATA_NO_GRAVITY`.
+pub(crate) const NO_GRAVITY: u8 = 5;
 /// `Entity.DATA_POSE`.
-const POSE: u8 = 6;
+pub(crate) const POSE: u8 = 6;
 pub(crate) const HAPPY_GHAST: &str = "minecraft:happy_ghast";
 /// `HappyGhast.STAYS_STILL`: after AgeableMob's 16 and 17 and its leash flag.
 const HAPPY_GHAST_STAYS_STILL: u8 = 19;

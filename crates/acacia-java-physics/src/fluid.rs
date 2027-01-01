@@ -4,7 +4,7 @@ use acacia_registry::{Block, BlockState, BlockTag};
 use crate::aabb::Aabb;
 use crate::collide::{full_face, Blocks};
 use crate::fluid_scan::FluidScan;
-use crate::mth::{ceil, floor, normalize};
+use crate::mth::{floor, normalize};
 use crate::player::Player;
 
 const HORIZONTAL: [([i32; 3], Face); 4] = [
@@ -61,10 +61,11 @@ pub(crate) fn fluid_at(world: &impl Blocks, pos: [i32; 3]) -> Option<Fluid> {
     fluid_of(world.block_state(pos))
 }
 
+/// `LevelReader.containsAnyLiquid`: a box that ends on a cell's edge counts the cell beyond it too.
 pub fn contains_any_liquid(world: &impl Blocks, area: &Aabb) -> bool {
     let low = area.min.map(floor);
-    let high = area.max.map(ceil);
-    (low[0]..high[0]).any(|x| (low[1]..high[1]).any(|y| (low[2]..high[2]).any(|z| fluid_at(world, [x, y, z]).is_some())))
+    let high = area.max.map(floor);
+    (low[0]..=high[0]).any(|x| (low[1]..=high[1]).any(|y| (low[2]..=high[2]).any(|z| fluid_at(world, [x, y, z]).is_some())))
 }
 
 fn offset(pos: [i32; 3], by: [i32; 3]) -> [i32; 3] {

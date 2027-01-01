@@ -1,14 +1,16 @@
-//! Java collision boxes per state, dumped from the 26.4.1 jar with an empty context at the origin. Blocks whose shape
-//! depends on the entity or on neighbours (scaffolding, powder snow) give that context's shape here.
+//! Java collision and outline boxes per state, dumped from the 26.4.1 jar with an empty context. Blocks whose shape
+//! depends on the entity or on neighbours (scaffolding, powder snow) give that context's shape here, and those that
+//! shift with their position ([`BlockState::java_offset`]) their unshifted one.
 
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use crate::state::BlockState;
 
 /// `[min x, min y, min z, max x, max y, max z]`, block-local.
 pub type CollisionBox = [f64; 6];
 
-static DATA: &[u8] = include_bytes!("generated/collision.bin");
+static COLLISION: LazyLock<Table> = LazyLock::new(|| Table::parse(include_bytes!("generated/collision.bin")));
+static OUTLINE: LazyLock<Table> = LazyLock::new(|| Table::parse(include_bytes!("generated/outline.bin")));
 
 struct Table {
     state_shape: Vec<u16>,
@@ -16,35 +18,38 @@ struct Table {
     boxes: Vec<CollisionBox>,
 }
 
-fn u32_at(at: usize) -> usize {
-    u32::from_le_bytes(DATA[at..at + 4].try_into().expect("four bytes")) as usize
-}
-
-fn table() -> &'static Table {
-    static TABLE: OnceLock<Table> = OnceLock::new();
-    TABLE.get_or_init(|| {
-        let states = u32_at(0);
-        let state_shape = DATA[4..4 + states * 2].as_chunks::<2>().0.iter().map(|&b| u16::from_le_bytes(b)).collect();
+impl Table {
+    fn parse(data: &[u8]) -> Self {
+        let u32_at = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().expect("four bytes"));
+        let states = u32_at(0) as usize;
         let shapes_at = 4 + states * 2;
-        let shapes = u32_at(shapes_at);
-        let first_box: Vec<u32> = (0..=shapes).map(|i| u32_at(shapes_at + 4 + i * 4) as u32).collect();
-        let boxes_at = shapes_at + 4 + (shapes + 1) * 4;
-        let boxes = DATA[boxes_at..]
+        let state_shape = data[4..shapes_at].as_chunks::<2>().0.iter().map(|&b| u16::from_le_bytes(b)).collect();
+        let shapes = u32_at(shapes_at) as usize;
+        let first_box = (0..=shapes).map(|i| u32_at(shapes_at + 4 + i * 4)).collect();
+        let boxes = data[shapes_at + 4 + (shapes + 1) * 4..]
             .as_chunks::<48>()
             .0
             .iter()
             .map(|b| std::array::from_fn(|i| f64::from_le_bytes(b[i * 8..i * 8 + 8].try_into().expect("eight bytes"))))
             .collect();
-        Table { state_shape, first_box, boxes }
-    })
+        Self { state_shape, first_box, boxes }
+    }
+
+    fn boxes(&self, state: BlockState) -> Option<&[CollisionBox]> {
+        let shape = *self.state_shape.get(state.id() as usize)? as usize;
+        Some(&self.boxes[self.first_box[shape] as usize..self.first_box[shape + 1] as usize])
+    }
 }
 
 impl BlockState {
     /// The state's Java collision boxes; `None` for Bedrock-only states.
     pub fn java_collision(self) -> Option<&'static [CollisionBox]> {
-        let t = table();
-        let shape = *t.state_shape.get(self.id() as usize)? as usize;
-        Some(&t.boxes[t.first_box[shape] as usize..t.first_box[shape + 1] as usize])
+        COLLISION.boxes(self)
+    }
+
+    /// The state's Java outline (`getShape`), what a crosshair stops on; `None` for Bedrock-only states.
+    pub fn java_outline(self) -> Option<&'static [CollisionBox]> {
+        OUTLINE.boxes(self)
     }
 }
 
@@ -68,7 +73,7 @@ mod tests {
         assert!(last.java_collision().is_some());
         let mut id = 0;
         while let Some(s) = crate::BlockState::from_java_id(id) {
-            assert!(s.java_collision().is_some(), "{id}");
+            assert!(s.java_collision().is_some() && s.java_outline().is_some(), "{id}");
             id += 1;
         }
         assert!(id > 30_000);

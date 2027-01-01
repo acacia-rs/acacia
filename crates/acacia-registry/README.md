@@ -35,7 +35,8 @@ assert_eq!("noteblock".parse::<Block>(), Ok(Block::NoteBlock)); // Bedrock spell
 
 ## Data sources
 
-Collision boxes: `node crates/acacia-registry/tools/collision.mjs crates/acacia-registry/tools/.cache`.
+Collision and outline boxes, and the blocks whose shapes shift with their position: `node
+crates/acacia-registry/tools/shapes.mjs crates/acacia-registry/tools/.cache`.
 
 Crafting recipes (`recipe::crafting()`, shaped and shapeless only): `node crates/acacia-registry/tools/recipes.mjs
 crates/acacia-registry/tools/.cache`, over `recipes/`: `unzip <server jar> 'data/minecraft/recipe/*' -d recipes`.
@@ -51,7 +52,7 @@ Regenerate with `node crates/acacia-registry/tools/gen.mjs crates/acacia-registr
 - `geyser-items.json`: GeyserMC/mappings `items.json` at the same commit as `geyser-blocks.nbt`.
 - `java-26.4.1-block-dump.json`: `tools/javadump/BlockDump.java` run against the unobfuscated server jar (classpath:
   the bundler's `versions/26.4.1/*.jar` plus `libraries/**.jar`, which the report run extracts). It gives each
-  property's declaring constant and value class, each item's block, and collision boxes per state.
+  property's declaring constant and value class, each item's block, and collision and outline boxes per state.
 - `geyser-blocks.nbt`: GeyserMC/mappings `blocks.nbt` at `4d3f66f` (MIT), the same commit as acacia-anvil.
 - `bedrock-states.tsv`: written to its cache by acacia-world's `tools/gen-blocks.mjs`. Copy it whenever `blocks.bin` changes,
   then rerun the generator.

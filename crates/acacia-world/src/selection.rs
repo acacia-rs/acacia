@@ -1,5 +1,6 @@
 //! A block's selection boxes where it stands: `BlockState::selection` shifted by its random offset, and the
 //! shapes BDS works out from neighbours (doors, vines, scaffolding...). Rules and evidence: docs/selection-shapes.md.
+//! Java's depend on the state and the column only.
 
 use crate::{Aabb, BlockAccess, BlockRegistry, BlockState};
 
@@ -24,6 +25,10 @@ const SCAFFOLD_TOP_BOXES: usize = 5;
 /// The selection boxes of the block at `pos`, block-local.
 pub fn boxes_at(world: &(impl BlockAccess + ?Sized), registry: &BlockRegistry, pos: [i32; 3]) -> Vec<Aabb> {
     let Some(state) = registry.get(world.block(pos[0], pos[1], pos[2])) else { return Vec::new() };
+    if registry.ids_are_neutral {
+        let [dx, dz] = state.neutral.and_then(|n| n.java_offset(pos[0], pos[2])).unwrap_or_default();
+        return shifted(state.selection, [dx as f32, 0.0, dz as f32]);
+    }
     let at = |dx: i32, dy: i32, dz: i32| registry.get(world.block(pos[0] + dx, pos[1] + dy, pos[2] + dz));
     let name = state.name.trim_start_matches("minecraft:");
     let shape: Vec<Aabb> = if name.ends_with("_door") || name == "wooden_door" {
@@ -44,8 +49,20 @@ pub fn boxes_at(world: &(impl BlockAccess + ?Sized), registry: &BlockRegistry, p
     } else {
         state.selection.to_vec()
     };
-    let d = state.selection_offset.at(pos[0], pos[2]);
-    shape.into_iter().map(|a| b(std::array::from_fn(|i| a.min[i] + d[i]), std::array::from_fn(|i| a.max[i] + d[i]))).collect()
+    shifted(&shape, state.selection_offset.at(pos[0], pos[2]))
+}
+
+fn shifted(boxes: &[Aabb], d: [f32; 3]) -> Vec<Aabb> {
+    boxes.iter().map(|a| b(std::array::from_fn(|i| a.min[i] + d[i]), std::array::from_fn(|i| a.max[i] + d[i]))).collect()
+}
+
+/// What stops the eye's ray at `pos`: the selection, which the crosshair meets, and on Bedrock also the collision,
+/// which an anticheat's ray does.
+pub fn sight_boxes(world: &(impl BlockAccess + ?Sized), registry: &BlockRegistry, pos: [i32; 3], out: &mut Vec<Aabb>) {
+    if !registry.ids_are_neutral {
+        out.extend(registry.get(world.block(pos[0], pos[1], pos[2])).into_iter().flat_map(|s| s.boxes));
+    }
+    out.extend(boxes_at(world, registry, pos));
 }
 
 fn flag(s: &BlockState, key: &str) -> bool {
@@ -173,5 +190,17 @@ mod tests {
         let d = crate::SelectionOffset::Xz.at(5, 9);
         let got = shape(&[([5, 64, 9], poppy)], [5, 64, 9]);
         assert_eq!(got, vec![b(std::array::from_fn(|i| base.min[i] + d[i]), std::array::from_fn(|i| base.max[i] + d[i]))]);
+    }
+
+    #[test]
+    fn java_outlines_follow_the_state_and_the_column() {
+        use acacia_registry::{prop, value, Block};
+        let java = BlockRegistry::java();
+        let at = |state: acacia_registry::BlockState, x: i32| boxes_at(&Cells(HashMap::from([([x, 0, 7], state.id())])), java, [x, 0, 7]);
+        let door = Block::OakDoor.default_state().with(prop::HorizontalFacing, value::Direction::East).unwrap();
+        assert_eq!(at(door, 0), [b([0.0; 3], [0.1875, 1.0, 1.0])]);
+        assert_eq!(at(door.with(prop::Open, true).unwrap(), 0), [b([0.0; 3], [1.0, 1.0, 0.1875])]);
+        assert_eq!(at(Block::ShortGrass.default_state(), 0), at(Block::ShortGrass.default_state(), 1));
+        assert_ne!(at(Block::Poppy.default_state(), 0), at(Block::Poppy.default_state(), 1));
     }
 }

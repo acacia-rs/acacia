@@ -26,10 +26,9 @@ impl<W: BlockAccess + ?Sized> Sight<'_, W> {
         if len < 1e-9 {
             return None;
         }
-        // Collision stops an anticheat's ray, selection the vanilla crosshair's: the bot respects both.
-        let shapes = |pos: [i32; 3], id: u32, out: &mut Vec<Aabb>| {
-            if let Some(s) = self.registry.get(id).filter(|_| through != Some(pos)) {
-                out.extend(s.boxes.iter().copied().chain(selection::boxes_at(self.world, self.registry, pos)));
+        let shapes = |pos: [i32; 3], _: u32, out: &mut Vec<Aabb>| {
+            if through != Some(pos) {
+                selection::sight_boxes(self.world, self.registry, pos, out);
             }
         };
         ray::cast(self.world, origin, d.map(|c| c / len), len + extra, shapes)
