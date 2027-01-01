@@ -74,7 +74,7 @@ function transportFor({ via, token }: Via): Transport {
  * bot.on('chat', ({ sender, plain }) => console.log(`<${sender}> ${plain}`))
  * await bot.ready()
  * ```
- * @example A Java Edition 26.3 server (port 25565 by default)
+ * @example A Java Edition 26.4.1 server (port 25565 by default)
  * ```js
  * const bot = await createBot({ host: 'mc.example.net', edition: 'java', username: 'Sprout' })
  * ```

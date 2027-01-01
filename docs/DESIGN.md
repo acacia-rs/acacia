@@ -10,7 +10,7 @@ Research behind these decisions: `docs/research/`.
 
 | Topic | Decision | Why |
 |---|---|---|
-| Versions | Latest protocol only, one per release. Start with 1.26.51 (protocol 2193) | No per-version branching. Geyser servers accept the latest client. Older versions: pin an older crate version |
+| Versions | Latest protocol only, one per release. Now 1.26.70/71 (protocol 2259) | No per-version branching. Geyser servers accept the latest client. Older versions: pin an older crate version |
 | Packets | Generate all of them; decode on demand | A packet arrives as `id + Bytes`. `pkt.decode::<T>()` parses only when asked, so ignored packets (chunks) cost only framing |
 | I/O | Network-free core plus a thin tokio layer | Protocol logic is bytes in, bytes and events out, with no sockets and no async. The same code runs the real client, the fake-server tests and benchmarks |
 | Transport | RakNet and NetherNet (direct connect, Realms via the signaling service, or LAN); `TransportKind::Auto` prefers RakNet | Real servers still answer RakNet (probe on 2026-09-29); BDS 26.60 drops it. Auto takes RakNet if it pings, else NetherNet if `GET /v1/join` answers. NetherNet needs an online login. Realms: `ClientBuilder::signaling`; LAN: `discover_lan` + `ClientBuilder::lan`; friends' worlds: `Account::friend_worlds` + `friend_builder` (`ClientBuilder::friend`), MPSD membership over RTA held for the connection. All trickle ICE (`trickle.rs`), host candidates first, own sans-IO TURN client as Realm fallback; spec docs/research/nethernet-signaling.md, docs/research/friends-join.md |

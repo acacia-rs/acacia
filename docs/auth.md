@@ -37,8 +37,8 @@ Online logins are Android-titled, so `ClientData.DeviceOS` stays 1 (Android) as 
    `{RelyingParty, TokenType:"JWT", Properties:{SandboxId:"RETAIL", DeviceToken, TitleToken, UserTokens:[user]}}`.
    `Authorization: XBL3.0 x=<uhs>;<token>`.
 6. **Mojang chain**: `POST https://multiplayer.minecraft.net/authentication`, `User-Agent: MCPE/Android`,
-   `Client-Version: 1.26.50`, XBL3.0 auth, no Signature, body `{"identityPublicKey":<client SPKI b64>}` → `{"chain":[2 JWTs]}`.
-7. **Discovery** (live-verified): `GET https://client.discovery.minecraft-services.net/api/v1.0/discovery/MinecraftPE/builds/1.26.50`
+   `Client-Version: 1.26.71`, XBL3.0 auth, no Signature, body `{"identityPublicKey":<client SPKI b64>}` → `{"chain":[2 JWTs]}`.
+7. **Discovery** (live-verified): `GET https://client.discovery.minecraft-services.net/api/v1.0/discovery/MinecraftPE/builds/1.26.71`
    → `result.serviceEnvironments.auth.prod` = `{serviceUri: https://authorization.franchise.minecraft-services.net, playfabTitleId: 20CA2}`.
 8. **PlayFab**: `POST https://20ca2.playfabapi.com/Client/LoginWithXbox` (XBL3.0 auth + Signature for the PlayFab RP)
    body `{TitleId:"20CA2", CreateAccount:true, XboxToken:"XBL3.0 x=..."}` → `data.SessionTicket`, `data.PlayFabId` (24 h).
