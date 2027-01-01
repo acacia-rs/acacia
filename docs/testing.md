@@ -151,3 +151,7 @@ too" needs a recording of it first. Plugins are untrusted: `tools/anticheat/box.
 - `strict-bds.sh <server> <@account> <out> [job...]`: Bedrock drills and fuzzer on BDS 1.26.70+, each on a new world
   (`BDS_DIR`), since one job's water floods the next one's pad. `forge` is the control.
 - Run a timing-sensitive drill ten times or more: one pass says little when the client's phase decides it.
+- Objections that are the anticheat's own (2027-01-01, the real client draws them or matches acacia bit for bit):
+  Intave on `shulker_push` and `cauldron`; Jester on `friction` and `powder_snow_fall`; Grim on a bubble column beside
+  powder snow (fuzz seed 13); TickShield on the 0.63 jump out of powder snow. TickShield on fuzz seeds 4 and 16 is
+  unchecked; plain Paper accepts both.

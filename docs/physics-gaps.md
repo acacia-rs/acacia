@@ -32,6 +32,10 @@ a live check in `examples/actions`.
       (`clip.rs` gives entities none); never seen in a drill.
 - [ ] Riptide rain: temperature above y 80 and the frozen-ocean noise (base biome temperature used); the per-block
       rain obstruction table is sapling's worldgen fit, not drilled (docs/research/riptide-rain.md).
+- [ ] Riptide along the floor into a wall (`riptide_drill` water_wall, BDS 1.26.71): about one run in five the server
+  rests 0.09 blocks short of us, also with evenly paced inputs.
+- Elytra wear (`worn_out`): with the vanilla uneven pace the server skips or doubles a wear tick now and then (6 of 16
+  glides, 0 of 16 evenly paced); not ours to predict.
 - [ ] One-ulp x after a flat riptide slides on the ground (`riptide-rain` rain_flat, dry_none; within tolerance).
 - [ ] Powder snow in boots: ±0.00038 x velocity, positions exact (`drills-gaps` powderboots).
 - [ ] horse_ice: a one-run ulp flake.
