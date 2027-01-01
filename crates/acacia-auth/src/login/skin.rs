@@ -56,10 +56,11 @@ pub struct Skin {
 }
 
 impl Skin {
-    /// The same captured skin for `account` on every join, spread evenly over the pool.
-    pub fn for_account(account: &str) -> Self {
+    /// The same captured skin for `seed` (see [`super::ClientData::for_device`]) on every join, spread
+    /// evenly over the pool.
+    pub fn for_seed(seed: &str) -> Self {
         // Salt predates the Acacia rename; changing it gives every account a new skin.
-        let digest = Sha256::digest(format!("bedrock-client skin:{account}"));
+        let digest = Sha256::digest(format!("bedrock-client skin:{seed}"));
         let Some(json) = pick(CAPTURED, u64::from_le_bytes(digest[..8].try_into().unwrap())) else {
             return Self::flat();
         };

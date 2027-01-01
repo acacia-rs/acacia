@@ -74,11 +74,12 @@ impl AuthClient {
         client_key: &SigningKey,
     ) -> Result<LoginCredentials> {
         let client_pub = public_key_der_b64(client_key);
+        let device_seed = state.device_seed();
         if let Some(c) = &state.credentials
             && c.client_public_key == client_pub
             && c.credentials.expires_at - 60 > now_unix()
         {
-            return Ok(c.credentials.clone());
+            return Ok(LoginCredentials { device_seed, ..c.credentials.clone() });
         }
 
         let (key, _, sisu) = self.xbox_session(state).await?;
@@ -103,6 +104,7 @@ impl AuthClient {
             display_name: identity.display_name,
             identity: identity.identity,
             playfab_id: Some(playfab.playfab_id),
+            device_seed,
         };
         state.credentials =
             Some(CachedCredentials { client_public_key: client_pub, credentials: creds.clone() });

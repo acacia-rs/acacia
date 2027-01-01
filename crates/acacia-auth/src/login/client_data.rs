@@ -62,12 +62,18 @@ const GRAPHICS_MODE_FANCY: i32 = 1;
 pub const MAX_VIEW_DISTANCE: i32 = 22;
 
 impl ClientData {
-    /// An Android phone (online logins are Android-titled, so everything must agree with that),
-    /// the same device and skin for `display_name` on every join.
+    /// [`ClientData::for_device`] seeded by the name: offline logins have nowhere to keep a seed.
     pub fn default_for(display_name: &str, server_address: &str, game_version: &str) -> Self {
-        let device = Device::for_account(display_name);
+        Self::for_device(display_name, display_name, server_address, game_version)
+    }
+
+    /// An Android phone (online logins are Android-titled, so everything must agree with that), the
+    /// same device and skin for `device_seed` on every join. Servers can recompute both from a seed
+    /// they can guess, so online logins pass `LoginCredentials::device_seed`.
+    pub fn for_device(device_seed: &str, display_name: &str, server_address: &str, game_version: &str) -> Self {
+        let device = Device::for_seed(device_seed);
         Self {
-            skin: Skin::for_account(display_name),
+            skin: Skin::for_seed(device_seed),
             client_random_id: device.client_random_id,
             current_input_mode: INPUT_MODE_TOUCH,
             default_input_mode: INPUT_MODE_TOUCH,

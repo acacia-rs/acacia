@@ -82,6 +82,7 @@ pub fn credentials(chain: Vec<String>, token: Option<String>) -> LoginCredential
         identity: String::new(),
         playfab_id: None,
         expires_at: 0,
+        device_seed: "seed".into(),
     }
 }
 

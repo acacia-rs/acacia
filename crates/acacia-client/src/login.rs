@@ -37,7 +37,8 @@ pub(crate) fn build_login(
             (key, request, Identity { display_name: name, xuid: String::new() })
         }
         Login::Online { credentials, key } => {
-            let client = dressed(ClientData { nonce, ..ClientData::default_for(&credentials.display_name, server, GAME_VERSION) });
+            let client = ClientData::for_device(&credentials.device_seed, &credentials.display_name, server, GAME_VERSION);
+            let client = dressed(ClientData { nonce, ..client });
             let request = acacia_auth::build_connection_request(&credentials, &key, &client);
             let identity = Identity { display_name: credentials.display_name, xuid: credentials.xuid };
             (key, request, identity)

@@ -43,6 +43,7 @@ impl SignIn for FakeSignIn {
                 identity: "00000000-0000-4000-8000-000000000001".into(),
                 playfab_id: None,
                 expires_at: i64::MAX,
+                device_seed: "fake".into(),
             };
             Ok(OnlineLogin { key: SigningKey::from_slice(&[7; 48]).expect("a valid scalar"), credentials })
         })
