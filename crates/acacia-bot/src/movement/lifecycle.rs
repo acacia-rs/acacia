@@ -13,6 +13,7 @@ impl Movement {
     pub fn start(&mut self, feet: Vec3, yaw: f32, pitch: f32) {
         let mut st = PlayerState::new(feet);
         st.effects = self.effects;
+        st.immobile = self.immobile;
         if let Some(value) = self.carried_attribute.take() {
             st.set_movement_attribute(value);
             // BDS carries the standing state across a dimension change: on the ground with one tick of

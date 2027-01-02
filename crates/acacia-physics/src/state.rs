@@ -3,6 +3,7 @@ use crate::constants::*;
 use crate::gear::{Effects, Equipment};
 use crate::glide_wear::GlideWear;
 use crate::math::{BlockPos, Vec3, add};
+use crate::server_moves::Slide;
 use crate::spin::Spin;
 
 /// Retained native box endpoints after a sweep (bedsim `collisionShape`).
@@ -64,6 +65,7 @@ pub struct PlayerState {
 
     pub knockback: Option<Vec3>,
     pub pending_teleport: Option<Vec3>,
+    pub slide: Option<Slide>,
 
     pub sprinting: bool,
     /// A sprint started and was cancelled on the last tick (both StartSprinting and StopSprinting are sent).
@@ -99,7 +101,7 @@ pub struct PlayerState {
     pub on_ground: bool,
     pub penetrated_last_frame: bool,
     pub stuck_in_collider: bool,
-    /// Server-set immobile flag: movement is frozen.
+    /// The server's `NO_AI` flag: nothing moves the player, though held keys are still reported.
     pub immobile: bool,
 
     pub gliding: bool,
@@ -163,6 +165,7 @@ impl PlayerState {
             dolphin_boost_ticks: 0,
             knockback: None,
             pending_teleport: None,
+            slide: None,
             sprinting: false,
             sprint_start_cancelled: false,
             hungry: false,
@@ -231,11 +234,6 @@ impl PlayerState {
         };
         let scale = if self.size[2] <= 0.0 { 1.0 } else { self.size[2] };
         add(self.pos, [0.0, offset * scale, 0.0])
-    }
-
-    /// Queues a server teleport (feet position); the next `tick` lands there with zero velocity.
-    pub fn queue_teleport(&mut self, feet: Vec3) {
-        self.pending_teleport = Some(feet);
     }
 
     /// Queues a velocity replacement (`SetEntityMotion`) applied at the start of the next tick.

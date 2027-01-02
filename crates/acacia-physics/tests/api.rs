@@ -42,6 +42,51 @@ fn teleport_is_consumed_next_tick() {
 }
 
 #[test]
+fn a_slide_reaches_its_target_in_three_ticks_and_is_no_teleport() {
+    let w = flat();
+    let mut st = PlayerState::new([0.5, 0.0, 0.5]);
+    st.queue_slide([3.5, 0.0, 0.5], true);
+    for x in [1.5, 2.5, 3.5, 3.5] {
+        let out = tick(&mut st, &Input::default(), &w);
+        assert!((out.position[0] - x).abs() < 1e-5 && !out.teleported, "{:?}", out.position);
+    }
+    assert!(st.on_ground && st.slide.is_none());
+}
+
+#[test]
+fn keys_move_the_player_during_a_slide_and_a_teleport_ends_it() {
+    let w = flat();
+    let mut st = PlayerState::new([0.5, 0.0, 0.5]);
+    st.queue_slide([2.5, 0.0, 0.5], true);
+    let forward = Input { move_vector: [0.0, 1.0], ..Input::default() };
+    assert!(tick(&mut st, &forward, &w).position[2] > 0.5);
+    st.queue_teleport([-1.5, 0.0, 0.5]);
+    for _ in 0..3 {
+        tick(&mut st, &Input::default(), &w);
+    }
+    assert_eq!(st.pos[0], -1.5);
+}
+
+#[test]
+fn an_immobile_player_hangs_in_the_air_and_falls_from_rest_once_released() {
+    let w = flat();
+    let mut st = PlayerState::new([0.5, 5.0, 0.5]);
+    for _ in 0..5 {
+        tick(&mut st, &Input::default(), &w);
+    }
+    let at = st.pos;
+    st.immobile = true;
+    let held = Input { move_vector: [0.0, 1.0], jump: true, ..Input::default() };
+    for _ in 0..5 {
+        let out = tick(&mut st, &held, &w);
+        assert_eq!((out.outcome, out.position, out.delta, out.jumped), (Outcome::Immobile, at, [0.0; 3], false));
+    }
+    st.immobile = false;
+    let fell = at[1] - tick(&mut st, &Input::default(), &w).position[1];
+    assert!(fell < 0.08, "{fell}");
+}
+
+#[test]
 fn correction_rewinds_state() {
     let w = flat();
     let mut st = PlayerState::new([0.5, 3.0, 0.5]);

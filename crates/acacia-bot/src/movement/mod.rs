@@ -14,6 +14,8 @@ mod packets;
 mod rewind;
 mod riptide;
 mod rotation_noise;
+#[cfg(test)]
+mod server_order_tests;
 #[cfg(feature = "java")]
 mod java_sim;
 mod sim;
@@ -35,7 +37,7 @@ use acacia_client::proto::packets::{PlayerAuthInput, PlayerAuthInputBlockActionI
 use acacia_physics::{self as physics, Effects, Equipment, PlayerState, Vec3, WorldView};
 
 use keys::KeyLatch;
-use rewind::History;
+use rewind::{History, Orders};
 pub(crate) use rotation_noise::RotationNoise;
 
 /// Players' wire positions are eye positions this far above the feet.
@@ -77,6 +79,8 @@ pub struct Movement {
     current_on_landing: bool,
     keys: KeyLatch,
     effects: Effects,
+    /// The server's `NO_AI` flag, which can come before movement starts.
+    immobile: bool,
     equipment: Equipment,
     /// The flying flag of the server's last `UpdateAbilities` (see `set_abilities`).
     server_flying: Option<bool>,
@@ -121,6 +125,7 @@ impl Movement {
             recorded_want_down: None,
             keys: KeyLatch::default(),
             effects: Effects::default(),
+            immobile: false,
             equipment: Equipment::default(),
             server_flying: None,
             history: History::default(),
@@ -228,7 +233,7 @@ impl Movement {
         let jump = input.jump;
         let (was_sprinting, was_sneaking, was_swimming, was_gliding) = (st.sprinting, st.sneaking, st.swimming, st.gliding);
         let (was_flying, was_crawling) = (st.flight.flying, st.crawling);
-        let knockback = st.knockback;
+        let orders = Orders::of(st);
         st.equipment.elytra = self.elytra;
         let mut out = physics::tick(st, &input, world);
         if !st.gliding {
@@ -259,7 +264,7 @@ impl Movement {
         };
         self.prev_jump = jump;
         self.tick += 1;
-        self.history.record(self.tick, input, knockback, st, solids);
+        self.history.record(self.tick, input, orders, st, solids);
         // Movement starts only after the bot has left the loading screen (bot.rs).
         let mut packet = auth_input::build(&input, &out, &edges, self.tick, true);
         self.keys.close_tap_if_sprinting(packet.input_data.contains(&acacia_client::proto::types::InputData::Sprinting));
